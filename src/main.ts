@@ -642,44 +642,72 @@ function renderPick(): string {
 
 function renderOnline(): string {
   return `
-    <section class="panel">
-      <button type="button" class="ghost" data-act="back">← Volver</button>
-      ${tutorialButton('panel')}
-      <label>Tu nombre
-        <input id="name" maxlength="24" value="${escapeAttr(name)}" />
-      </label>
-      <div class="row">
-        <button type="button" class="gold" data-act="create" ${busy ? 'disabled' : ''}>Crear sala</button>
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <ul class="party-tags">
+        <li>Crea</li>
+        <li>Entra</li>
+        <li>Invita</li>
+      </ul>
+      <div class="modes">
+        <div class="mode-card machine">
+          <span class="kicker">Anfitrión</span>
+          <strong>Crear lobby</strong>
+          <label>Tu nombre
+            <input id="name" maxlength="24" value="${escapeAttr(name)}" placeholder="Tu nombre" />
+          </label>
+          <button type="button" class="gold" data-act="create" ${busy ? 'disabled' : ''}>Abrir sala</button>
+        </div>
+        <div class="mode-card friends">
+          <span class="kicker">Invitado</span>
+          <strong>Entrar</strong>
+          <label>Código de sala
+            <input id="code" maxlength="5" value="${escapeAttr(draft)}" placeholder="ABC12" />
+          </label>
+          <button type="button" class="join" data-act="join" ${busy ? 'disabled' : ''}>Unirme</button>
+        </div>
       </div>
-      <label>Código de sala
-        <input id="code" maxlength="5" value="${escapeAttr(draft)}" placeholder="ABC12" />
-      </label>
-      <button type="button" data-act="join" ${busy ? 'disabled' : ''}>Entrar en la sala</button>
-      <p class="note">${escapeHtml(note)}</p>
+      ${tutorialButton('panel')}
+      <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
 }
 
 function renderRoom(): string {
   if (!room) return renderOnline();
+  const ready = room.bothHere && !busy;
   return `
-    <section class="panel">
-      <button type="button" class="ghost" data-act="leave">← Salir</button>
-      ${tutorialButton('panel')}
-      <p class="tip">Tu sala</p>
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="leave">← Salir</button>
+      <ul class="party-tags">
+        <li>Código</li>
+        <li>Enlace</li>
+        <li>WhatsApp</li>
+      </ul>
       <p class="code">${escapeHtml(room.code)}</p>
-      <div class="row">
-        <button type="button" data-act="copy-code">Copiar código</button>
-        <button type="button" data-act="copy-link">Copiar enlace</button>
-        <button type="button" class="gold" data-act="whatsapp">WhatsApp</button>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="copy-code">
+          <span class="kicker">Para decirlo</span>
+          <strong>Copiar código</strong>
+          <small>Lo pegas en el chat</small>
+        </button>
+        <button type="button" class="mode friends" data-act="whatsapp">
+          <span class="kicker">Para invitar</span>
+          <strong>WhatsApp</strong>
+          <small>Manda la sala y el enlace</small>
+        </button>
       </div>
+      <button type="button" class="back-party wide" data-act="copy-link">Copiar enlace</button>
       <ul class="seats">
         <li><span>Anfitrión</span><strong>${escapeHtml(room.hostName || '—')}</strong></li>
         <li class="${room.guestName ? '' : 'waiting'}"><span>Invitado</span><strong>${escapeHtml(room.guestName || 'Esperando…')}</strong></li>
       </ul>
       ${room.role === 'host'
-        ? `<button type="button" class="gold" data-act="start" ${room.bothHere && !busy ? '' : 'disabled'}>Jugar</button>
-           <p class="note">${room.bothHere ? 'Los dos estáis. Pulsa Jugar.' : 'Cuando tu amigo entre, se activará Jugar.'}</p>`
+        ? `<button type="button" class="mode machine" data-act="start" ${ready ? '' : 'disabled'}>
+            <span class="kicker">${room.bothHere ? 'Listos' : 'Lobby'}</span>
+            <strong>Jugar</strong>
+            <small>${room.bothHere ? 'Los dos estáis. ¡A la mesa!' : 'Cuando tu amigo entre, se activa.'}</small>
+          </button>`
         : `<p class="note">${room.bothHere ? 'Esperando a que el anfitrión pulse Jugar…' : 'Conectado. Esperando al anfitrión…'}</p>`}
       <p class="tip">${escapeHtml(note || room.notice)}</p>
     </section>
@@ -809,8 +837,13 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const party = screen === 'pick';
-  const body = party
+  const party = screen === 'pick' || screen === 'online' || screen === 'room';
+  const lead = screen === 'room'
+    ? 'Manda el código y que entren a tu lobby.'
+    : screen === 'online'
+      ? 'Abre una sala o entra con un código.'
+      : '¡Tira, coloca y rómpeles la columna!';
+  const body = screen === 'pick'
     ? renderPick()
     : screen === 'online'
       ? renderOnline()
@@ -824,9 +857,7 @@ function shell(): string {
         ${party ? wheelHtml() : '<span class="mark" aria-hidden="true"></span>'}
         <p>${party ? 'Party de dados' : 'Dados · online o NPC'}</p>
         <h1>Nuck</h1>
-        <p class="lead">${party
-          ? '¡Tira, coloca y rómpeles la columna!'
-          : 'Tres columnas, caras que multiplican y destruyen las del rival.'}</p>
+        <p class="lead">${lead}</p>
         <p class="now-playing" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
       </header>
       ${body}
