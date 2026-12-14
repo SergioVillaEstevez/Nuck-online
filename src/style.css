@@ -167,53 +167,49 @@ body:has(.stage) {
 
 .party > * { position: relative; z-index: 1; }
 
-.wheel {
+.cup-hero {
   position: relative;
-  width: 168px;
-  height: 168px;
+  width: 210px;
+  height: 132px;
   margin-bottom: 4px;
 }
 
-.pie {
+.dice-cup {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 4px solid #1a120e;
-  background: conic-gradient(
-    #2f6bff 0 60deg,
-    #ff4d8d 0 120deg,
-    #ffd23a 0 180deg,
-    #2ebd6a 0 240deg,
-    #ff8a1e 0 300deg,
-    #7b4dff 0 360deg
-  );
-  box-shadow: 0 8px 0 #1a120e;
-  animation: pie-spin 16s linear infinite;
+  z-index: 1;
+  right: 8px;
+  bottom: 0;
+  width: 74px;
+  height: 92px;
+  border: 3px solid #1a120e;
+  border-radius: 10px 10px 26px 26px;
+  background: linear-gradient(90deg, #3a2418 0%, #8a5a32 28%, #e0b07a 48%, #6b3e22 72%, #2a1810 100%);
+  box-shadow: 5px 6px 0 #1a120e;
+  transform: rotate(18deg);
+  animation: cup-tilt 3.2s ease-in-out infinite;
 }
 
-.hub {
+.dice-cup::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: -6px;
+  height: 16px;
+  border: 3px solid #1a120e;
+  border-radius: 8px;
+  background: linear-gradient(#ffe7a3, #e0b020);
+}
+
+.spill {
   position: absolute;
   z-index: 2;
-  inset: 28%;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 4px solid #1a120e;
-  background: #fff6e8;
 }
 
-.hub .die { width: 46px; height: 46px; }
-
-.orbit {
-  position: absolute;
-  z-index: 3;
-  width: 38px;
-  height: 38px;
-}
-
-.orbit .die { width: 38px; height: 38px; }
-.orbit.d1 { left: -10px; top: 22px; animation: bob 2.4s ease-in-out infinite; }
-.orbit.d2 { right: -12px; bottom: 18px; animation: bob 2.8s ease-in-out infinite reverse; }
+.spill .die { width: 52px; height: 52px; }
+.spill.a { left: 4px; bottom: 0; transform: rotate(-16deg); }
+.spill.b { left: 52px; bottom: 18px; transform: rotate(10deg); }
+.spill.c { left: 22px; top: 0; transform: rotate(-4deg); }
 
 .party .brand > p {
   padding: 6px 10px;
@@ -639,36 +635,79 @@ button.mode:active {
   color: #fffdf8;
 }
 
-.shop-tabs {
+.shop-menu {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
+  gap: 0;
+  overflow: hidden;
+  background: #140e0c;
+  border: 3px solid #1a120e;
+  box-shadow: 4px 4px 0 #ffd23a;
 }
 
-.shop-tabs button {
-  min-height: 40px;
-  padding: 0 6px;
-  background: #fff6e8;
-  color: #1a120e;
-  font: 800 12px/1 "IBM Plex Sans", sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  box-shadow: 3px 3px 0 #1a120e;
+.shop-menu button {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 8px 12px;
+  text-align: left;
+  background: transparent;
+  color: #fff6e8;
+  border: 0;
+  border-bottom: 2px solid #3a2a22;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-.shop-tabs button.on {
+.shop-menu button:last-child { border-bottom: 0; }
+
+.shop-menu button em {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #1a120e;
+  color: #ffd23a;
+  border: 2px solid #ffd23a;
+  font: 400 13px/1 Bungee, sans-serif;
+  font-style: normal;
+}
+
+.shop-menu button strong {
+  display: block;
+  font: 400 18px/1 Bungee, sans-serif;
+}
+
+.shop-menu button small {
+  display: block;
+  margin-top: 3px;
+  color: #d7c2a8;
+  font: 700 12px/1.2 "IBM Plex Sans", sans-serif;
+}
+
+.shop-menu button.on {
   background: #ffd23a;
+  color: #1a120e;
 }
 
-.shop-tabs button.dot::after {
+.shop-menu button.on em {
+  background: #1a120e;
+  color: #ffd23a;
+}
+
+.shop-menu button.on small { color: #5c4636; }
+
+.shop-menu button.dot strong::after {
   content: "";
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 6px;
+  margin-left: 8px;
   border-radius: 50%;
   background: #ff4d8d;
   box-shadow: 0 0 0 2px #1a120e;
+  vertical-align: 2px;
 }
 
 .gem-row,
@@ -928,6 +967,11 @@ button.mode:active {
 }
 
 @keyframes pie-spin { to { transform: rotate(360deg); } }
+
+@keyframes cup-tilt {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(24deg); }
+}
 
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(-6deg); }
@@ -1197,6 +1241,105 @@ label {
   --pip-a: #2a1408;
   --pip-b: #1a0c04;
   --shade: #6b4e0888;
+}
+
+.skin-die-arcilla {
+  --face-a: #f0c2a0;
+  --face-b: #c4784a;
+  --face-c: #8a4a28;
+  --edge: #6b3418;
+  --rim: #3a1c0c;
+  --pip-a: #3a1c0c;
+  --pip-b: #1a0c06;
+  --shade: #6b341888;
+}
+
+.skin-die-roble {
+  --face-a: #e8c49a;
+  --face-b: #a86b32;
+  --face-c: #6b3e1c;
+  --edge: #4a2810;
+  --rim: #2a1608;
+  --pip-a: #2a1608;
+  --pip-b: #140c04;
+  --shade: #4a281088;
+}
+
+.skin-die-marfil {
+  --face-a: #fffaf0;
+  --face-b: #f3e6c4;
+  --face-c: #e0cfa0;
+  --edge: #c4b48a;
+  --rim: #8a7a58;
+  --pip-a: #5a4030;
+  --pip-b: #2a1810;
+  --shade: #8a7a5888;
+}
+
+.skin-die-bakelita {
+  --face-a: #ffd0c8;
+  --face-b: #e23b4a;
+  --face-c: #9a1830;
+  --edge: #5a1020;
+  --rim: #2a0810;
+  --pip-a: #fff6e8;
+  --pip-b: #ffe0c0;
+  --shade: #5a102088;
+}
+
+.skin-die-escarabajo {
+  --face-a: #fff1b0;
+  --face-b: #e0b020;
+  --face-c: #a67c10;
+  --edge: #6b5010;
+  --rim: #1a3a8a;
+  --pip-a: #7ecbff;
+  --pip-b: #1a3f8a;
+  --shade: #6b501088;
+}
+
+.skin-die-laca {
+  --face-a: #ff8a8a;
+  --face-b: #c41e3a;
+  --face-c: #6b1018;
+  --edge: #3a080c;
+  --rim: #1a0406;
+  --pip-a: #ffe38a;
+  --pip-b: #e0b020;
+  --shade: #3a080c88;
+}
+
+.skin-die-perla {
+  --face-a: #fff;
+  --face-b: #f6e6f0;
+  --face-c: #e0c8d8;
+  --edge: #c4a8b8;
+  --rim: #8a7080;
+  --pip-a: #5a3048;
+  --pip-b: #2a1420;
+  --shade: #8a708088;
+}
+
+.skin-die-onix {
+  --face-a: #3a3a42;
+  --face-b: #14141a;
+  --face-c: #07070a;
+  --edge: #000;
+  --rim: #e0b020;
+  --pip-a: #ffe38a;
+  --pip-b: #e0b020;
+  --shade: #0008;
+}
+
+.skin-die-plasma {
+  --face-a: #e8fff8;
+  --face-b: #22e0ff;
+  --face-c: #7b4dff;
+  --edge: #ff4d8d;
+  --rim: #1a1030;
+  --pip-a: #fff;
+  --pip-b: #fff;
+  --shade: #1a103088;
 }
 
 .die[class*="skin-die-"].triple {
@@ -1669,6 +1812,66 @@ button.sound.off::after {
     radial-gradient(circle at 18% 30%, #ffd23a, transparent 28%),
     radial-gradient(circle at 78% 24%, #7ecbff, transparent 26%),
     linear-gradient(160deg, #ff4d8d, #7b4dff 55%, #2ebd6a);
+}
+
+.felt.board-roma,
+.swatch.board-roma {
+  background:
+    radial-gradient(circle at 22% 28%, #fff6e8cc, transparent 26%),
+    radial-gradient(circle at 74% 68%, #8c623966, transparent 30%),
+    linear-gradient(160deg, #f3e2c8, #c4a574 48%, #8c6239);
+}
+
+.felt.board-medieval,
+.swatch.board-medieval {
+  background: repeating-linear-gradient(90deg, #7a4e2c 0 14px, #4a2c16 14px 17px);
+}
+
+.felt.board-belle,
+.swatch.board-belle {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff33, transparent 46%),
+    linear-gradient(180deg, #c43a58, #6b1830 52%, #3a0c1c);
+}
+
+.felt.board-diner,
+.swatch.board-diner {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 9px, #ffffff2e 9px 11px),
+    linear-gradient(160deg, #7ddec8, #ffe38a 52%, #ff8a6a);
+}
+
+.felt.board-egipto,
+.swatch.board-egipto {
+  background: linear-gradient(180deg, #1a3a8a 0 16%, #e8c45a 16% 84%, #1a3a8a 84%);
+}
+
+.felt.board-edo,
+.swatch.board-edo {
+  background:
+    radial-gradient(circle at 50% 42%, #ffd23a77, transparent 18%),
+    linear-gradient(180deg, #8a1420, #e23b4a 42%, #4a0c14);
+}
+
+.felt.board-barroco,
+.swatch.board-barroco {
+  background:
+    radial-gradient(circle at 28% 22%, #e8c87a77, transparent 24%),
+    radial-gradient(circle at 76% 74%, #e8c87a55, transparent 20%),
+    linear-gradient(165deg, #7a38a8, #2a0848 58%, #140420);
+}
+
+.felt.board-deco,
+.swatch.board-deco {
+  background: repeating-linear-gradient(118deg, #1a120e 0 7px, #3a3018 7px 9px, #e0b84a 9px 11px, #1a120e 11px 18px);
+}
+
+.felt.board-futuro,
+.swatch.board-futuro {
+  background:
+    radial-gradient(circle at 16% 18%, #39f3ff, transparent 32%),
+    radial-gradient(circle at 84% 82%, #ff4d8d, transparent 34%),
+    linear-gradient(135deg, #102040, #3a1878 52%, #061018);
 }
 
 .lane.you.live .felt {
@@ -2174,9 +2377,9 @@ button.sound.off::after {
 
 @media (max-height: 760px) {
   .party { gap: 8px; }
-  .wheel { width: 120px; height: 120px; }
-  .hub .die { width: 34px; height: 34px; }
-  .orbit, .orbit .die { width: 30px; height: 30px; }
+  .cup-hero { width: 180px; height: 108px; }
+  .dice-cup { width: 58px; height: 74px; }
+  .spill .die { width: 40px; height: 40px; }
   .party .brand h1 { font-size: 56px; text-shadow: 2px 2px 0 #1a120e, 5px 5px 0 #ff4d8d, 8px 8px 0 #2f6bff; }
   .party .brand > p.lead { font-size: 14px; }
   button.mode { min-height: 76px; padding-top: 10px; padding-bottom: 10px; }
@@ -2320,9 +2523,7 @@ body.booting {
   .phase.you,
   .panel .teach-btn,
   .party .teach-btn,
-  .pie,
-  .orbit.d1,
-  .orbit.d2,
+  .dice-cup,
   .now,
   .lane.shake,
   .column.blast,

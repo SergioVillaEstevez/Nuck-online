@@ -10,7 +10,7 @@ import {
 import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
-  BOARDS, DICE, GEM_RATE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
+  BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
   advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, loadLocker, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
@@ -852,13 +852,13 @@ function tutorialHtml(): string {
     </div>`;
 }
 
-function wheelHtml(): string {
+function cupHtml(): string {
   return `
-    <div class="wheel ${dieSkinClass(locker.die)}" aria-hidden="true">
-      <div class="pie"></div>
-      <span class="orbit d1">${dieHtml(2)}</span>
-      <span class="orbit d2">${dieHtml(6)}</span>
-      <div class="hub">${dieHtml(5)}</div>
+    <div class="cup-hero" aria-hidden="true">
+      <span class="spill a">${dieHtml(6)}</span>
+      <span class="spill b">${dieHtml(3)}</span>
+      <span class="spill c">${dieHtml(5)}</span>
+      <div class="dice-cup"></div>
     </div>`;
 }
 
@@ -899,29 +899,46 @@ function dieCard(item: ShopItem): string {
     </article>`;
 }
 
+function keptCards(kind: 'board' | 'die', currency: 'coins' | 'gems'): string {
+  const list = kind === 'board' ? LEGACY_BOARDS : LEGACY_DICE;
+  const owned = kind === 'board' ? locker.boards : locker.dice;
+  const extra = list.filter((item) => item.currency === currency && owned.includes(item.id));
+  if (!extra.length) return '';
+  const cards = kind === 'board' ? extra.map(boardCard) : extra.map(dieCard);
+  return `<h2>Ya tuyos</h2><div class="shop-grid">${cards.join('')}</div>`;
+}
+
 function renderShop(): string {
-  const tabs = (['coins', 'premium', 'pass'] as ShopTab[]).map((tab) => {
-    const label = tab === 'coins' ? 'Monedas' : tab === 'premium' ? 'Premium' : 'Pase';
-    const dot = tab === 'pass' && passReady(locker) ? ' dot' : '';
-    return `<button type="button" class="${shopTab === tab ? 'on' : ''}${dot}" data-act="shop-tab" data-tab="${tab}">${label}</button>`;
+  const menu = [
+    { tab: 'coins' as const, n: '01', title: 'Monedas', line: 'Épocas para empezar' },
+    { tab: 'premium' as const, n: '02', title: 'Premium', line: 'Las épocas de gala' },
+    { tab: 'pass' as const, n: '03', title: 'Pase', line: 'Temporada Fiesta' },
+  ].map((item) => {
+    const dot = item.tab === 'pass' && passReady(locker) ? ' dot' : '';
+    return `<button type="button" class="${shopTab === item.tab ? 'on' : ''}${dot}" data-act="shop-tab" data-tab="${item.tab}"><em>${item.n}</em><span><strong>${item.title}</strong><small>${item.line}</small></span></button>`;
   }).join('');
   let body = '';
   if (shopTab === 'coins') {
     body = `
-      <h2>Tableros</h2>
+      <h2>Tableros de época</h2>
       <div class="shop-grid">${BOARDS.map(boardCard).join('')}</div>
-      <h2>Dados</h2>
-      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>`;
+      ${keptCards('board', 'coins')}
+      <h2>Dados de época</h2>
+      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
+      ${keptCards('die', 'coins')}`;
   } else if (shopTab === 'premium') {
     body = `
       <div class="gem-row">
         <button type="button" class="gold" data-act="gem-buy" data-count="1">1 gema · ${GEM_RATE} monedas</button>
         <button type="button" class="gold" data-act="gem-buy" data-count="3">3 gemas · ${GEM_RATE * 3} monedas</button>
       </div>
-      <h2>Tableros</h2>
+      <p class="tip">Lo más vistoso está aquí: Egipto, Edo, Barroco, Art Déco y Futuro.</p>
+      <h2>Tableros de gala</h2>
       <div class="shop-grid">${PREMIUM_BOARDS.map(boardCard).join('')}</div>
-      <h2>Dados</h2>
-      <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>`;
+      ${keptCards('board', 'gems')}
+      <h2>Dados de gala</h2>
+      <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
+      ${keptCards('die', 'gems')}`;
   } else {
     const buyLabel = locker.pass
       ? `<button type="button" class="worn" disabled>Pase activo</button>`
@@ -961,7 +978,7 @@ function renderShop(): string {
         <p class="purse"><span>Monedas</span><strong>${locker.coins}</strong></p>
         <p class="purse gem"><span>Gemas</span><strong>${locker.gems}</strong></p>
       </div>
-      <div class="shop-tabs">${tabs}</div>
+      <nav class="shop-menu" aria-label="Carta de la tienda">${menu}</nav>
       ${body}
       <p class="tip">${escapeHtml(note)}</p>
     </section>
@@ -1057,7 +1074,7 @@ function renderPick(): string {
         <button type="button" class="mode shop" data-act="shop">
           <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
           <strong>Tienda</strong>
-          <small>Monedas, premium y pase</small>
+          <small>Épocas, gala y pase</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -1480,10 +1497,10 @@ function shell(): string {
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
       ? (shopTab === 'premium'
-        ? 'Gemas. 40 monedas compran una.'
+        ? 'Las épocas de gala se pagan con gemas.'
         : shopTab === 'pass'
-          ? 'El pase desbloquea cosméticos.'
-          : 'Tableros y dados, pagados con monedas.')
+          ? 'El pase desbloquea la temporada Fiesta.'
+          : 'Tableros y dados de cada época.')
       : screen === 'profile'
         ? 'Elige un muñeco. Ese es tu retrato.'
       : screen === 'modes' || screen === 'duo-names'
@@ -1527,7 +1544,7 @@ function shell(): string {
           : screen === 'shop'
             ? `<div class="shop-hero">${dieHtml(5)}</div>`
             : party
-              ? wheelHtml()
+              ? cupHtml()
               : '<span class="mark" aria-hidden="true"></span>'}
         <p>${retro ? 'Ficha retro' : party ? 'Party de dados' : 'Dados · online o NPC'}</p>
         <h1>Nuck</h1>
@@ -1649,7 +1666,11 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'shop') {
     screen = 'shop';
-    note = 'Ganas monedas al acabar: 24 si ganas, 12 si empatas y 8 si pierdes.';
+    note = shopTab === 'premium'
+      ? 'Egipto, Edo, Barroco, Art Déco y Futuro. 40 monedas compran una gema.'
+      : shopTab === 'pass'
+        ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
+        : 'Roma, la taberna, el burdeos y los años 50.';
     render();
     return;
   }
@@ -1658,10 +1679,10 @@ app.addEventListener('click', (event) => {
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
       note = tab === 'premium'
-        ? 'Las gemas se cambian por monedas o salen del pase.'
+        ? 'Egipto, Edo, Barroco, Art Déco y Futuro. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-          : 'Ganas monedas al acabar: 24 si ganas, 12 si empatas y 8 si pierdes.';
+          : 'Roma, la taberna, el burdeos y los años 50.';
       render();
     }
     return;

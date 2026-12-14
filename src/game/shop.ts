@@ -7,32 +7,56 @@ export interface ShopItem {
 }
 
 export const BOARDS: ShopItem[] = [
-  { id: 'clasico', name: 'Clásico', blurb: 'Fieltro verde', price: 0, currency: 'coins' },
-  { id: 'oro', name: 'Oro', blurb: 'Fieltro dorado', price: 50, currency: 'coins' },
-  { id: 'oceano', name: 'Océano', blurb: 'Azul de fiesta', price: 60, currency: 'coins' },
-  { id: 'noche', name: 'Noche', blurb: 'Morado de rueda', price: 80, currency: 'coins' },
-  { id: 'chicle', name: 'Chicle', blurb: 'Rosa de sticker', price: 70, currency: 'coins' },
+  { id: 'clasico', name: 'Clásico', blurb: 'Tapete de casino', price: 0, currency: 'coins' },
+  { id: 'roma', name: 'Roma', blurb: 'Mármol y terracota', price: 50, currency: 'coins' },
+  { id: 'medieval', name: 'Medieval', blurb: 'Tablas de taberna', price: 60, currency: 'coins' },
+  { id: 'belle', name: 'Belle Époque', blurb: 'Terciopelo burdeos', price: 75, currency: 'coins' },
+  { id: 'diner', name: 'Años 50', blurb: 'Soda y formica', price: 70, currency: 'coins' },
 ];
 
 export const DICE: ShopItem[] = [
   { id: 'hueso', name: 'Hueso', blurb: 'Dados de siempre', price: 0, currency: 'coins' },
-  { id: 'caramelo', name: 'Caramelo', blurb: 'Rosa y blanco', price: 30, currency: 'coins' },
-  { id: 'limon', name: 'Limón', blurb: 'Amarillo chillón', price: 40, currency: 'coins' },
-  { id: 'hielo', name: 'Hielo', blurb: 'Azul claro', price: 55, currency: 'coins' },
-  { id: 'fresa', name: 'Fresa', blurb: 'Rojo de feria', price: 65, currency: 'coins' },
-  { id: 'tinta', name: 'Tinta', blurb: 'Negro y oro', price: 90, currency: 'coins' },
+  { id: 'arcilla', name: 'Arcilla', blurb: 'Barro romano', price: 35, currency: 'coins' },
+  { id: 'roble', name: 'Roble', blurb: 'Madera de taberna', price: 45, currency: 'coins' },
+  { id: 'marfil', name: 'Marfil', blurb: 'Hueso pulido', price: 60, currency: 'coins' },
+  { id: 'bakelita', name: 'Bakelita', blurb: 'Plástico de feria', price: 55, currency: 'coins' },
 ];
 
 export const PREMIUM_BOARDS: ShopItem[] = [
-  { id: 'neon', name: 'Neón', blurb: 'Cian y magenta', price: 3, currency: 'gems' },
-  { id: 'marmol', name: 'Mármol', blurb: 'Blanco de salón', price: 4, currency: 'gems' },
-  { id: 'lava', name: 'Lava', blurb: 'Rojo de feria', price: 5, currency: 'gems' },
+  { id: 'egipto', name: 'Egipto', blurb: 'Oro y lapislázuli', price: 4, currency: 'gems' },
+  { id: 'edo', name: 'Edo', blurb: 'Laca roja', price: 4, currency: 'gems' },
+  { id: 'barroco', name: 'Barroco', blurb: 'Terciopelo de corte', price: 5, currency: 'gems' },
+  { id: 'deco', name: 'Art Déco', blurb: 'Abanico negro y oro', price: 5, currency: 'gems' },
+  { id: 'futuro', name: 'Futuro', blurb: 'Ciudad de neón', price: 6, currency: 'gems' },
 ];
 
 export const PREMIUM_DICE: ShopItem[] = [
-  { id: 'galaxia', name: 'Galaxia', blurb: 'Morado y estrellas', price: 2, currency: 'gems' },
-  { id: 'esmeralda', name: 'Esmeralda', blurb: 'Verde joya', price: 3, currency: 'gems' },
-  { id: 'rubi', name: 'Rubí', blurb: 'Rojo oscuro', price: 4, currency: 'gems' },
+  { id: 'escarabajo', name: 'Escarabajo', blurb: 'Oro y azul', price: 3, currency: 'gems' },
+  { id: 'laca', name: 'Laca', blurb: 'Rojo y oro', price: 3, currency: 'gems' },
+  { id: 'perla', name: 'Perla', blurb: 'Nácar de corte', price: 4, currency: 'gems' },
+  { id: 'onix', name: 'Ónix', blurb: 'Negro y filo de oro', price: 4, currency: 'gems' },
+  { id: 'plasma', name: 'Plasma', blurb: 'Luz de neón', price: 5, currency: 'gems' },
+];
+
+export const LEGACY_BOARDS: ShopItem[] = [
+  { id: 'oro', name: 'Oro', blurb: 'Fieltro dorado', price: 0, currency: 'coins' },
+  { id: 'oceano', name: 'Océano', blurb: 'Azul de fiesta', price: 0, currency: 'coins' },
+  { id: 'noche', name: 'Noche', blurb: 'Morado de rueda', price: 0, currency: 'coins' },
+  { id: 'chicle', name: 'Chicle', blurb: 'Rosa de sticker', price: 0, currency: 'coins' },
+  { id: 'neon', name: 'Neón', blurb: 'Cian y magenta', price: 0, currency: 'gems' },
+  { id: 'marmol', name: 'Mármol', blurb: 'Blanco de salón', price: 0, currency: 'gems' },
+  { id: 'lava', name: 'Lava', blurb: 'Rojo de feria', price: 0, currency: 'gems' },
+];
+
+export const LEGACY_DICE: ShopItem[] = [
+  { id: 'caramelo', name: 'Caramelo', blurb: 'Rosa y blanco', price: 0, currency: 'coins' },
+  { id: 'limon', name: 'Limón', blurb: 'Amarillo chillón', price: 0, currency: 'coins' },
+  { id: 'hielo', name: 'Hielo', blurb: 'Azul claro', price: 0, currency: 'coins' },
+  { id: 'fresa', name: 'Fresa', blurb: 'Rojo de feria', price: 0, currency: 'coins' },
+  { id: 'tinta', name: 'Tinta', blurb: 'Negro y oro', price: 0, currency: 'coins' },
+  { id: 'galaxia', name: 'Galaxia', blurb: 'Morado y estrellas', price: 0, currency: 'gems' },
+  { id: 'esmeralda', name: 'Esmeralda', blurb: 'Verde joya', price: 0, currency: 'gems' },
+  { id: 'rubi', name: 'Rubí', blurb: 'Rojo oscuro', price: 0, currency: 'gems' },
 ];
 
 export const PASS_BOARDS: ShopItem[] = [
@@ -44,8 +68,8 @@ export const PASS_DICE: ShopItem[] = [
   { id: 'campeon', name: 'Campeón', blurb: 'Del pase Fiesta', price: 0, currency: 'pass' },
 ];
 
-export const ALL_BOARDS: ShopItem[] = [...BOARDS, ...PREMIUM_BOARDS, ...PASS_BOARDS];
-export const ALL_DICE: ShopItem[] = [...DICE, ...PREMIUM_DICE, ...PASS_DICE];
+export const ALL_BOARDS: ShopItem[] = [...BOARDS, ...PREMIUM_BOARDS, ...PASS_BOARDS, ...LEGACY_BOARDS];
+export const ALL_DICE: ShopItem[] = [...DICE, ...PREMIUM_DICE, ...PASS_DICE, ...LEGACY_DICE];
 
 export const GEM_RATE = 40;
 export const PASS_PRICE = 5;
