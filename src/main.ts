@@ -7,7 +7,7 @@ import {
 import {
   NuckRoom, cancelSeek, claimRoom, drawFace, inviteUrl, normalizeRoomCode, seekMatch, whatsAppUrl,
 } from './game/room';
-import { fxBreak, fxDiceThrow, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   BOARDS, DICE, GEM_RATE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
@@ -1562,7 +1562,7 @@ function dismissIntro(): void {
 
 function armIntro(): void {
   if (intro !== 'on' || introTimer || introLeaving) return;
-  fxDiceThrow(reduceMotion.matches ? 0 : 0.16);
+  playCasinoDice();
   introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 900 : 3400);
 }
 

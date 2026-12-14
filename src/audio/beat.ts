@@ -261,66 +261,27 @@ export function fxBreak(count: number, delay = 0): void {
   for (let i = 0; i < hits; i++) snap(time + i * 0.07, 0.42 + i * 0.08);
 }
 
-function knock(time: number, gain: number, body: number): void {
-  if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(body * 1.35, time);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(90, body * 0.42), time + 0.045);
-  amp.gain.setValueAtTime(gain, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
-  osc.connect(amp).connect(master);
-  osc.start(time);
-  osc.stop(time + 0.08);
-  burst(time, 0.018, 900 + body, 1.4, gain * 0.85, 'bandpass');
-  burst(time, 0.03, 320, 1.8, gain * 0.28, 'lowpass');
-}
-
-// Two dice leaving the hand. Times match the intro throw: the second die
-// starts 0.16s later and both hit the table near the end of the spin.
-const DICE_THROW: Array<[number, number, number]> = [
-  [0, 0.2, 280],
-  [0.06, 0.16, 360],
-  [0.13, 0.18, 210],
-  [0.22, 0.15, 420],
-  [0.33, 0.17, 250],
-  [0.46, 0.16, 340],
-  [0.6, 0.18, 230],
-  [0.16, 0.17, 310],
-  [0.27, 0.15, 190],
-  [0.4, 0.16, 390],
-  [0.55, 0.15, 270],
-  [0.72, 0.16, 330],
-  [0.93, 0.5, 150],
-  [1.06, 0.2, 220],
-  [1.15, 0.46, 165],
-  [1.32, 0.16, 240],
-];
-
-export function fxDiceThrow(stagger = 0.16): void {
+export function playCasinoDice(): void {
   if (muted) return;
-  const audio = ensure();
+  const el = document.querySelector<HTMLAudioElement>('#dice-throw');
+  if (!el) return;
   const started = performance.now();
-  let played = false;
-  const play = () => {
-    if (played || muted || !ctx || audio.state !== 'running') return;
-    if (performance.now() - started > 1700) return;
-    played = true;
-    const now = ctx.currentTime + 0.012;
-    if (stagger <= 0) {
-      knock(now, 0.42, 170);
-      knock(now + 0.07, 0.3, 230);
+  let going = false;
+  const attempt = () => {
+    if (going || muted || performance.now() - started > 1600) return;
+    void el.play().then(() => {
+      going = true;
+    }).catch(() => {});
+  };
+  try { el.currentTime = 0; } catch { /* the file is still loading */ }
+  attempt();
+  const timer = window.setInterval(() => {
+    if (going || performance.now() - started > 1600) {
+      window.clearInterval(timer);
       return;
     }
-    for (const [at, gain, body] of DICE_THROW) knock(now + at, gain, body);
-  };
-  void audio.resume().then(play);
-  if (audio.state === 'running') return;
-  const unlock = () => {
-    void audio.resume().then(play);
-  };
-  window.addEventListener('pointerdown', unlock, { once: true });
+    attempt();
+  }, 90);
 }
 
 document.addEventListener('visibilitychange', () => {

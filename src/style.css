@@ -2202,6 +2202,14 @@ body.booting {
   background: #000;
 }
 
+#dice-throw {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .intro {
   position: fixed;
   inset: 0;
