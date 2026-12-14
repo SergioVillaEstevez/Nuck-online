@@ -339,6 +339,11 @@ button.mode.friends {
   color: #071433;
 }
 
+button.mode.shop {
+  background: linear-gradient(135deg, #ffd0ea, #ff4d8d 58%, #7b4dff);
+  color: #1a120e;
+}
+
 button.mode:active {
   transform: translate(3px, 3px);
   box-shadow: 2px 2px 0 #1a120e;
@@ -435,6 +440,116 @@ button.mode:active {
 .party .code {
   color: #fffdf8;
   text-shadow: 3px 3px 0 #1a120e, 7px 7px 0 #ff4d8d;
+}
+
+.shop { padding-bottom: 24px; }
+
+.shop-hero .die {
+  width: 64px;
+  height: 64px;
+}
+
+.shop h2 {
+  margin: 6px 0 0;
+  text-align: center;
+  color: #fffdf8;
+  font: 400 22px/1 Bungee, sans-serif;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+.purse {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  background: #ffd23a;
+  color: #1a120e;
+  border: 4px solid #1a120e;
+  box-shadow: 4px 4px 0 #1a120e;
+}
+
+.purse span {
+  font: 800 12px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.purse strong {
+  font: 400 28px/1 Bungee, sans-serif;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.shop-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  box-shadow: 4px 4px 0 #1a120e;
+}
+
+.shop-card.on { box-shadow: 4px 4px 0 #2ebd6a; }
+
+.shop-card strong {
+  font: 400 16px/1.1 Bungee, sans-serif;
+  text-align: center;
+}
+
+.shop-card small {
+  color: #5c4636;
+  font: 700 12px/1.2 "IBM Plex Sans", sans-serif;
+  text-align: center;
+}
+
+.shop-card button {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 8px;
+  background: #fffdf8;
+  color: #1a120e;
+  font-size: 12px;
+}
+
+.shop-card button.worn:disabled {
+  opacity: 1;
+  background: #2ebd6a;
+  color: #1a120e;
+  border-color: #1a120e;
+}
+
+.swatch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: 100%;
+  height: 52px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 3px solid #1a120e;
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff33, transparent 46%),
+    linear-gradient(180deg, #6ee89a, #2ebd6a 48%, #178a48);
+}
+
+.swatch span {
+  border-radius: 6px;
+  background: #00000038;
+}
+
+.shop-die .die {
+  width: 56px;
+  height: 56px;
 }
 
 .party .seats li {
@@ -575,11 +690,11 @@ label {
   display: grid;
   place-items: center;
   border-radius: 22%;
-  background: linear-gradient(155deg, #fffefb 0%, #f6e7cf 46%, #e7cfaa 100%);
+  background: linear-gradient(155deg, var(--face-a, #fffefb) 0%, var(--face-b, #f6e7cf) 46%, var(--face-c, #e7cfaa) 100%);
   box-shadow:
     inset 0 2px 0 #fff,
-    inset 0 -3px 0 #c9a67c,
-    0 2px 0 #6b503c,
+    inset 0 -3px 0 var(--edge, #c9a67c),
+    0 2px 0 var(--rim, #6b503c),
     0 4px 6px #00000040;
 }
 
@@ -611,8 +726,67 @@ label {
 .pips i { border-radius: 50%; }
 
 .pips i.on {
-  background: radial-gradient(circle at 35% 30%, #6b4b3c, var(--pip) 64%);
+  background: radial-gradient(circle at 35% 30%, var(--pip-a, #6b4b3c), var(--pip-b, var(--pip)) 64%);
   box-shadow: inset 0 -1px 0 #0008, 0 1px 0 #fff6;
+}
+
+.skin-die-caramelo {
+  --face-a: #ffe4f1;
+  --face-b: #ff4d8d;
+  --face-c: #e2186a;
+  --edge: #a31858;
+  --rim: #6b1038;
+  --pip-a: #fff;
+  --pip-b: #fff0f6;
+  --shade: #a3185888;
+}
+
+.skin-die-limon {
+  --face-a: #fff6c2;
+  --face-b: #ffd23a;
+  --face-c: #e09a14;
+  --edge: #b8860b;
+  --rim: #6b4e08;
+  --pip-a: #5a3010;
+  --pip-b: #2a1408;
+  --shade: #b8860b88;
+}
+
+.skin-die-hielo {
+  --face-a: #f4fbff;
+  --face-b: #b9e4ff;
+  --face-c: #7ecbff;
+  --edge: #3d7dff;
+  --rim: #1a3f8a;
+  --pip-a: #1a3fbf;
+  --pip-b: #0d1b4a;
+  --shade: #3d7dff88;
+}
+
+.skin-die-fresa {
+  --face-a: #ffd0d0;
+  --face-b: #ff5a6a;
+  --face-c: #d1253c;
+  --edge: #8a1830;
+  --rim: #4a0c18;
+  --pip-a: #fff;
+  --pip-b: #ffe8ea;
+  --shade: #8a183088;
+}
+
+.skin-die-tinta {
+  --face-a: #4a3d55;
+  --face-b: #241830;
+  --face-c: #120c18;
+  --edge: #0a070c;
+  --rim: #000;
+  --pip-a: #ffe38a;
+  --pip-b: #e09a14;
+  --shade: #0008;
+}
+
+.die[class*="skin-die-"].triple {
+  background: linear-gradient(155deg, var(--face-a), var(--face-b) 55%, var(--face-c));
 }
 
 .die.pair {
@@ -1022,6 +1196,34 @@ button.sound.off::after {
   box-shadow: inset 0 0 0 3px #1a120e;
 }
 
+.felt.board-oro,
+.swatch.board-oro {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff55, transparent 46%),
+    linear-gradient(180deg, #ffe38a, #ffd23a 48%, #e09a14);
+}
+
+.felt.board-oceano,
+.swatch.board-oceano {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff40, transparent 46%),
+    linear-gradient(180deg, #9ec6ff, #2f6bff 50%, #1a3fbf);
+}
+
+.felt.board-noche,
+.swatch.board-noche {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff33, transparent 46%),
+    linear-gradient(180deg, #c4b0ff, #7b4dff 48%, #3a1878);
+}
+
+.felt.board-chicle,
+.swatch.board-chicle {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff40, transparent 46%),
+    linear-gradient(180deg, #ffb3d4, #ff4d8d 50%, #d1256a);
+}
+
 .lane.you.live .felt {
   box-shadow: inset 0 0 0 3px #ffd23a, 0 0 0 2px #1a120e;
 }
@@ -1245,9 +1447,19 @@ button.sound.off::after {
   display: grid;
   place-items: center;
   border-radius: 18%;
-  background: linear-gradient(155deg, #fffefb, #f3e2c6 58%, #e4c9a4);
-  box-shadow: inset 0 2px 0 #fff, inset 0 -4px 6px #c4a57a99;
+  background: linear-gradient(155deg, var(--face-a, #fffefb), var(--face-b, #f3e2c6) 58%, var(--face-c, #e4c9a4));
+  box-shadow: inset 0 2px 0 #fff, inset 0 -4px 6px var(--shade, #c4a57a99);
   backface-visibility: hidden;
+}
+
+.verdict .loot {
+  margin: 0;
+  padding: 4px 10px;
+  background: #ffd23a;
+  color: #1a120e;
+  border: 2px solid #1a120e;
+  font: 800 13px/1 "IBM Plex Sans", sans-serif;
+  font-style: normal;
 }
 
 .cube-face::after {

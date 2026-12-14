@@ -6,8 +6,12 @@ import {
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
 import { fxBreak, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
+import {
+  BOARDS, DICE, boardSkinClass, dieSkinClass, grantCoins, loadLocker, payout, takeItem,
+  type Locker, type ShopItem,
+} from './game/shop';
 
-type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
+type Screen = 'pick' | 'online' | 'room' | 'shop' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
 
 interface Hit { side: NuckSide; col: number; row: number; }
@@ -76,6 +80,9 @@ let rollSerial = 0;
 let revealMark = { key: '', at: 0 };
 let offerTutorial = localStorage.getItem('nuck-played') !== '1';
 let tutorialOpen = false;
+let locker: Locker = loadLocker();
+let rewarded = false;
+let purseNote = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function markPlayed(): void {
@@ -244,13 +251,26 @@ function revealAge(face: NuckFace): number {
   return Math.max(0, Math.round(performance.now() - revealMark.at));
 }
 
+let paying = false;
+
+function onRoom(next: NuckRoom): void {
+  if (next.status === 'playing') {
+    if (!paying) beginMatch();
+    paying = true;
+    screen = 'play';
+  } else {
+    paying = false;
+  }
+  if (next.status === 'ended' && screen === 'play') note = next.notice || 'La partida terminó.';
+}
+
 function setRoom(next: NuckRoom | null): void {
   unsub?.();
   room?.close();
   room = next;
+  paying = false;
   unsub = next?.onChange(() => {
-    if (next.status === 'playing') screen = 'play';
-    if (next.status === 'ended' && screen === 'play') note = next.notice || 'La partida terminó.';
+    onRoom(next);
     render();
   }) ?? null;
 }
@@ -273,7 +293,13 @@ function goPick(): void {
   render();
 }
 
+function beginMatch(): void {
+  rewarded = false;
+  purseNote = 0;
+}
+
 function playNpc(): void {
+  beginMatch();
   resetVisuals();
   setRoom(null);
   mode = 'npc';
@@ -298,12 +324,7 @@ async function createRoom(): Promise<void> {
   try {
     saveName();
     setRoom(null);
-    const next = await NuckRoom.host(name);
-    room = next;
-    unsub = next.onChange(() => {
-      if (next.status === 'playing') screen = 'play';
-      render();
-    });
+    setRoom(await NuckRoom.host(name));
     screen = 'room';
     note = 'Comparte el código o mándalo por WhatsApp.';
   } catch (error) {
@@ -328,12 +349,7 @@ async function joinRoom(raw = draft): Promise<void> {
   try {
     saveName();
     setRoom(null);
-    const next = await NuckRoom.join(code, name);
-    room = next;
-    unsub = next.onChange(() => {
-      if (next.status === 'playing') screen = 'play';
-      render();
-    });
+    setRoom(await NuckRoom.join(code, name));
     screen = 'room';
     note = 'Dentro. Cuando estéis los dos, el anfitrión pulsa Jugar.';
     clearInviteFromUrl();
@@ -350,6 +366,7 @@ function leave(): void {
 }
 
 function restartNpc(): void {
+  beginMatch();
   dropTutorialOffer();
   resetVisuals();
   local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
@@ -357,6 +374,7 @@ function restartNpc(): void {
 }
 
 function startMatch(): void {
+  beginMatch();
   if (!room?.start()) {
     note = room?.notice || 'Espera a que entre el rival.';
     render();
@@ -452,13 +470,14 @@ function pipsHtml(face: NuckFace): string {
   return `<span class="pips">${dots}</span>`;
 }
 
-function dieHtml(face: NuckFace, extra = '', lag = 0): string {
+function dieHtml(face: NuckFace, extra = '', lag = 0, look: string | false = locker.die): string {
   const flying = extra.includes('smash')
     ? Array.from({ length: 8 }, (_, index) => `<b class="shard" style="--i:${index}"></b>`).join('')
     : '';
   const crack = extra.includes('smash') ? '<i class="crack"></i>' : '';
   const style = lag ? ` style="--lag:${lag}ms"` : '';
-  const cls = extra ? `die ${extra}` : 'die';
+  const skin = look ? dieSkinClass(look) : '';
+  const cls = ['die', extra, skin].filter(Boolean).join(' ');
   return `<span class="${cls}"${style} role="img" aria-label="Dado ${face}">${crack}${pipsHtml(face)}${flying}</span>`;
 }
 
@@ -506,6 +525,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   open: number[];
   die: NuckFace | null;
   stamp: Settle | null;
+  skin: boolean;
 }): string {
   const cols = [0, 1, 2].map((col) => {
     const can = opts.clickable && opts.open.includes(col);
@@ -517,7 +537,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
         && (side === opts.stamp.actor || side === opts.stamp.victim);
       if (!face) {
         const ghost = can && opts.die !== null && nextSlot(board, col) === row;
-        return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost') : ''}</span>`;
+        return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin ? locker.die : false) : ''}</span>`;
       }
       const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
         .filter(Boolean)
@@ -525,7 +545,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       const lag = smash
         ? Math.max(0, impact?.dying.filter((hit) => hit.side === side && hit.col === col).findIndex((hit) => hit.row === row) ?? 0) * 90
         : 0;
-      return `<span class="slot filled">${dieHtml(face, fx, lag)}</span>`;
+      return `<span class="slot filled">${dieHtml(face, fx, lag, opts.skin ? locker.die : false)}</span>`;
     }).join('');
     const blast = !!impact?.cleared && impact.col === col && impact.dying.some((hit) => hit.side === side);
     const glow = !!impact && impact.bornSide === side && impact.bornCol === col;
@@ -561,15 +581,16 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
 function heroHtml(spinning: boolean, face: NuckFace | null, toss: NuckSide | null): string {
   const label = spinning ? 'Dado girando' : face ? `Dado ${face}` : 'Dado en espera';
   if (toss) return '<div class="cube-scene quiet" aria-hidden="true"></div>';
+  const skin = dieSkinClass(locker.die);
   if (reduceMotion.matches) {
-    return `<div class="cube-scene flat" role="img" aria-label="${label}">${dieHtml(face ?? 1, spinning ? 'wait' : '')}</div>`;
+    return `<div class="cube-scene flat ${skin}" role="img" aria-label="${label}">${dieHtml(face ?? 1, spinning ? 'wait' : '')}</div>`;
   }
   const cube = spinning ? 'cube spin' : face ? `cube show show-${face} fresh` : 'cube idle';
   const reveal = !spinning && face ? revealAge(face) : 0;
   const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
     .map((pip) => `<div class="cube-face f${pip}">${pipsHtml(pip)}</div>`)
     .join('');
-  return `<div class="cube-scene" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
+  return `<div class="cube-scene ${skin}" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
 }
 
 function tutorialButton(kind: 'panel' | 'tiny'): string {
@@ -606,12 +627,53 @@ function tutorialHtml(): string {
 
 function wheelHtml(): string {
   return `
-    <div class="wheel" aria-hidden="true">
+    <div class="wheel ${dieSkinClass(locker.die)}" aria-hidden="true">
       <div class="pie"></div>
       <span class="orbit d1">${dieHtml(2)}</span>
       <span class="orbit d2">${dieHtml(6)}</span>
       <div class="hub">${dieHtml(5)}</div>
     </div>`;
+}
+
+function shopButton(item: ShopItem, kind: 'board' | 'die', worn: boolean, owned: boolean): string {
+  if (worn) return `<button type="button" class="worn" disabled>Puesto</button>`;
+  if (owned) {
+    return `<button type="button" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">Poner</button>`;
+  }
+  if (locker.coins < item.price) {
+    return `<button type="button" disabled>Faltan ${item.price - locker.coins}</button>`;
+  }
+  return `<button type="button" class="gold" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price} monedas</button>`;
+}
+
+function renderShop(): string {
+  const boardCard = (item: ShopItem) => `
+    <article class="shop-card${locker.board === item.id ? ' on' : ''}">
+      <div class="swatch ${boardSkinClass(item.id) || 'board-clasico'}" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <strong>${item.name}</strong>
+      <small>${item.blurb}</small>
+      ${shopButton(item, 'board', locker.board === item.id, locker.boards.includes(item.id))}
+    </article>`;
+  const dieCard = (item: ShopItem) => `
+    <article class="shop-card${locker.die === item.id ? ' on' : ''}">
+      <div class="shop-die" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</div>
+      <strong>${item.name}</strong>
+      <small>${item.blurb}</small>
+      ${shopButton(item, 'die', locker.die === item.id, locker.dice.includes(item.id))}
+    </article>`;
+  return `
+    <section class="lobby shop">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <p class="purse"><span>Monedas</span><strong>${locker.coins}</strong></p>
+      <h2>Tableros</h2>
+      <div class="shop-grid">${BOARDS.map(boardCard).join('')}</div>
+      <h2>Dados</h2>
+      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
 }
 
 function renderPick(): string {
@@ -632,6 +694,11 @@ function renderPick(): string {
           <span class="kicker">Con amigos</span>
           <strong>Online</strong>
           <small>Crea una sala y manda el enlace</small>
+        </button>
+        <button type="button" class="mode shop" data-act="shop">
+          <span class="kicker">${locker.coins} monedas</span>
+          <strong>Tienda</strong>
+          <small>Tableros y skins de dados</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -737,7 +804,14 @@ function renderMatch(): string {
     : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
   const endAction = mode === 'npc' ? 'restart-npc' : 'leave';
   const endLabel = mode === 'npc' ? 'Otra partida' : 'Menú';
-  if (table.over && !impact) markPlayed();
+  if (table.over && !impact) {
+    markPlayed();
+    if (!rewarded) {
+      rewarded = true;
+      purseNote = payout(table.youWin, table.draw);
+      locker = grantCoins(locker, purseNote);
+    }
+  }
   const phase = table.over && !impact ? 'Fin' : youLive ? 'Tu turno' : 'Su turno';
   const phaseClass = table.over && !impact ? 'fin' : youLive ? 'you' : 'foe';
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
@@ -765,12 +839,13 @@ function renderMatch(): string {
           <p class="who">${live ? '<i class="now" aria-hidden="true"></i>' : ''}<span>${escapeHtml(title)}</span></p>
           <strong class="score ${headPop(side, stamp)}">${score}</strong>
         </header>
-        <div class="felt">
+        <div class="felt ${side === 'you' ? boardSkinClass(locker.board) : ''}">
           ${boardHtml(side, boards[side], {
             clickable: side === 'you' && canPlace,
             open: openColumns(table.you),
             die: canPlace ? table.die : null,
             stamp,
+            skin: side === 'you',
           })}
           ${flash}
         </div>
@@ -790,6 +865,7 @@ function renderMatch(): string {
         ${bits}
         <strong>${title}</strong>
         <span>${boardScore(table.you)} — ${boardScore(table.foe)}</span>
+        ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
         <button type="button" class="gold" data-act="${endAction}">${endLabel}</button>
       </div>`;
   } else {
@@ -837,24 +913,32 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const party = screen === 'pick' || screen === 'online' || screen === 'room';
+  const party = screen === 'pick' || screen === 'online' || screen === 'room' || screen === 'shop';
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
-    : screen === 'online'
-      ? 'Abre una sala o entra con un código.'
-      : '¡Tira, coloca y rómpeles la columna!';
+    : screen === 'shop'
+      ? 'Tableros y dados, pagados con monedas.'
+      : screen === 'online'
+        ? 'Abre una sala o entra con un código.'
+        : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
-    : screen === 'online'
-      ? renderOnline()
-      : screen === 'room'
-        ? renderRoom()
-        : renderMatch() || renderPick();
+    : screen === 'shop'
+      ? renderShop()
+      : screen === 'online'
+        ? renderOnline()
+        : screen === 'room'
+          ? renderRoom()
+          : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}">
       <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       <header class="brand">
-        ${party ? wheelHtml() : '<span class="mark" aria-hidden="true"></span>'}
+        ${screen === 'shop'
+          ? `<div class="shop-hero">${dieHtml(5)}</div>`
+          : party
+            ? wheelHtml()
+            : '<span class="mark" aria-hidden="true"></span>'}
         <p>${party ? 'Party de dados' : 'Dados · online o NPC'}</p>
         <h1>Nuck</h1>
         <p class="lead">${lead}</p>
@@ -907,6 +991,23 @@ app.addEventListener('click', (event) => {
   if (act === 'sound') {
     toggleSound();
     render();
+    return;
+  }
+  if (act === 'shop') {
+    screen = 'shop';
+    note = 'Ganas monedas al acabar: 24 si ganas, 12 si empatas y 8 si pierdes.';
+    render();
+    return;
+  }
+  if (act === 'shop-pick') {
+    const kind = button.getAttribute('data-kind');
+    const id = button.getAttribute('data-id') || '';
+    if (kind === 'board' || kind === 'die') {
+      const result = takeItem(locker, kind, id);
+      locker = result.locker;
+      note = result.note;
+      render();
+    }
     return;
   }
   if (act === 'npc') playNpc();
