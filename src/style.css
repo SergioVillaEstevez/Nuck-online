@@ -379,6 +379,13 @@ label {
   min-height: 36px;
 }
 
+.top-actions {
+  display: flex;
+  gap: 6px;
+  justify-self: start;
+  min-width: 0;
+}
+
 .stage button.tiny {
   justify-self: start;
   min-height: 32px;
@@ -388,6 +395,88 @@ label {
   background: transparent;
   font-size: 12px;
 }
+
+.teach-btn,
+.teach-mini {
+  border-color: var(--gold);
+  color: var(--gold-2);
+  background: #f0b42918;
+}
+
+.panel .teach-btn {
+  width: 100%;
+  animation: pill 1.6s ease-in-out infinite;
+}
+
+.teach {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: end center;
+  padding: max(12px, env(safe-area-inset-bottom)) 12px max(12px, env(safe-area-inset-bottom));
+  background: #0e0a08cc;
+}
+
+.teach-card {
+  width: min(440px, 100%);
+  max-height: min(88dvh, 720px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: linear-gradient(180deg, #3a2a22, #241912);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 2px #ffffff14, 0 10px 0 #0a0705;
+}
+
+.teach-card h2 {
+  margin: 0;
+  font: 400 28px/1 Bungee, sans-serif;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.teach-card ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.teach-card li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  background: #140f0c;
+  border: 2px solid #000;
+}
+
+.teach-dice {
+  display: flex;
+  gap: 4px;
+}
+
+.teach-dice .die {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.teach-card h3 {
+  margin: 0 0 3px;
+  font: 700 14px/1.2 "IBM Plex Sans", sans-serif;
+}
+
+.teach-card p {
+  margin: 0;
+  color: var(--muted);
+  font: 600 13px/1.35 "IBM Plex Sans", sans-serif;
+}
+
+.teach-card .gold { width: 100%; }
 
 .logo {
   margin: 0;
@@ -1043,6 +1132,7 @@ label {
   .die.ghost,
   .die.triple,
   .phase.you,
+  .panel .teach-btn,
   .now,
   .lane.shake,
   .column.blast,

@@ -72,7 +72,17 @@ let settle: Settle | null = null;
 let watch: Watch | null = null;
 let rollSerial = 0;
 let revealMark = { key: '', at: 0 };
+let offerTutorial = localStorage.getItem('nuck-played') !== '1';
+let tutorialOpen = false;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function markPlayed(): void {
+  localStorage.setItem('nuck-played', '1');
+}
+
+function dropTutorialOffer(): void {
+  if (localStorage.getItem('nuck-played') === '1') offerTutorial = false;
+}
 
 function viewTable(): NuckTable | null {
   if (mode === 'npc') {
@@ -249,6 +259,7 @@ function clearInviteFromUrl(): void {
 }
 
 function goPick(): void {
+  dropTutorialOffer();
   resetVisuals();
   setRoom(null);
   local = null;
@@ -335,6 +346,7 @@ function leave(): void {
 }
 
 function restartNpc(): void {
+  dropTutorialOffer();
   resetVisuals();
   local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
   render();
@@ -556,6 +568,38 @@ function heroHtml(spinning: boolean, face: NuckFace | null, toss: NuckSide | nul
   return `<div class="cube-scene" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
 }
 
+function tutorialButton(kind: 'panel' | 'tiny'): string {
+  if (!offerTutorial) return '';
+  const cls = kind === 'tiny' ? 'ghost tiny teach-mini' : 'teach-btn';
+  const label = kind === 'tiny' ? 'Tutorial' : 'Cómo se juega';
+  return `<button type="button" class="${cls}" data-act="tutorial">${label}</button>`;
+}
+
+function tutorialHtml(): string {
+  if (!tutorialOpen) return '';
+  const step = (dice: string, title: string, text: string) => `
+    <li>
+      <span class="teach-dice" aria-hidden="true">${dice}</span>
+      <span>
+        <h3>${title}</h3>
+        <p>${text}</p>
+      </span>
+    </li>`;
+  return `
+    <div class="teach" data-act="close-tutorial">
+      <div class="teach-card" data-act="teach-card" role="dialog" aria-modal="true" aria-labelledby="teach-title">
+        <h2 id="teach-title">Cómo se juega</h2>
+        <ol>
+          ${step(dieHtml(5), 'Tira y coloca', 'Tira el dado y tócalo en una columna de tu tablero, el verde de abajo. Hay tres columnas y en cada una caben tres dados.')}
+          ${step(`${dieHtml(4, 'pair')}${dieHtml(4, 'pair')}`, 'Las iguales multiplican', 'La misma cara en la misma columna vale más. Dos 4 no suman 8: cada uno vale 4×2, así que la columna suma 16. Con tres iguales, el triple.')}
+          ${step(dieHtml(6), 'Rompes al rival', 'Si el rival tiene esa cara en la misma columna, se la quitas. Esos dados dejan de puntuar.')}
+          ${step(dieHtml(1), 'Gana la suma', 'Cuando los dos tableros se llenan, gana quien sume más. El rival juega en el tablero de arriba.')}
+        </ol>
+        <button type="button" class="gold" data-act="close-tutorial">Entendido</button>
+      </div>
+    </div>`;
+}
+
 function renderPick(): string {
   const dice = ([1, 2, 3, 4, 5, 6] as NuckFace[]).map((face) => dieHtml(face)).join('');
   return `
@@ -566,6 +610,7 @@ function renderPick(): string {
         <button type="button" class="gold" data-act="npc">Vs NPC</button>
         <button type="button" data-act="online">Online</button>
       </div>
+      ${tutorialButton('panel')}
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
@@ -575,6 +620,7 @@ function renderOnline(): string {
   return `
     <section class="panel">
       <button type="button" class="ghost" data-act="back">← Volver</button>
+      ${tutorialButton('panel')}
       <label>Tu nombre
         <input id="name" maxlength="24" value="${escapeAttr(name)}" />
       </label>
@@ -595,6 +641,7 @@ function renderRoom(): string {
   return `
     <section class="panel">
       <button type="button" class="ghost" data-act="leave">← Salir</button>
+      ${tutorialButton('panel')}
       <p class="tip">Tu sala</p>
       <p class="code">${escapeHtml(room.code)}</p>
       <div class="row">
@@ -638,6 +685,7 @@ function renderMatch(): string {
     : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
   const endAction = mode === 'npc' ? 'restart-npc' : 'leave';
   const endLabel = mode === 'npc' ? 'Otra partida' : 'Menú';
+  if (table.over && !impact) markPlayed();
   const phase = table.over && !impact ? 'Fin' : youLive ? 'Tu turno' : 'Su turno';
   const phaseClass = table.over && !impact ? 'fin' : youLive ? 'you' : 'foe';
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
@@ -707,7 +755,10 @@ function renderMatch(): string {
   return `
     <div class="stage" style="--age:${age}">
       <header class="topbar">
-        <button type="button" class="ghost tiny" data-act="leave">Salir</button>
+        <div class="top-actions">
+          <button type="button" class="ghost tiny" data-act="leave">Salir</button>
+          ${tutorialButton('tiny')}
+        </div>
         <p class="logo">Nuck</p>
         <p class="phase ${phaseClass}">${phase}</p>
       </header>
@@ -753,7 +804,7 @@ function shell(): string {
 
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
-  app.innerHTML = match || shell();
+  app.innerHTML = (match || shell()) + tutorialHtml();
 }
 
 app.addEventListener('input', (event) => {
@@ -772,6 +823,17 @@ app.addEventListener('click', (event) => {
   const col = button.getAttribute('data-col');
   if (col !== null) {
     place(Number(col));
+    return;
+  }
+  if (act === 'teach-card') return;
+  if (act === 'tutorial') {
+    tutorialOpen = true;
+    render();
+    return;
+  }
+  if (act === 'close-tutorial') {
+    tutorialOpen = false;
+    render();
     return;
   }
   if (act === 'npc') playNpc();
