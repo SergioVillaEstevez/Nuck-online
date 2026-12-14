@@ -22,8 +22,6 @@ let timer = 0;
 let nextTime = 0;
 let step = 0;
 let playing = false;
-let starting = false;
-let epoch = 0;
 let muted = localStorage.getItem('nuck-sound') === '0';
 
 export function soundOn(): boolean {
@@ -34,8 +32,14 @@ function ensure(): AudioContext {
   if (ctx) return ctx;
   ctx = new AudioContext();
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.32;
-  master.connect(ctx.destination);
+  master.gain.value = muted ? 0 : 0.9;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -8;
+  comp.knee.value = 6;
+  comp.ratio.value = 4;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.15;
+  master.connect(comp).connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -44,7 +48,17 @@ function ensure(): AudioContext {
 
 function applyGain(): void {
   if (!ctx || !master) return;
-  master.gain.setTargetAtTime(muted ? 0 : 0.32, ctx.currentTime, 0.03);
+  master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.03);
+}
+
+export function pokeAudio(): void {
+  const audio = ensure();
+  void audio.resume();
+  const buffer = audio.createBuffer(1, 1, audio.sampleRate);
+  const src = audio.createBufferSource();
+  src.buffer = buffer;
+  src.connect(audio.destination);
+  src.start();
 }
 
 export function toggleSound(): boolean {
@@ -70,18 +84,34 @@ function burst(time: number, duration: number, freq: number, q: number, gain: nu
   source.stop(time + duration + 0.02);
 }
 
+function knock(time: number): void {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(240, time);
+  osc.frequency.exponentialRampToValueAtTime(120, time + 0.04);
+  amp.gain.setValueAtTime(0.28, time);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+  osc.connect(amp).connect(master);
+  osc.start(time);
+  osc.stop(time + 0.06);
+}
+
 function kick(time: number): void {
   if (!ctx || !master) return;
   const osc = ctx.createOscillator();
   const amp = ctx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(148, time);
-  osc.frequency.exponentialRampToValueAtTime(46, time + 0.1);
-  amp.gain.setValueAtTime(0.85, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
+  osc.frequency.setValueAtTime(196, time);
+  osc.frequency.exponentialRampToValueAtTime(62, time + 0.1);
+  amp.gain.setValueAtTime(1, time);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
   osc.connect(amp).connect(master);
   osc.start(time);
-  osc.stop(time + 0.2);
+  osc.stop(time + 0.22);
+  knock(time);
+  burst(time, 0.025, 1800, 0.6, 0.7, 'highpass');
 }
 
 function bass(time: number, freq: number): void {
@@ -93,7 +123,7 @@ function bass(time: number, freq: number): void {
   osc.frequency.value = freq;
   filter.type = 'lowpass';
   filter.frequency.value = 240;
-  amp.gain.setValueAtTime(0.22, time);
+  amp.gain.setValueAtTime(0.4, time);
   amp.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
   osc.connect(filter).connect(amp).connect(master);
   osc.start(time);
@@ -103,18 +133,15 @@ function bass(time: number, freq: number): void {
 function playStep(index: number, time: number): void {
   if (muted) return;
   if (KICK.has(index)) kick(time);
-  if (CLAP.has(index)) burst(time, 0.09, 1700, 0.7, 0.28, 'bandpass');
-  if (index % 2 === 0) burst(time, 0.03, 7500, 0.4, index % 4 === 0 ? 0.05 : 0.09, 'highpass');
+  if (CLAP.has(index)) burst(time, 0.09, 1700, 0.7, 0.55, 'bandpass');
+  if (index % 2 === 0) burst(time, 0.03, 7500, 0.4, index % 4 === 0 ? 0.08 : 0.16, 'highpass');
   const note = BASS[index];
   if (note) bass(time, note);
 }
 
 function schedule(): void {
   if (!playing || !ctx) return;
-  if (ctx.state !== 'running') {
-    timer = window.setTimeout(schedule, 200);
-    return;
-  }
+  if (ctx.state !== 'running') void ctx.resume();
   if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
   const horizon = ctx.currentTime + 0.25;
   while (nextTime < horizon) {
@@ -125,31 +152,8 @@ function schedule(): void {
   timer = window.setTimeout(schedule, 60);
 }
 
-export async function startBeat(): Promise<void> {
-  if (muted || playing || starting) return;
-  starting = true;
-  const token = epoch;
-  const audio = ensure();
-  if (audio.state === 'suspended') {
-    try {
-      await audio.resume();
-    } catch {
-      starting = false;
-      return;
-    }
-  }
-  starting = false;
-  if (token !== epoch || muted || playing || audio.state !== 'running') return;
-  playing = true;
-  nextTime = audio.currentTime + 0.06;
-  step = 0;
-  schedule();
-}
-
 export function stopBeat(): void {
-  epoch += 1;
   playing = false;
-  starting = false;
   if (timer) window.clearTimeout(timer);
   timer = 0;
 }
@@ -159,8 +163,15 @@ export function syncBeat(live: boolean): void {
     stopBeat();
     return;
   }
+  if (ctx?.state === 'suspended') void ctx.resume();
   if (playing) return;
-  void startBeat();
+  pokeAudio();
+  if (!ctx) return;
+  playing = true;
+  nextTime = ctx.currentTime + 0.02;
+  step = 0;
+  schedule();
+  kick(ctx.currentTime + 0.01);
 }
 
 export function accent(cleared: number): void {

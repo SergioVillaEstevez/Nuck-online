@@ -4,7 +4,7 @@ import {
   type NuckBoard, type NuckColumn, type NuckFace, type NuckSide, type NuckTable,
 } from './game/nuck';
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
-import { accent, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { accent, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 
 type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
@@ -844,6 +844,7 @@ app.addEventListener('input', (event) => {
 });
 
 app.addEventListener('click', (event) => {
+  pokeAudio();
   const target = event.target;
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLElement>('[data-act], [data-col]');

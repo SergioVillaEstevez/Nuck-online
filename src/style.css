@@ -713,14 +713,20 @@ label {
   min-width: 0;
 }
 
-button.sound {
+.stage button.sound {
   position: relative;
   padding: 0 7px;
   font-size: 16px;
   line-height: 1;
+  color: var(--ink);
+  background: var(--gold);
 }
 
-button.sound.off { opacity: 0.4; }
+.stage button.sound.off {
+  opacity: 1;
+  color: var(--paper);
+  background: transparent;
+}
 
 button.sound.off::after {
   content: "";
