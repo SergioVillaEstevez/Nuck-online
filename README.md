@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-La API de salas (`/api/nuck-room`) solo está completa en Netlify.
+Las API de salas (`/api/nuck-room`) y de perfiles (`/api/nuck-player`) solo están completas en Netlify.
 
 ## Deploy
 

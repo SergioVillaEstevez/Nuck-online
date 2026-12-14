@@ -628,6 +628,281 @@ button.mode:active {
   height: 56px;
 }
 
+.purse-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.purse.gem {
+  background: #7b4dff;
+  color: #fffdf8;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.shop-tabs button {
+  min-height: 40px;
+  padding: 0 6px;
+  background: #fff6e8;
+  color: #1a120e;
+  font: 800 12px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.shop-tabs button.on {
+  background: #ffd23a;
+}
+
+.shop-tabs button.dot::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #ff4d8d;
+  box-shadow: 0 0 0 2px #1a120e;
+}
+
+.gem-row,
+.friend-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.gem-row button {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.friend-add {
+  grid-template-columns: 1fr auto;
+}
+
+.friend-add input,
+.profile-name input {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  background: #fffdf8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  font: 700 16px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.profile-name {
+  display: grid;
+  gap: 6px;
+  color: #fff6e8;
+  font: 800 11px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.profile-name input { text-transform: none; letter-spacing: 0.03em; text-align: left; }
+
+.pass-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: linear-gradient(135deg, #ffe07a, #ff4d8d 55%, #7b4dff);
+  color: #1a120e;
+  border: 4px solid #1a120e;
+  box-shadow: 5px 5px 0 #1a120e;
+}
+
+.pass-card h2 {
+  margin: 0;
+  text-align: left;
+  text-shadow: none;
+  color: #1a120e;
+}
+
+.pass-card p { margin: 0; font: 700 14px/1.35 "IBM Plex Sans", sans-serif; }
+
+.pass-card .kicker {
+  margin: 0;
+  font: 800 11px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pass-track {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pass-track li {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 8px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.pass-track li > strong {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  height: 42px;
+  background: #1a120e;
+  color: #ffd23a;
+  font: 400 16px/1 Bungee, sans-serif;
+}
+
+.pass-track li.done > strong { background: #2ebd6a; color: #1a120e; }
+
+.pass-track li > span {
+  font: 800 13px/1.2 "IBM Plex Sans", sans-serif;
+}
+
+.pass-track li > button,
+.pass-track li > em {
+  grid-column: 2;
+  min-height: 32px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.pass-track li > em {
+  display: grid;
+  place-items: center;
+  background: #2ebd6a;
+  border: 3px solid #1a120e;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.who-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px;
+  text-align: left;
+  background: #fff6e8;
+  color: #1a120e;
+  box-shadow: 4px 4px 0 #ffd23a;
+}
+
+.who-card .die { width: 40px; height: 40px; }
+
+.who-card strong {
+  display: block;
+  font: 400 18px/1 Bungee, sans-serif;
+}
+
+.who-card small {
+  display: block;
+  margin-top: 3px;
+  color: #5c4636;
+  font: 700 12px/1.2 "IBM Plex Sans", sans-serif;
+}
+
+.who-card em {
+  font: 400 14px/1 Bungee, sans-serif;
+  font-style: normal;
+  letter-spacing: 0.06em;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.stats strong {
+  font: 400 28px/1 Bungee, sans-serif;
+}
+
+.stats span {
+  font: 800 11px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5c4636;
+}
+
+.profile-code {
+  margin: 0;
+  text-align: center;
+  color: #fffdf8;
+  font: 400 34px/1 Bungee, sans-serif;
+  letter-spacing: 0.22em;
+  text-shadow: 3px 3px 0 #1a120e;
+}
+
+.friends {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friends li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 10px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  box-shadow: 3px 3px 0 #2f6bff;
+}
+
+.friends strong { font: 400 16px/1 Bungee, sans-serif; }
+
+.friends small {
+  grid-column: 1;
+  color: #5c4636;
+  font: 700 12px/1.3 "IBM Plex Sans", sans-serif;
+}
+
+.friends button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 36px;
+  padding: 0 10px;
+  background: #fffdf8;
+  color: #1a120e;
+  font-size: 12px;
+}
+
 .party .seats li {
   background: #fff6e8;
   color: #1a120e;
@@ -859,6 +1134,61 @@ label {
   --pip-a: #ffe38a;
   --pip-b: #e09a14;
   --shade: #0008;
+}
+
+.skin-die-galaxia {
+  --face-a: #3a2a78;
+  --face-b: #1a1038;
+  --face-c: #0c0820;
+  --edge: #12082a;
+  --rim: #000;
+  --pip-a: #fff;
+  --pip-b: #d7c6ff;
+  --shade: #0008;
+}
+
+.skin-die-esmeralda {
+  --face-a: #d9ffe8;
+  --face-b: #2ebd6a;
+  --face-c: #0e7a42;
+  --edge: #0a5a30;
+  --rim: #06381e;
+  --pip-a: #fff;
+  --pip-b: #e8fff1;
+  --shade: #0a5a3088;
+}
+
+.skin-die-rubi {
+  --face-a: #ffd0d4;
+  --face-b: #c41e3a;
+  --face-c: #7a1024;
+  --edge: #4a0814;
+  --rim: #2a040c;
+  --pip-a: #fff;
+  --pip-b: #ffe8ea;
+  --shade: #4a081488;
+}
+
+.skin-die-fiesta {
+  --face-a: #fff0a8;
+  --face-b: #ff4d8d;
+  --face-c: #7b4dff;
+  --edge: #3a1878;
+  --rim: #1a1030;
+  --pip-a: #fff;
+  --pip-b: #fff6e8;
+  --shade: #3a187888;
+}
+
+.skin-die-campeon {
+  --face-a: #fff8dc;
+  --face-b: #e0b84a;
+  --face-c: #a67c14;
+  --edge: #6b4e08;
+  --rim: #3a2804;
+  --pip-a: #2a1408;
+  --pip-b: #1a0c04;
+  --shade: #6b4e0888;
 }
 
 .die[class*="skin-die-"].triple {
@@ -1302,6 +1632,35 @@ button.sound.off::after {
   background:
     radial-gradient(circle at 50% 0%, #ffffff40, transparent 46%),
     linear-gradient(180deg, #ffb3d4, #ff4d8d 50%, #d1256a);
+}
+
+.felt.board-neon,
+.swatch.board-neon {
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff55, transparent 42%),
+    linear-gradient(135deg, #39f3ff, #7b4dff 48%, #ff4d8d);
+}
+
+.felt.board-marmol,
+.swatch.board-marmol {
+  background:
+    radial-gradient(circle at 20% 30%, #ffffff, transparent 36%),
+    linear-gradient(160deg, #f7f4ef 0%, #d9d3c8 42%, #b7c0c8 100%);
+}
+
+.felt.board-lava,
+.swatch.board-lava {
+  background:
+    radial-gradient(circle at 50% 0%, #ffe08a, transparent 40%),
+    linear-gradient(180deg, #ffb020, #ff4d1a 46%, #8a1020);
+}
+
+.felt.board-confeti,
+.swatch.board-confeti {
+  background:
+    radial-gradient(circle at 18% 30%, #ffd23a, transparent 28%),
+    radial-gradient(circle at 78% 24%, #7ecbff, transparent 26%),
+    linear-gradient(160deg, #ff4d8d, #7b4dff 55%, #2ebd6a);
 }
 
 .lane.you.live .felt {

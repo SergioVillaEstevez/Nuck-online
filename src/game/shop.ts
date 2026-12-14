@@ -3,31 +3,82 @@ export interface ShopItem {
   name: string;
   blurb: string;
   price: number;
+  currency: 'coins' | 'gems' | 'pass';
 }
 
 export const BOARDS: ShopItem[] = [
-  { id: 'clasico', name: 'Clásico', blurb: 'Fieltro verde', price: 0 },
-  { id: 'oro', name: 'Oro', blurb: 'Fieltro dorado', price: 50 },
-  { id: 'oceano', name: 'Océano', blurb: 'Azul de fiesta', price: 60 },
-  { id: 'noche', name: 'Noche', blurb: 'Morado de rueda', price: 80 },
-  { id: 'chicle', name: 'Chicle', blurb: 'Rosa de sticker', price: 70 },
+  { id: 'clasico', name: 'Clásico', blurb: 'Fieltro verde', price: 0, currency: 'coins' },
+  { id: 'oro', name: 'Oro', blurb: 'Fieltro dorado', price: 50, currency: 'coins' },
+  { id: 'oceano', name: 'Océano', blurb: 'Azul de fiesta', price: 60, currency: 'coins' },
+  { id: 'noche', name: 'Noche', blurb: 'Morado de rueda', price: 80, currency: 'coins' },
+  { id: 'chicle', name: 'Chicle', blurb: 'Rosa de sticker', price: 70, currency: 'coins' },
 ];
 
 export const DICE: ShopItem[] = [
-  { id: 'hueso', name: 'Hueso', blurb: 'Dados de siempre', price: 0 },
-  { id: 'caramelo', name: 'Caramelo', blurb: 'Rosa y blanco', price: 30 },
-  { id: 'limon', name: 'Limón', blurb: 'Amarillo chillón', price: 40 },
-  { id: 'hielo', name: 'Hielo', blurb: 'Azul claro', price: 55 },
-  { id: 'fresa', name: 'Fresa', blurb: 'Rojo de feria', price: 65 },
-  { id: 'tinta', name: 'Tinta', blurb: 'Negro y oro', price: 90 },
+  { id: 'hueso', name: 'Hueso', blurb: 'Dados de siempre', price: 0, currency: 'coins' },
+  { id: 'caramelo', name: 'Caramelo', blurb: 'Rosa y blanco', price: 30, currency: 'coins' },
+  { id: 'limon', name: 'Limón', blurb: 'Amarillo chillón', price: 40, currency: 'coins' },
+  { id: 'hielo', name: 'Hielo', blurb: 'Azul claro', price: 55, currency: 'coins' },
+  { id: 'fresa', name: 'Fresa', blurb: 'Rojo de feria', price: 65, currency: 'coins' },
+  { id: 'tinta', name: 'Tinta', blurb: 'Negro y oro', price: 90, currency: 'coins' },
+];
+
+export const PREMIUM_BOARDS: ShopItem[] = [
+  { id: 'neon', name: 'Neón', blurb: 'Cian y magenta', price: 3, currency: 'gems' },
+  { id: 'marmol', name: 'Mármol', blurb: 'Blanco de salón', price: 4, currency: 'gems' },
+  { id: 'lava', name: 'Lava', blurb: 'Rojo de feria', price: 5, currency: 'gems' },
+];
+
+export const PREMIUM_DICE: ShopItem[] = [
+  { id: 'galaxia', name: 'Galaxia', blurb: 'Morado y estrellas', price: 2, currency: 'gems' },
+  { id: 'esmeralda', name: 'Esmeralda', blurb: 'Verde joya', price: 3, currency: 'gems' },
+  { id: 'rubi', name: 'Rubí', blurb: 'Rojo oscuro', price: 4, currency: 'gems' },
+];
+
+export const PASS_BOARDS: ShopItem[] = [
+  { id: 'confeti', name: 'Confeti', blurb: 'Del pase Fiesta', price: 0, currency: 'pass' },
+];
+
+export const PASS_DICE: ShopItem[] = [
+  { id: 'fiesta', name: 'Fiesta', blurb: 'Del pase Fiesta', price: 0, currency: 'pass' },
+  { id: 'campeon', name: 'Campeón', blurb: 'Del pase Fiesta', price: 0, currency: 'pass' },
+];
+
+export const ALL_BOARDS: ShopItem[] = [...BOARDS, ...PREMIUM_BOARDS, ...PASS_BOARDS];
+export const ALL_DICE: ShopItem[] = [...DICE, ...PREMIUM_DICE, ...PASS_DICE];
+
+export const GEM_RATE = 40;
+export const PASS_PRICE = 5;
+export const WELCOME_GEMS = 2;
+
+export interface PassTier {
+  id: string;
+  games: number;
+  premium: boolean;
+  label: string;
+  coins?: number;
+  gems?: number;
+}
+
+export const TIERS: PassTier[] = [
+  { id: 'f1', games: 1, premium: false, coins: 20, label: '20 monedas' },
+  { id: 'p1', games: 1, premium: true, label: 'Dado Fiesta' },
+  { id: 'f3', games: 3, premium: false, coins: 30, label: '30 monedas' },
+  { id: 'p3', games: 3, premium: true, label: 'Tablero Confeti' },
+  { id: 'f6', games: 6, premium: false, gems: 1, label: '1 gema' },
+  { id: 'p6', games: 6, premium: true, label: 'Dado Campeón' },
 ];
 
 export interface Locker {
   coins: number;
+  gems: number;
   boards: string[];
   dice: string[];
   board: string;
   die: string;
+  pass: boolean;
+  passClaimed: string[];
+  seasonGames: number;
 }
 
 const KEY = 'nuck-locker';
@@ -36,10 +87,14 @@ const WELCOME = 40;
 export function freshLocker(): Locker {
   return {
     coins: WELCOME,
+    gems: WELCOME_GEMS,
     boards: ['clasico'],
     dice: ['hueso'],
     board: 'clasico',
     die: 'hueso',
+    pass: false,
+    passClaimed: [],
+    seasonGames: 0,
   };
 }
 
@@ -47,24 +102,32 @@ function known(list: ShopItem[], id: unknown): id is string {
   return typeof id === 'string' && list.some((item) => item.id === id);
 }
 
+function count(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+}
+
 export function loadLocker(): Locker {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return freshLocker();
     const data = JSON.parse(raw) as Partial<Locker>;
-    const boards = Array.isArray(data.boards) ? data.boards.filter((id) => known(BOARDS, id)) : ['clasico'];
+    const boards = Array.isArray(data.boards) ? data.boards.filter((id) => known(ALL_BOARDS, id)) : ['clasico'];
     if (!boards.includes('clasico')) boards.unshift('clasico');
-    const dice = Array.isArray(data.dice) ? data.dice.filter((id) => known(DICE, id)) : ['hueso'];
+    const dice = Array.isArray(data.dice) ? data.dice.filter((id) => known(ALL_DICE, id)) : ['hueso'];
     if (!dice.includes('hueso')) dice.unshift('hueso');
-    const coins = typeof data.coins === 'number' && Number.isFinite(data.coins) && data.coins >= 0
-      ? Math.floor(data.coins)
-      : WELCOME;
+    const claimed = Array.isArray(data.passClaimed)
+      ? data.passClaimed.filter((id) => TIERS.some((tier) => tier.id === id))
+      : [];
     return {
-      coins,
+      coins: count(data.coins, WELCOME),
+      gems: count(data.gems, WELCOME_GEMS),
       boards,
       dice,
-      board: known(BOARDS, data.board) && boards.includes(data.board) ? data.board : 'clasico',
-      die: known(DICE, data.die) && dice.includes(data.die) ? data.die : 'hueso',
+      board: known(ALL_BOARDS, data.board) && boards.includes(data.board) ? data.board : 'clasico',
+      die: known(ALL_DICE, data.die) && dice.includes(data.die) ? data.die : 'hueso',
+      pass: data.pass === true,
+      passClaimed: claimed,
+      seasonGames: count(data.seasonGames, 0),
     };
   } catch {
     return freshLocker();
@@ -86,6 +149,12 @@ export function grantCoins(locker: Locker, amount: number): Locker {
   return next;
 }
 
+export function advancePass(locker: Locker): Locker {
+  const next = { ...locker, seasonGames: locker.seasonGames + 1 };
+  saveLocker(next);
+  return next;
+}
+
 export function dieSkinClass(id: string): string {
   return id && id !== 'hueso' ? `skin-die-${id}` : '';
 }
@@ -94,9 +163,12 @@ export function boardSkinClass(id: string): string {
   return id && id !== 'clasico' ? `board-${id}` : '';
 }
 
-export function takeItem(locker: Locker, kind: 'board' | 'die', id: string): { locker: Locker; note: string } {
-  const list = kind === 'board' ? BOARDS : DICE;
-  const item = list.find((entry) => entry.id === id);
+function catalog(kind: 'board' | 'die'): ShopItem[] {
+  return kind === 'board' ? ALL_BOARDS : ALL_DICE;
+}
+
+export function buy(locker: Locker, kind: 'board' | 'die', id: string): { locker: Locker; note: string } {
+  const item = catalog(kind).find((entry) => entry.id === id);
   if (!item) return { locker, note: 'Eso no está en la tienda.' };
   const owned = kind === 'board' ? locker.boards : locker.dice;
   const where = kind === 'board' ? 'tu tablero' : 'tus dados';
@@ -105,12 +177,18 @@ export function takeItem(locker: Locker, kind: 'board' | 'die', id: string): { l
     saveLocker(next);
     return { locker: next, note: `${item.name} puesto en ${where}.` };
   }
-  if (locker.coins < item.price) {
-    return { locker, note: `Te faltan ${item.price - locker.coins} monedas.` };
+  if (item.currency === 'pass') {
+    return { locker, note: 'Ese cosmético sale en el pase de batalla.' };
+  }
+  const purse = item.currency === 'gems' ? locker.gems : locker.coins;
+  const unit = item.currency === 'gems' ? 'gemas' : 'monedas';
+  if (purse < item.price) {
+    return { locker, note: `Te faltan ${item.price - purse} ${unit}.` };
   }
   const next: Locker = {
     ...locker,
-    coins: locker.coins - item.price,
+    coins: item.currency === 'coins' ? locker.coins - item.price : locker.coins,
+    gems: item.currency === 'gems' ? locker.gems - item.price : locker.gems,
     boards: kind === 'board' ? [...locker.boards, id] : locker.boards,
     dice: kind === 'die' ? [...locker.dice, id] : locker.dice,
     board: kind === 'board' ? id : locker.board,
@@ -118,4 +196,53 @@ export function takeItem(locker: Locker, kind: 'board' | 'die', id: string): { l
   };
   saveLocker(next);
   return { locker: next, note: `${item.name} es tuyo. Ya está puesto.` };
+}
+
+export function buyGems(locker: Locker, count: number): { locker: Locker; note: string } {
+  const gems = Math.floor(count);
+  if (gems < 1 || gems > 20) return { locker, note: 'Esa compra no está.' };
+  const cost = gems * GEM_RATE;
+  if (locker.coins < cost) return { locker, note: `Te faltan ${cost - locker.coins} monedas.` };
+  const next = { ...locker, coins: locker.coins - cost, gems: locker.gems + gems };
+  saveLocker(next);
+  return { locker: next, note: gems === 1 ? '1 gema en el bolsillo.' : `${gems} gemas en el bolsillo.` };
+}
+
+export function buyPass(locker: Locker): { locker: Locker; note: string } {
+  if (locker.pass) return { locker, note: 'Ya tienes el pase Fiesta.' };
+  if (locker.gems < PASS_PRICE) return { locker, note: `Te faltan ${PASS_PRICE - locker.gems} gemas.` };
+  const boards = [...locker.boards];
+  const dice = [...locker.dice];
+  for (const item of PASS_BOARDS) if (!boards.includes(item.id)) boards.push(item.id);
+  for (const item of PASS_DICE) if (!dice.includes(item.id)) dice.push(item.id);
+  const next: Locker = { ...locker, gems: locker.gems - PASS_PRICE, pass: true, boards, dice };
+  saveLocker(next);
+  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos.' };
+}
+
+export function claimTier(locker: Locker, id: string): { locker: Locker; note: string } {
+  const tier = TIERS.find((entry) => entry.id === id);
+  if (!tier) return { locker, note: 'Ese premio no está.' };
+  if (locker.passClaimed.includes(id)) return { locker, note: 'Ese premio ya está recogido.' };
+  if (locker.seasonGames < tier.games) return { locker, note: `Te faltan ${tier.games - locker.seasonGames} partidas.` };
+  if (tier.premium && !locker.pass) return { locker, note: 'Ese premio es del pase.' };
+  if (!tier.coins && !tier.gems) return { locker, note: locker.pass ? 'Ese cosmético ya es tuyo.' : 'Ese premio es del pase.' };
+  const next: Locker = {
+    ...locker,
+    coins: locker.coins + (tier.coins ?? 0),
+    gems: locker.gems + (tier.gems ?? 0),
+    passClaimed: [...locker.passClaimed, id],
+  };
+  saveLocker(next);
+  return { locker: next, note: `Premio recogido: ${tier.label}.` };
+}
+
+export function passReady(locker: Locker): boolean {
+  return TIERS.some((tier) => {
+    if (locker.passClaimed.includes(tier.id)) return false;
+    if (locker.seasonGames < tier.games) return false;
+    if (!tier.coins && !tier.gems) return false;
+    if (tier.premium && !locker.pass) return false;
+    return true;
+  });
 }

@@ -1,0 +1,197 @@
+import { getStore } from '@netlify/blobs';
+import { randomBytes } from 'node:crypto';
+
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_LEN = 6;
+const FRIEND_CAP = 40;
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'POST,OPTIONS',
+  'Content-Type': 'application/json',
+};
+
+function ok(status, body) {
+  return { statusCode: status, headers: cors, body: JSON.stringify(body) };
+}
+
+function makeCode() {
+  const bytes = randomBytes(CODE_LEN);
+  let out = '';
+  for (let i = 0; i < CODE_LEN; i += 1) out += ABC[bytes[i] % ABC.length];
+  return out;
+}
+
+function makeToken() {
+  return randomBytes(16).toString('hex');
+}
+
+function normalizeCode(raw) {
+  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.length !== CODE_LEN) return null;
+  for (const ch of clean) if (!ABC.includes(ch)) return null;
+  return clean;
+}
+
+function clipName(name) {
+  const clean = String(name || '').trim().slice(0, 24);
+  return clean || 'Jugador';
+}
+
+function count(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(100000, Math.floor(n));
+}
+
+function fresh(code, token, body) {
+  return {
+    code,
+    token,
+    name: clipName(body?.name),
+    played: count(body?.played),
+    won: count(body?.won),
+    lost: count(body?.lost),
+    draws: count(body?.draws),
+    friends: [],
+    updatedAt: Date.now(),
+  };
+}
+
+function applyStats(player, body) {
+  if (body?.name) player.name = clipName(body.name);
+  player.played = Math.max(player.played || 0, count(body?.played));
+  player.won = Math.max(player.won || 0, count(body?.won));
+  player.lost = Math.max(player.lost || 0, count(body?.lost));
+  player.draws = Math.max(player.draws || 0, count(body?.draws));
+  player.updatedAt = Date.now();
+}
+
+async function readPlayer(store, code) {
+  if (!code) return null;
+  return store.get(code, { type: 'json' });
+}
+
+async function writePlayer(store, player) {
+  player.updatedAt = Date.now();
+  await store.setJSON(player.code, player);
+  return player;
+}
+
+async function hydrate(store, player) {
+  const friends = [];
+  for (const entry of (player.friends || []).slice(0, FRIEND_CAP)) {
+    const other = await readPlayer(store, entry.code);
+    friends.push({
+      code: entry.code,
+      name: other?.name || entry.name || 'Jugador',
+      played: other?.played || 0,
+      won: other?.won || 0,
+      lost: other?.lost || 0,
+      draws: other?.draws || 0,
+    });
+  }
+  return friends;
+}
+
+function reply(player, friends, note) {
+  return {
+    code: player.code,
+    token: player.token,
+    name: player.name,
+    played: player.played || 0,
+    won: player.won || 0,
+    lost: player.lost || 0,
+    draws: player.draws || 0,
+    friends,
+    note: note || '',
+  };
+}
+
+export async function handler(event) {
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers: cors, body: '' };
+  }
+  if (event.httpMethod !== 'POST') return ok(405, { error: 'Método no permitido.' });
+
+  try {
+    const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
+    const blobsToken = process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_AUTH_TOKEN;
+    const store = siteID && blobsToken
+      ? getStore({ name: 'nuck-players', consistency: 'strong', siteID, token: blobsToken })
+      : getStore({ name: 'nuck-players', consistency: 'strong' });
+
+    const body = JSON.parse(event.body || 'null');
+    if (!body || typeof body !== 'object') return ok(400, { error: 'Petición inválida.' });
+    const action = body.action;
+    const code = normalizeCode(body.code);
+    const token = String(body.token || '');
+
+    async function own() {
+      if (!code || !token) return null;
+      const player = await readPlayer(store, code);
+      if (!player || player.token !== token) return null;
+      return player;
+    }
+
+    if (action === 'hello') {
+      const current = await own();
+      if (current) {
+        applyStats(current, body);
+        await writePlayer(store, current);
+        return ok(200, reply(current, await hydrate(store, current)));
+      }
+      let nextCode = code && !(await readPlayer(store, code)) ? code : '';
+      if (!nextCode) {
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          const candidate = makeCode();
+          if (!(await readPlayer(store, candidate))) {
+            nextCode = candidate;
+            break;
+          }
+        }
+      }
+      if (!nextCode) return ok(503, { error: 'No se pudo crear el perfil. Prueba otra vez.' });
+      const created = fresh(nextCode, token && token.length >= 16 ? token : makeToken(), body);
+      await writePlayer(store, created);
+      return ok(200, reply(created, []));
+    }
+
+    const player = await own();
+    if (!player) return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
+
+    if (action === 'add' || action === 'remove') {
+      const friendCode = normalizeCode(body.friend);
+      if (!friendCode) return ok(400, { error: 'El código de amigo tiene 6 letras.' });
+      if (friendCode === player.code) return ok(400, { error: 'Ese código es el tuyo.' });
+      const friend = await readPlayer(store, friendCode);
+      if (action === 'add' && !friend) {
+        return ok(404, { error: 'No hay nadie con ese código. Que abra Nuck y te lo pase.' });
+      }
+      const mine = player.friends || [];
+      const already = mine.some((entry) => entry.code === friendCode);
+      if (action === 'add') {
+        if (!already && mine.length >= FRIEND_CAP) return ok(409, { error: 'La lista de amigos está llena.' });
+        if (!already) player.friends = mine.concat([{ code: friend.code, name: friend.name }]);
+        const theirs = friend.friends || [];
+        if (!theirs.some((entry) => entry.code === player.code)) {
+          friend.friends = theirs.concat([{ code: player.code, name: player.name }]);
+          await writePlayer(store, friend);
+        }
+        await writePlayer(store, player);
+        return ok(200, reply(player, await hydrate(store, player), already ? 'Ya lo tenías agregado.' : `${friend.name} está en tus amigos.`));
+      }
+      player.friends = mine.filter((entry) => entry.code !== friendCode);
+      if (friend) {
+        friend.friends = (friend.friends || []).filter((entry) => entry.code !== player.code);
+        await writePlayer(store, friend);
+      }
+      await writePlayer(store, player);
+      return ok(200, reply(player, await hydrate(store, player), 'Amigo quitado.'));
+    }
+
+    return ok(400, { error: 'Acción desconocida.' });
+  } catch (error) {
+    return ok(500, { error: error instanceof Error ? error.message : 'Error de perfil.' });
+  }
+}

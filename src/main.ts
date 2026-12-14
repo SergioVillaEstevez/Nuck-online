@@ -10,11 +10,17 @@ import {
 import { fxBreak, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
-  BOARDS, DICE, boardSkinClass, dieSkinClass, grantCoins, loadLocker, payout, takeItem,
+  BOARDS, DICE, GEM_RATE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
+  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, loadLocker, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
+import {
+  addFriend, dropFriend, helloPlayer, loadPlayer, rememberMatch, savePlayer,
+  type Player,
+} from './game/player';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
 
@@ -99,6 +105,11 @@ let revealMark = { key: '', at: 0 };
 let offerTutorial = localStorage.getItem('nuck-played') !== '1';
 let tutorialOpen = false;
 let locker: Locker = loadLocker();
+let player: Player = loadPlayer();
+name = player.name;
+mates.a = player.name;
+let shopTab: ShopTab = 'coins';
+let friendDraft = '';
 let rewarded = false;
 let purseNote = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -132,7 +143,13 @@ function rawTable(): NuckTable | null {
 }
 
 function saveName(): void {
-  localStorage.setItem('nuck-name', name.trim() || 'Jugador');
+  const next = name.trim() || 'Jugador';
+  name = next;
+  player = { ...player, name: next };
+  savePlayer(player);
+  void helloPlayer(player).then((synced) => {
+    player = synced;
+  });
 }
 
 function clearTimers(): void {
@@ -849,14 +866,18 @@ function shopButton(item: ShopItem, kind: 'board' | 'die', worn: boolean, owned:
   if (owned) {
     return `<button type="button" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">Poner</button>`;
   }
-  if (locker.coins < item.price) {
-    return `<button type="button" disabled>Faltan ${item.price - locker.coins}</button>`;
+  if (item.currency === 'pass') return `<button type="button" disabled>Pase</button>`;
+  const purse = item.currency === 'gems' ? locker.gems : locker.coins;
+  const unit = item.currency === 'gems' ? 'gemas' : 'monedas';
+  if (purse < item.price) {
+    const missing = item.price - purse;
+    return `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
   }
-  return `<button type="button" class="gold" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price} monedas</button>`;
+  return `<button type="button" class="gold" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price} ${unit}</button>`;
 }
 
-function renderShop(): string {
-  const boardCard = (item: ShopItem) => `
+function boardCard(item: ShopItem): string {
+  return `
     <article class="shop-card${locker.board === item.id ? ' on' : ''}">
       <div class="swatch ${boardSkinClass(item.id) || 'board-clasico'}" aria-hidden="true">
         <span></span><span></span><span></span>
@@ -865,21 +886,117 @@ function renderShop(): string {
       <small>${item.blurb}</small>
       ${shopButton(item, 'board', locker.board === item.id, locker.boards.includes(item.id))}
     </article>`;
-  const dieCard = (item: ShopItem) => `
+}
+
+function dieCard(item: ShopItem): string {
+  return `
     <article class="shop-card${locker.die === item.id ? ' on' : ''}">
       <div class="shop-die" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</div>
       <strong>${item.name}</strong>
       <small>${item.blurb}</small>
       ${shopButton(item, 'die', locker.die === item.id, locker.dice.includes(item.id))}
     </article>`;
-  return `
-    <section class="lobby shop">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <p class="purse"><span>Monedas</span><strong>${locker.coins}</strong></p>
+}
+
+function renderShop(): string {
+  const tabs = (['coins', 'premium', 'pass'] as ShopTab[]).map((tab) => {
+    const label = tab === 'coins' ? 'Monedas' : tab === 'premium' ? 'Premium' : 'Pase';
+    const dot = tab === 'pass' && passReady(locker) ? ' dot' : '';
+    return `<button type="button" class="${shopTab === tab ? 'on' : ''}${dot}" data-act="shop-tab" data-tab="${tab}">${label}</button>`;
+  }).join('');
+  let body = '';
+  if (shopTab === 'coins') {
+    body = `
       <h2>Tableros</h2>
       <div class="shop-grid">${BOARDS.map(boardCard).join('')}</div>
       <h2>Dados</h2>
-      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
+      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>`;
+  } else if (shopTab === 'premium') {
+    body = `
+      <div class="gem-row">
+        <button type="button" class="gold" data-act="gem-buy" data-count="1">1 gema · ${GEM_RATE} monedas</button>
+        <button type="button" class="gold" data-act="gem-buy" data-count="3">3 gemas · ${GEM_RATE * 3} monedas</button>
+      </div>
+      <h2>Tableros</h2>
+      <div class="shop-grid">${PREMIUM_BOARDS.map(boardCard).join('')}</div>
+      <h2>Dados</h2>
+      <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>`;
+  } else {
+    const buyLabel = locker.pass
+      ? `<button type="button" class="worn" disabled>Pase activo</button>`
+      : locker.gems >= PASS_PRICE
+        ? `<button type="button" class="gold" data-act="pass-buy">Comprar · ${PASS_PRICE} gemas</button>`
+        : `<button type="button" disabled>${PASS_PRICE - locker.gems === 1 ? 'Falta' : 'Faltan'} ${PASS_PRICE - locker.gems} ${PASS_PRICE - locker.gems === 1 ? 'gema' : 'gemas'}</button>`;
+    const track = TIERS.map((tier) => {
+      const claimed = locker.passClaimed.includes(tier.id);
+      const ready = locker.seasonGames >= tier.games;
+      const cosmetic = !tier.coins && !tier.gems;
+      const unlocked = cosmetic && locker.pass;
+      let action = '';
+      if (cosmetic) {
+        action = unlocked ? `<em>Desbloqueado</em>` : `<button type="button" disabled>Con el pase</button>`;
+      } else if (claimed) action = `<button type="button" class="worn" disabled>Recogido</button>`;
+      else if (tier.premium && !locker.pass) action = `<button type="button" disabled>Con el pase</button>`;
+      else if (ready) action = `<button type="button" class="gold" data-act="pass-claim" data-id="${tier.id}">Recoger</button>`;
+      else action = `<button type="button" disabled>${tier.games} partidas</button>`;
+      return `<li class="${claimed || unlocked ? 'done' : ''}"><strong>${tier.games}</strong><span>${tier.label}</span>${action}</li>`;
+    }).join('');
+    body = `
+      <article class="pass-card">
+        <p class="kicker">Temporada Fiesta</p>
+        <h2>Pase de batalla</h2>
+        <p>Si lo compras, desbloqueas el tablero Confeti y los dados Fiesta y Campeón.</p>
+        ${buyLabel}
+      </article>
+      <p class="tip">${locker.seasonGames} ${locker.seasonGames === 1 ? 'partida' : 'partidas'} esta temporada. Los premios de monedas y gemas se recogen al llegar.</p>
+      <ol class="pass-track">${track}</ol>
+      <h2>Del pase</h2>
+      <div class="shop-grid">${PASS_BOARDS.map(boardCard).join('')}${PASS_DICE.map(dieCard).join('')}</div>`;
+  }
+  return `
+    <section class="lobby shop">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <div class="purse-row">
+        <p class="purse"><span>Monedas</span><strong>${locker.coins}</strong></p>
+        <p class="purse gem"><span>Gemas</span><strong>${locker.gems}</strong></p>
+      </div>
+      <div class="shop-tabs">${tabs}</div>
+      ${body}
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderProfile(): string {
+  const friends = player.friends.length
+    ? `<ul class="friends">${player.friends.map((card) => `
+        <li>
+          <strong>${escapeHtml(card.name)}</strong>
+          <small>${escapeHtml(card.code)} · ${card.won} victorias · ${card.lost} derrotas</small>
+          <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
+        </li>`).join('')}</ul>`
+    : `<p class="tip">Todavía no tienes amigos. Pídeles su código de 6 letras.</p>`;
+  return `
+    <section class="lobby shop">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <label class="profile-name">Nombre
+        <input id="profile-name" maxlength="24" value="${escapeAttr(player.name)}" autocomplete="nickname" />
+      </label>
+      <button type="button" class="gold" data-act="profile-save">Guardar nombre</button>
+      <p class="profile-code">${escapeHtml(player.code)}</p>
+      <button type="button" class="back-party wide" data-act="copy-player">Copiar código</button>
+      <ul class="stats">
+        <li><strong>${player.played}</strong><span>Partidas</span></li>
+        <li><strong>${player.won}</strong><span>Ganadas</span></li>
+        <li><strong>${player.lost}</strong><span>Derrotas</span></li>
+        <li><strong>${player.draws}</strong><span>Empates</span></li>
+      </ul>
+      <h2>Amigos</h2>
+      <div class="friend-add">
+        <input id="friend-code" maxlength="6" placeholder="CÓDIGO" value="${escapeAttr(friendDraft)}" autocomplete="off" />
+        <button type="button" class="gold" data-act="friend-add">Agregar</button>
+      </div>
+      ${friends}
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
@@ -888,6 +1005,14 @@ function renderShop(): string {
 function renderPick(): string {
   return `
     <section class="lobby">
+      <button type="button" class="who-card" data-act="profile">
+        <span class="who-die">${dieHtml(5)}</span>
+        <span>
+          <strong>${escapeHtml(player.name)}</strong>
+          <small>${player.played} partidas · ${player.won} ganadas</small>
+        </span>
+        <em>${escapeHtml(player.code)}</em>
+      </button>
       <ul class="party-tags">
         <li>×2 iguales</li>
         <li>×3 triple</li>
@@ -915,9 +1040,9 @@ function renderPick(): string {
           <small>2 vs 2, estrella y calavera</small>
         </button>
         <button type="button" class="mode shop" data-act="shop">
-          <span class="kicker">${locker.coins} monedas</span>
+          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
           <strong>Tienda</strong>
-          <small>Tableros y skins de dados</small>
+          <small>Monedas, premium y pase</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -1211,6 +1336,12 @@ function renderMatch(): string {
       rewarded = true;
       purseNote = payout(table.youWin, table.draw);
       locker = grantCoins(locker, purseNote);
+      locker = advancePass(locker);
+      const outcome = table.draw ? 'draw' : table.youWin ? 'win' : 'loss';
+      player = rememberMatch(player, outcome);
+      void helloPlayer(player).then((synced) => {
+        player = synced;
+      });
     }
   }
   const named = activeName(table);
@@ -1327,12 +1458,18 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
-      ? 'Tableros y dados, pagados con monedas.'
+      ? (shopTab === 'premium'
+        ? 'Gemas. 40 monedas compran una.'
+        : shopTab === 'pass'
+          ? 'El pase desbloquea cosméticos.'
+          : 'Tableros y dados, pagados con monedas.')
+      : screen === 'profile'
+        ? 'Tu ficha, tus números y tus amigos.'
       : screen === 'modes' || screen === 'duo-names'
         ? '2 contra 2. Estrella o calavera.'
         : screen === 'tournament'
@@ -1346,6 +1483,8 @@ function shell(): string {
     ? renderPick()
     : screen === 'shop'
       ? renderShop()
+      : screen === 'profile'
+        ? renderProfile()
       : screen === 'local'
         ? renderLocal()
         : screen === 'online'
@@ -1447,6 +1586,12 @@ app.addEventListener('input', (event) => {
   if (target.id === 'mate-c') mates.c = target.value;
   if (target.id === 'mate-d') mates.d = target.value;
   if (target.id === 'code') draft = target.value.toUpperCase();
+  if (target.id === 'profile-name') {
+    player = { ...player, name: target.value };
+    name = target.value;
+    mates.a = target.value;
+  }
+  if (target.id === 'friend-code') friendDraft = target.value.toUpperCase();
 });
 
 app.addEventListener('click', (event) => {
@@ -1488,15 +1633,115 @@ app.addEventListener('click', (event) => {
     render();
     return;
   }
+  if (act === 'shop-tab') {
+    const tab = button.getAttribute('data-tab');
+    if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
+      shopTab = tab;
+      note = tab === 'premium'
+        ? 'Las gemas se cambian por monedas o salen del pase.'
+        : tab === 'pass'
+          ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
+          : 'Ganas monedas al acabar: 24 si ganas, 12 si empatas y 8 si pierdes.';
+      render();
+    }
+    return;
+  }
   if (act === 'shop-pick') {
     const kind = button.getAttribute('data-kind');
     const id = button.getAttribute('data-id') || '';
     if (kind === 'board' || kind === 'die') {
-      const result = takeItem(locker, kind, id);
+      const result = buy(locker, kind, id);
       locker = result.locker;
       note = result.note;
       render();
     }
+    return;
+  }
+  if (act === 'gem-buy') {
+    const result = buyGems(locker, Number(button.getAttribute('data-count')));
+    locker = result.locker;
+    note = result.note;
+    render();
+    return;
+  }
+  if (act === 'pass-buy') {
+    const result = buyPass(locker);
+    locker = result.locker;
+    note = result.note;
+    render();
+    return;
+  }
+  if (act === 'pass-claim') {
+    const result = claimTier(locker, button.getAttribute('data-id') || '');
+    locker = result.locker;
+    note = result.note;
+    render();
+    return;
+  }
+  if (act === 'profile') {
+    screen = 'profile';
+    note = 'Comparte tu código para que te agreguen.';
+    render();
+    const typed = player.name;
+    void helloPlayer(player).then((synced) => {
+      player = { ...synced, name: typed };
+      name = typed.trim() || synced.name;
+      if (screen === 'profile' || screen === 'pick') render();
+    });
+    return;
+  }
+  if (act === 'profile-save') {
+    const next = player.name.trim() || 'Jugador';
+    player = { ...player, name: next };
+    name = next;
+    mates.a = next;
+    savePlayer(player);
+    note = 'Nombre guardado.';
+    render();
+    void helloPlayer(player).then((synced) => {
+      player = synced;
+    });
+    return;
+  }
+  if (act === 'copy-player') {
+    void navigator.clipboard?.writeText(player.code).then(() => {
+      note = 'Código copiado.';
+      render();
+    });
+    return;
+  }
+  if (act === 'friend-add') {
+    const code = friendDraft.trim();
+    if (!code) {
+      note = 'Escribe el código de tu amigo.';
+      render();
+      return;
+    }
+    note = 'Buscando ese código…';
+    render();
+    void addFriend(player, code).then((result) => {
+      player = result.player;
+      friendDraft = '';
+      note = result.note;
+      render();
+    }).catch((error: unknown) => {
+      note = error instanceof Error ? error.message : 'No se pudo agregar.';
+      render();
+    });
+    return;
+  }
+  if (act === 'friend-remove') {
+    const code = button.getAttribute('data-code') || '';
+    note = 'Quitando…';
+    render();
+    void dropFriend(player, code).then((result) => {
+      player = result.player;
+      note = result.note;
+      render();
+    }).catch((error: unknown) => {
+      note = error instanceof Error ? error.message : 'No se pudo quitar.';
+      render();
+    });
     return;
   }
   if (act === 'local') {
@@ -1620,3 +1865,9 @@ app.addEventListener('click', (event) => {
 });
 
 render();
+void helloPlayer(player).then((synced) => {
+  player = synced;
+  name = player.name;
+  mates.a = player.name;
+  if (screen === 'pick' || screen === 'profile') render();
+});
