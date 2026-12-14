@@ -64,6 +64,9 @@ const params = new URLSearchParams(location.search);
 const invite = normalizeRoomCode(params.get('nuck') || '');
 
 let screen: Screen = invite ? 'friend' : 'pick';
+let intro: 'on' | 'off' = 'on';
+let introTimer = 0;
+let introLeaving = false;
 let mode: Mode = invite ? 'online' : null;
 let intent: Intent = 'classic';
 let duoLocal = false;
@@ -1379,12 +1382,58 @@ function shell(): string {
   `;
 }
 
+function introCube(side: 'a' | 'b'): string {
+  const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
+    .map((n) => `<div class="cube-face f${n}">${pipsHtml(n)}</div>`)
+    .join('');
+  const label = side === 'a' ? 'Dado 6' : 'Dado 1';
+  return `<div class="cube-scene intro-scene ${side}" role="img" aria-label="${label}"><div class="cube intro-cube ${side}">${faces}</div></div>`;
+}
+
+function introHtml(): string {
+  if (intro !== 'on' || introLeaving) return '';
+  return `
+    <div class="intro" data-act="skip-intro">
+      <div class="intro-dice">${introCube('a')}${introCube('b')}</div>
+      <p class="intro-word">Neiver <span>Games</span></p>
+      <p class="intro-skip">Toca para seguir</p>
+    </div>`;
+}
+
+function dismissIntro(): void {
+  if (intro === 'off' || introLeaving) return;
+  introLeaving = true;
+  if (introTimer) window.clearTimeout(introTimer);
+  const node = app.querySelector('.intro');
+  if (!node) {
+    intro = 'off';
+    introTimer = 0;
+    document.body.classList.remove('booting');
+    render();
+    return;
+  }
+  node.classList.add('leave');
+  introTimer = window.setTimeout(() => {
+    intro = 'off';
+    introTimer = 0;
+    document.body.classList.remove('booting');
+    render();
+  }, reduceMotion.matches ? 180 : 560);
+}
+
+function armIntro(): void {
+  if (intro !== 'on' || introTimer || introLeaving) return;
+  introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 900 : 3400);
+}
+
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + tutorialHtml();
-  syncBeat(liveMatch);
-  syncLobby(!liveMatch);
+  app.innerHTML = (match || shell()) + tutorialHtml() + introHtml();
+  syncBeat(liveMatch && intro === 'off');
+  syncLobby(!liveMatch && intro === 'off');
+  if (intro === 'on') armIntro();
+  else document.body.classList.remove('booting');
 }
 
 app.addEventListener('input', (event) => {
@@ -1403,6 +1452,10 @@ app.addEventListener('input', (event) => {
 app.addEventListener('click', (event) => {
   pokeAudio();
   nudgeLobby();
+  if (intro === 'on') {
+    dismissIntro();
+    return;
+  }
   const target = event.target;
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLElement>('[data-act], [data-col]');
