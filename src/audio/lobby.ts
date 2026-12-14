@@ -1,9 +1,9 @@
-// Try me! by Aron Elal, 2024. CC0 trap beat. Not a copy of another song.
+// Hella Bumps by The Cynic Project. CC0 dance track for a menu. Not a copy of another song.
 
 import { pokeAudio, soundOn } from './beat';
 
-const SRC = '/music/try-me.mp3';
-const TITLE = 'Try me!';
+const SRC = '/music/hella-bumps.mp3';
+const TITLE = 'Hella Bumps';
 
 let audio: HTMLAudioElement | null = null;
 let wanted = false;
@@ -13,7 +13,7 @@ function element(): HTMLAudioElement {
   audio = new Audio(SRC);
   audio.loop = true;
   audio.preload = 'auto';
-  audio.volume = 0.82;
+  audio.volume = 0.72;
   return audio;
 }
 
