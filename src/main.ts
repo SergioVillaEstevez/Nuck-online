@@ -1,12 +1,53 @@
 import './style.css';
 import {
   boardScore, columnScore, foeNuckPick, newNuck, nuckPerspective, openColumns, placeNuck, rollNuck,
-  type NuckBoard, type NuckFace, type NuckTable,
+  type NuckBoard, type NuckColumn, type NuckFace, type NuckSide, type NuckTable,
 } from './game/nuck';
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
 
 type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
+
+interface Hit { side: NuckSide; col: number; row: number; }
+
+interface Impact {
+  at: number;
+  dur: number;
+  you: NuckBoard;
+  foe: NuckBoard;
+  dying: Hit[];
+  bornSide: NuckSide;
+  bornCol: number;
+  bornRow: number;
+  col: number;
+  face: NuckFace;
+  cleared: number;
+  mult: number;
+  actor: NuckSide;
+}
+
+interface Settle {
+  actor: NuckSide;
+  victim: NuckSide;
+  col: number;
+  cleared: number;
+}
+
+interface Watch {
+  sig: string;
+  die: NuckFace | null;
+  you: NuckBoard;
+  foe: NuckBoard;
+}
+
+const PIPS: Record<NuckFace, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const params = new URLSearchParams(location.search);
@@ -23,33 +64,170 @@ let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
 let rolling = false;
-let tumble: NuckFace = 1;
-let tumbleClock = 0;
-let npcTimers: number[] = [];
+let timers: number[] = [];
 let unsub: (() => void) | null = null;
+let impact: Impact | null = null;
+let impactTimer = 0;
+let settle: Settle | null = null;
+let watch: Watch | null = null;
+let rollSerial = 0;
+let revealMark = { key: '', at: 0 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function viewTable(): NuckTable | null {
   if (mode === 'npc') {
     if (!local) return null;
     return rolling
-      ? { ...local, rolling: true, die: null, line: local.turn === 'you' ? 'Lanzas los huesos…' : 'El rival agita los huesos…' }
+      ? { ...local, rolling: true, die: null, line: local.turn === 'you' ? 'Lanzas el dado…' : 'El rival agita el dado…' }
       : local;
   }
   if (!room?.table) return null;
   const raw = nuckPerspective(room.table, room.side);
   return rolling
-    ? { ...raw, rolling: true, die: null, line: raw.turn === 'you' ? 'Lanzas los huesos…' : 'El rival agita los huesos…' }
+    ? { ...raw, rolling: true, die: null, line: raw.turn === 'you' ? 'Lanzas el dado…' : 'El rival agita el dado…' }
     : raw;
+}
+
+function rawTable(): NuckTable | null {
+  if (mode === 'npc') return local;
+  if (!room?.table) return null;
+  return nuckPerspective(room.table, room.side);
 }
 
 function saveName(): void {
   localStorage.setItem('nuck-name', name.trim() || 'Jugador');
 }
 
-function clearNpcTimers(): void {
-  npcTimers.forEach((id) => window.clearTimeout(id));
-  npcTimers = [];
+function clearTimers(): void {
+  timers.forEach((id) => window.clearTimeout(id));
+  timers = [];
+}
+
+function clearImpact(): void {
+  if (impactTimer) window.clearTimeout(impactTimer);
+  impactTimer = 0;
+  impact = null;
+  settle = null;
+}
+
+function resetVisuals(): void {
+  clearTimers();
+  clearImpact();
+  rolling = false;
+  watch = null;
+  rollSerial += 1;
+  revealMark = { key: '', at: 0 };
+}
+
+function cloneBoard(board: NuckBoard): NuckBoard {
+  return board.map((column) => [...column] as NuckColumn) as NuckBoard;
+}
+
+function boardSig(board: NuckBoard): string {
+  return board.map((column) => column.map((face) => face ?? 0).join('')).join('-');
+}
+
+function punch(cleared: number): void {
+  if (!cleared || reduceMotion.matches) return;
+  navigator.vibrate?.(cleared > 1 ? [16, 40, 22] : 14);
+}
+
+function planImpact(table: NuckTable, col: number): Impact | null {
+  if (table.die === null || col < 0 || col > 2) return null;
+  const face = table.die;
+  const actor = table.turn;
+  const victim: NuckSide = actor === 'you' ? 'foe' : 'you';
+  const own = cloneBoard(table[actor]);
+  const other = cloneBoard(table[victim]);
+  const slot = own[col].findIndex((cell) => cell === null);
+  if (slot < 0) return null;
+  own[col][slot] = face;
+  const dying: Hit[] = [];
+  other[col].forEach((cell, row) => {
+    if (cell === face) dying.push({ side: victim, col, row });
+  });
+  const mult = own[col].filter((cell) => cell === face).length;
+  return {
+    at: performance.now(),
+    dur: reduceMotion.matches ? 240 : dying.length ? 860 + (dying.length - 1) * 90 : 540,
+    you: actor === 'you' ? own : other,
+    foe: actor === 'foe' ? own : other,
+    dying,
+    bornSide: actor,
+    bornCol: col,
+    bornRow: slot,
+    col,
+    face,
+    cleared: dying.length,
+    mult,
+    actor,
+  };
+}
+
+function armImpact(next: Impact | null): void {
+  if (impactTimer) window.clearTimeout(impactTimer);
+  impactTimer = 0;
+  impact = next;
+  if (!next) return;
+  punch(next.cleared);
+  const saved = next;
+  impactTimer = window.setTimeout(() => {
+    if (impact !== saved) return;
+    settle = {
+      actor: saved.actor,
+      victim: saved.actor === 'you' ? 'foe' : 'you',
+      col: saved.col,
+      cleared: saved.cleared,
+    };
+    impact = null;
+    impactTimer = 0;
+    render();
+  }, saved.dur);
+}
+
+function trackRival(table: NuckTable): void {
+  if (mode !== 'online') return;
+  const sig = `${boardSig(table.you)}>${boardSig(table.foe)}`;
+  if (watch && sig !== watch.sig && table.last?.side === 'foe') {
+    rolling = false;
+    const fx = planImpact({
+      ...table,
+      you: watch.you,
+      foe: watch.foe,
+      turn: 'foe',
+      die: table.last.face,
+      rolling: false,
+    }, table.last.col);
+    if (fx) armImpact(fx);
+  } else if (
+    watch
+    && sig === watch.sig
+    && watch.die === null
+    && table.die
+    && table.turn === 'foe'
+    && !rolling
+    && !impact
+    && !reduceMotion.matches
+  ) {
+    rollSerial += 1;
+    rolling = true;
+    timers.push(window.setTimeout(() => {
+      rolling = false;
+      if (screen === 'play') render();
+    }, 720));
+  }
+  watch = {
+    sig,
+    die: table.die,
+    you: cloneBoard(table.you),
+    foe: cloneBoard(table.foe),
+  };
+}
+
+function revealAge(face: NuckFace): number {
+  const key = `${rollSerial}:${face}`;
+  if (revealMark.key !== key) revealMark = { key, at: performance.now() };
+  return Math.max(0, Math.round(performance.now() - revealMark.at));
 }
 
 function setRoom(next: NuckRoom | null): void {
@@ -71,24 +249,20 @@ function clearInviteFromUrl(): void {
 }
 
 function goPick(): void {
-  stopTumble();
-  clearNpcTimers();
+  resetVisuals();
   setRoom(null);
   local = null;
   mode = null;
-  rolling = false;
   screen = 'pick';
   note = 'Elige Vs NPC u Online.';
   render();
 }
 
 function playNpc(): void {
-  stopTumble();
-  clearNpcTimers();
+  resetVisuals();
   setRoom(null);
   mode = 'npc';
   local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
-  rolling = false;
   screen = 'npc';
   note = '';
   render();
@@ -157,17 +331,11 @@ async function joinRoom(raw = draft): Promise<void> {
 }
 
 function leave(): void {
-  if (mode === 'npc' || screen === 'online' || screen === 'room' || screen === 'play') {
-    goPick();
-    return;
-  }
   goPick();
 }
 
 function restartNpc(): void {
-  clearNpcTimers();
-  stopTumble();
-  rolling = false;
+  resetVisuals();
   local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
   render();
 }
@@ -179,124 +347,221 @@ function startMatch(): void {
   }
 }
 
-function startTumble(): void {
-  stopTumble();
-  if (reduceMotion.matches) return;
-  let tick = 0;
-  tumbleClock = window.setInterval(() => {
-    tick += 1;
-    tumble = ((((tick * 3) % 6) + 1) as NuckFace);
-    render();
-  }, 70);
-}
-
-function stopTumble(): void {
-  if (tumbleClock) window.clearInterval(tumbleClock);
-  tumbleClock = 0;
-}
-
 function playRoll(commit: () => void): void {
+  rollSerial += 1;
   rolling = true;
-  startTumble();
   render();
-  const wait = reduceMotion.matches ? 120 : 1100;
-  npcTimers.push(window.setTimeout(() => {
-    stopTumble();
+  const wait = reduceMotion.matches ? 140 : 880;
+  timers.push(window.setTimeout(() => {
     rolling = false;
     commit();
-    render();
+    if (screen === 'npc' || screen === 'play') render();
   }, wait));
 }
 
-function queueFoe(): void {
-  npcTimers.push(window.setTimeout(() => {
+function foeDelay(): number {
+  if (reduceMotion.matches) return 80;
+  if (!impact) return 420;
+  const left = Math.max(0, impact.at + impact.dur - performance.now());
+  return left + (impact.cleared ? 420 : 260);
+}
+
+function scheduleFoe(): void {
+  if (mode !== 'npc' || !local || local.over || local.turn !== 'foe') return;
+  timers.push(window.setTimeout(() => foeAct(), foeDelay()));
+}
+
+function foeAct(): void {
+  if (!local || local.over || local.turn !== 'foe' || local.die !== null) return;
+  playRoll(() => {
     if (!local || local.over || local.turn !== 'foe') return;
-    playRoll(() => {
-      if (!local) return;
-      local = rollNuck({ ...local, rolling: false });
-      tumble = local.die ?? 1;
-      render();
-      npcTimers.push(window.setTimeout(() => {
-        if (!local || local.over || local.die === null || local.turn !== 'foe') return;
-        const col = foeNuckPick(local);
-        local = placeNuck(local, col);
-        render();
-        if (local && !local.over && local.turn === 'foe') queueFoe();
-      }, reduceMotion.matches ? 80 : 420));
-    });
-  }, reduceMotion.matches ? 80 : 360));
+    local = rollNuck({ ...local, rolling: false });
+    timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 640));
+  });
+}
+
+function foePlace(): void {
+  if (!local || local.over || local.turn !== 'foe' || local.die === null || rolling || impact) return;
+  const col = foeNuckPick(local);
+  const fx = planImpact(local, col);
+  local = placeNuck(local, col);
+  if (fx) armImpact(fx);
+  render();
+  scheduleFoe();
 }
 
 function roll(): void {
   const table = viewTable();
-  if (!table || rolling || table.over || table.turn !== 'you' || table.die !== null) return;
+  if (impact || !table || rolling || table.over || table.turn !== 'you' || table.die !== null) return;
   if (mode === 'npc') {
     playRoll(() => {
       if (!local) return;
       local = rollNuck({ ...local, rolling: false });
-      tumble = local.die ?? 1;
     });
     return;
   }
   if (!room) return;
   playRoll(() => {
-    const face = randomFace();
-    tumble = face;
-    room?.act({ kind: 'roll', face });
+    room?.act({ kind: 'roll', face: randomFace() });
   });
 }
 
 function place(col: number): void {
   const table = viewTable();
-  if (!table || rolling || table.over || table.turn !== 'you' || table.die === null) return;
+  if (impact || !table || rolling || table.over || table.turn !== 'you' || table.die === null) return;
   if (!openColumns(table.you).includes(col)) return;
+  const fx = planImpact(table, col);
   if (mode === 'npc') {
     if (!local) return;
     local = placeNuck(local, col);
+    if (fx) armImpact(fx);
     render();
-    if (local && !local.over && local.turn === 'foe') queueFoe();
+    scheduleFoe();
     return;
   }
-  room?.act({ kind: 'place', col });
+  if (fx) armImpact(fx);
+  if (!room?.act({ kind: 'place', col })) {
+    armImpact(null);
+    render();
+  }
 }
 
 function nextSlot(board: NuckBoard, col: number): number {
   return board[col].findIndex((face) => face === null);
 }
 
-function boardHtml(board: NuckBoard, opts: {
-  rival?: boolean;
-  clickable?: boolean;
-  open?: number[];
-  dieReady?: boolean;
+function pipsHtml(face: NuckFace): string {
+  const on = new Set<number>(PIPS[face]);
+  const dots = Array.from({ length: 9 }, (_, index) => `<i${on.has(index) ? ' class="on"' : ''}></i>`).join('');
+  return `<span class="pips">${dots}</span>`;
+}
+
+function dieHtml(face: NuckFace, extra = '', lag = 0): string {
+  const flying = extra.includes('smash')
+    ? Array.from({ length: 8 }, (_, index) => `<b class="shard" style="--i:${index}"></b>`).join('')
+    : '';
+  const crack = extra.includes('smash') ? '<i class="crack"></i>' : '';
+  const style = lag ? ` style="--lag:${lag}ms"` : '';
+  const cls = extra ? `die ${extra}` : 'die';
+  return `<span class="${cls}"${style} role="img" aria-label="Dado ${face}">${crack}${pipsHtml(face)}${flying}</span>`;
+}
+
+function heatOf(column: NuckColumn, face: NuckFace): string {
+  const count = column.filter((cell) => cell === face).length;
+  if (count >= 3) return 'triple';
+  if (count >= 2) return 'pair';
+  return '';
+}
+
+function columnHot(column: NuckColumn): string {
+  let best = 0;
+  const counts = new Map<number, number>();
+  for (const face of column) {
+    if (!face) continue;
+    const next = (counts.get(face) ?? 0) + 1;
+    counts.set(face, next);
+    if (next > best) best = next;
+  }
+  if (best >= 3) return 'hot';
+  if (best >= 2) return 'warm';
+  return '';
+}
+
+function columnLabel(column: NuckColumn, col: number, can: boolean): string {
+  const faces = column.filter((face) => face !== null);
+  const body = faces.length ? faces.join(' ') : 'vacía';
+  return `Columna ${col + 1}, dados ${body}${can ? '. Colocar' : ''}`;
+}
+
+function boomText(fx: Impact): string {
+  if (fx.actor === 'you') return fx.cleared > 1 ? '¡RUINA!' : '¡FUERA!';
+  return fx.cleared > 1 ? '¡ROTO!' : '¡AY!';
+}
+
+function headPop(side: NuckSide, stamp: Settle | null): string {
+  if (!stamp) return '';
+  if (side === stamp.actor) return 'pop up';
+  if (side === stamp.victim && stamp.cleared) return 'pop down';
+  return '';
+}
+
+function boardHtml(side: NuckSide, board: NuckBoard, opts: {
+  clickable: boolean;
+  open: number[];
+  die: NuckFace | null;
+  stamp: Settle | null;
 }): string {
-  const open = opts.open ?? [];
-  return `
-    <div class="felt ${opts.rival ? 'rival' : ''}">
-      <div class="board">
-        ${[0, 1, 2].map((col) => {
-          const can = opts.clickable && opts.dieReady && open.includes(col);
-          const cells = [2, 1, 0].map((row) => {
-            const face = board[col][row];
-            const target = can && nextSlot(board, col) === row ? ' target' : '';
-            if (!face) return `<span class="slot${target}"></span>`;
-            return `<span class="slot filled${target}"><span class="bone">${face}</span></span>`;
-          }).join('');
-          if (opts.clickable) {
-            return `<button type="button" class="column${can ? ' open' : ''}" data-col="${col}" ${can ? '' : 'disabled'}>${cells}</button>`;
-          }
-          return `<div class="column">${cells}</div>`;
-        }).join('')}
-      </div>
-    </div>
-    <div class="colscores">${board.map((column) => `<small>${columnScore(column)}</small>`).join('')}</div>
-  `;
+  const cols = [0, 1, 2].map((col) => {
+    const can = opts.clickable && opts.open.includes(col);
+    const cells = [2, 1, 0].map((row) => {
+      const face = board[col][row];
+      const smash = impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false;
+      const born = !!impact && impact.bornSide === side && impact.bornCol === col && impact.bornRow === row;
+      const dropped = !!face && !!opts.stamp && opts.stamp.col === col
+        && (side === opts.stamp.actor || side === opts.stamp.victim);
+      if (!face) {
+        const ghost = can && opts.die !== null && nextSlot(board, col) === row;
+        return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost') : ''}</span>`;
+      }
+      const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
+        .filter(Boolean)
+        .join(' ');
+      const lag = smash
+        ? Math.max(0, impact?.dying.filter((hit) => hit.side === side && hit.col === col).findIndex((hit) => hit.row === row) ?? 0) * 90
+        : 0;
+      return `<span class="slot filled">${dieHtml(face, fx, lag)}</span>`;
+    }).join('');
+    const blast = !!impact?.cleared && impact.col === col && impact.dying.some((hit) => hit.side === side);
+    const glow = !!impact && impact.bornSide === side && impact.bornCol === col;
+    const cls = [
+      'column',
+      can ? 'open' : '',
+      blast ? (impact?.actor === 'you' ? 'blast blast-gold' : 'blast blast-red') : '',
+      glow ? 'glow' : '',
+    ].filter(Boolean).join(' ');
+    const boom = blast && impact
+      ? `<em class="boom">${boomText(impact)}</em><span class="burst" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`
+      : '';
+    const mult = glow && impact && impact.mult >= 2 ? `<em class="mult">×${impact.mult}</em>` : '';
+    const inner = `${cells}${boom}${mult}`;
+    if (opts.clickable) {
+      return `<button type="button" class="${cls}" data-col="${col}" aria-label="${columnLabel(board[col], col, can)}" ${can ? '' : 'disabled'}>${inner}</button>`;
+    }
+    return `<div class="${cls}" role="group" aria-label="${columnLabel(board[col], col, false)}">${inner}</div>`;
+  }).join('');
+
+  const scores = board.map((column, col) => {
+    let pop = '';
+    if (opts.stamp && opts.stamp.col === col) {
+      if (side === opts.stamp.actor) pop = 'pop up';
+      else if (side === opts.stamp.victim && opts.stamp.cleared) pop = 'pop down';
+    }
+    return `<small class="${[pop, columnHot(column)].filter(Boolean).join(' ')}">${columnScore(column)}</small>`;
+  }).join('');
+
+  return `<div class="board">${cols}</div><div class="colscores">${scores}</div>`;
+}
+
+function heroHtml(spinning: boolean, face: NuckFace | null, toss: NuckSide | null): string {
+  const label = spinning ? 'Dado girando' : face ? `Dado ${face}` : 'Dado en espera';
+  if (toss) return '<div class="cube-scene quiet" aria-hidden="true"></div>';
+  if (reduceMotion.matches) {
+    return `<div class="cube-scene flat" role="img" aria-label="${label}">${dieHtml(face ?? 1, spinning ? 'wait' : '')}</div>`;
+  }
+  const cube = spinning ? 'cube spin' : face ? `cube show show-${face} fresh` : 'cube idle';
+  const reveal = !spinning && face ? revealAge(face) : 0;
+  const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
+    .map((pip) => `<div class="cube-face f${pip}">${pipsHtml(pip)}</div>`)
+    .join('');
+  return `<div class="cube-scene" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
 }
 
 function renderPick(): string {
+  const dice = ([1, 2, 3, 4, 5, 6] as NuckFace[]).map((face) => dieHtml(face)).join('');
   return `
     <section class="panel">
       <p class="note">Dos tableros, tres columnas y dados que se destruyen entre sí.</p>
+      <div class="showcase" aria-hidden="true">${dice}</div>
       <div class="row">
         <button type="button" class="gold" data-act="npc">Vs NPC</button>
         <button type="button" data-act="online">Online</button>
@@ -350,63 +615,110 @@ function renderRoom(): string {
   `;
 }
 
-function renderPlay(): string {
+function renderMatch(): string {
+  const raw = rawTable();
+  if (!raw) return '';
+  if (mode === 'online') trackRival(raw);
   const table = viewTable();
-  if (!table) return mode === 'npc' ? renderPick() : renderRoom();
-  const youScore = boardScore(table.you);
-  const foeScore = boardScore(table.foe);
-  const canRoll = !table.over && table.turn === 'you' && table.die === null && !rolling;
-  const canPlace = !table.over && table.turn === 'you' && table.die !== null && !rolling;
-  const open = openColumns(table.you);
+  if (!table) return '';
+
+  const stamp = impact ? null : settle;
+  if (!impact) settle = null;
+
+  const boards = impact ? { you: impact.you, foe: impact.foe } : { you: table.you, foe: table.foe };
+  const youScore = boardScore(boards.you);
+  const foeScore = boardScore(boards.foe);
+  const spinning = (rolling || table.rolling) && !impact;
+  const canRoll = !impact && !table.over && table.turn === 'you' && table.die === null && !rolling;
+  const canPlace = !impact && !table.over && table.turn === 'you' && table.die !== null && !rolling;
+  const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
+  const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
   const foeLabel = mode === 'npc'
-    ? 'Rival NPC'
+    ? 'Rival'
     : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
-  const dieFace = table.die ?? tumble;
   const endAction = mode === 'npc' ? 'restart-npc' : 'leave';
   const endLabel = mode === 'npc' ? 'Otra partida' : 'Menú';
-  return `
-    <div class="banner">
-      <p class="line">${escapeHtml(table.line)}</p>
-      <p class="tip">${escapeHtml(table.tip)}</p>
-    </div>
-    <div class="arena">
-      <article class="side foe ${table.turn === 'foe' && !table.over ? 'active' : ''}">
+  const phase = table.over && !impact ? 'Fin' : youLive ? 'Tu turno' : 'Su turno';
+  const phaseClass = table.over && !impact ? 'fin' : youLive ? 'you' : 'foe';
+  const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
+  const heroFace: NuckFace | null = spinning ? null : (impact?.face ?? table.die);
+  const toss = impact && !spinning ? impact.actor : null;
+
+  let hint = '';
+  if (impact) {
+    hint = impact.cleared
+      ? (impact.actor === 'you' ? 'Le rompes la columna' : 'Te rompe un dado')
+      : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
+  } else if (canRoll) hint = 'Tira y elige columna';
+  else if (canPlace) hint = 'Toca una columna libre';
+  else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
+
+  const lane = (side: NuckSide, title: string, score: number, live: boolean): string => {
+    const victim = impact?.cleared ? (impact.actor === 'you' ? 'foe' : 'you') : null;
+    const shake = victim === side ? (impact && impact.cleared > 1 ? 'shake shake-hard' : 'shake') : '';
+    const flash = shake
+      ? `<div class="flash ${impact?.actor === 'you' ? 'gold' : 'red'}"></div>`
+      : '';
+    return `
+      <article class="lane ${side} ${live ? 'live' : ''} ${shake}">
         <header>
-          <div>
-            <p class="who">${escapeHtml(foeLabel)}</p>
-            <h2>Tablero rival</h2>
-          </div>
-          <strong class="score">${foeScore}</strong>
+          <p class="who">${live ? '<i class="now" aria-hidden="true"></i>' : ''}<span>${escapeHtml(title)}</span></p>
+          <strong class="score ${headPop(side, stamp)}">${score}</strong>
         </header>
-        ${boardHtml(table.foe, { rival: true })}
-      </article>
-      <div class="well">
-        <div class="cup">
-          <span class="bone hero ${table.rolling || rolling ? 'tumble' : ''}">${table.die || rolling ? dieFace : '·'}</span>
+        <div class="felt">
+          ${boardHtml(side, boards[side], {
+            clickable: side === 'you' && canPlace,
+            open: openColumns(table.you),
+            die: canPlace ? table.die : null,
+            stamp,
+          })}
+          ${flash}
         </div>
-        ${table.over
-          ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>`
-          : canRoll
-            ? `<button type="button" class="gold" data-act="roll">Tirar huesos</button>`
-            : `<p class="tip">${table.turn === 'foe' ? 'El rival juega…' : 'Toca una columna libre'}</p>`}
-        <button type="button" class="ghost" data-act="leave">Salir</button>
-      </div>
-      <article class="side you ${table.turn === 'you' && !table.over ? 'active' : ''}">
-        <header>
-          <div>
-            <p class="who">Tú</p>
-            <h2>Tu tablero</h2>
-          </div>
-          <strong class="score">${youScore}</strong>
-        </header>
-        ${boardHtml(table.you, { clickable: true, open, dieReady: canPlace })}
       </article>
+    `;
+  };
+
+  let well = '';
+  if (table.over && !impact) {
+    const title = table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
+    const mood = table.draw ? 'draw' : table.youWin ? 'win' : 'lose';
+    const bits = table.youWin
+      ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`
+      : '';
+    well = `
+      <div class="verdict ${mood}">
+        ${bits}
+        <strong>${title}</strong>
+        <span>${boardScore(table.you)} — ${boardScore(table.foe)}</span>
+        <button type="button" class="gold" data-act="${endAction}">${endLabel}</button>
+      </div>`;
+  } else {
+    const rollButton = canRoll
+      ? `<button type="button" class="gold" data-act="roll">Tirar dado</button>`
+      : spinning && table.turn === 'you'
+        ? `<button type="button" class="gold" disabled>Tirando…</button>`
+        : '';
+    well = `
+      ${heroHtml(spinning, heroFace, toss)}
+      <p class="hint">${escapeHtml(hint)}</p>
+      <div class="action">${rollButton}</div>`;
+  }
+
+  return `
+    <div class="stage" style="--age:${age}">
+      <header class="topbar">
+        <button type="button" class="ghost tiny" data-act="leave">Salir</button>
+        <p class="logo">Nuck</p>
+        <p class="phase ${phaseClass}">${phase}</p>
+      </header>
+      <p class="ticker" aria-live="polite">${escapeHtml(table.line)}</p>
+      <p class="soft">${escapeHtml(table.tip)}</p>
+      <div class="table">
+        ${lane('foe', foeLabel, foeScore, foeLive)}
+        <div class="well">${well}</div>
+        ${lane('you', 'Tú', youScore, youLive)}
+      </div>
     </div>
-    ${table.over ? `
-      <footer class="result ${table.youWin ? 'win' : ''}">
-        <strong>${table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota'}</strong>
-        <span>${youScore} — ${foeScore}</span>
-      </footer>` : ''}
   `;
 }
 
@@ -418,15 +730,15 @@ function escapeAttr(value: string): string {
   return escapeHtml(value);
 }
 
-function body(): string {
-  if (screen === 'pick') return renderPick();
-  if (screen === 'online') return renderOnline();
-  if (screen === 'room') return renderRoom();
-  return renderPlay();
-}
-
-function render(): void {
-  app.innerHTML = `
+function shell(): string {
+  const body = screen === 'pick'
+    ? renderPick()
+    : screen === 'online'
+      ? renderOnline()
+      : screen === 'room'
+        ? renderRoom()
+        : renderMatch() || renderPick();
+  return `
     <div class="shell">
       <header class="brand">
         <span class="mark" aria-hidden="true"></span>
@@ -434,9 +746,14 @@ function render(): void {
         <h1>Nuck</h1>
         <p class="lead">Tres columnas, caras que multiplican y destruyen las del rival.</p>
       </header>
-      ${body()}
+      ${body}
     </div>
   `;
+}
+
+function render(): void {
+  const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
+  app.innerHTML = match || shell();
 }
 
 app.addEventListener('input', (event) => {
