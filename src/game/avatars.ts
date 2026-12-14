@@ -73,9 +73,7 @@ function face(doll: Doll): string {
     const lens = rect(6, 7, 1, 1, '#7ecbff') + rect(9, 7, 1, 1, '#7ecbff');
     return frame + lens + blush + smile;
   }
-  let eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 1, 1, ink);
-  if (doll.eyes === 'happy') eyes = rect(6, 7, 1, 1, ink) + rect(9, 6, 1, 1, ink);
-  if (doll.eyes === 'wink') eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 2, 1, ink);
+  const eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 1, 1, ink);
   return eyes + blush + smile;
 }
 
