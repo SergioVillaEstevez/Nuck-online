@@ -1,22 +1,26 @@
 // Original xylophone loop for Nuck. Not based on an existing song.
 
-const BPM = 126;
-const STEPS = 32;
+const BPM = 128;
 const STEP = 60 / BPM / 4;
 
-const BARS: Record<number, number> = {
-  0: 587.33,
-  4: 659.25,
-  8: 587.33,
-  10: 880,
-  12: 783.99,
-  16: 698.46,
-  20: 659.25,
-  24: 698.46,
-  26: 523.25,
-  28: 783.99,
-};
-const LIGHT = new Set([4, 12, 20, 28]);
+const PHRASE = [
+  783.99, 0, 0, 987.77,
+  1174.66, 0, 987.77, 0,
+  783.99, 0, 880, 0,
+  987.77, 0, 783.99, 0,
+  1174.66, 0, 987.77, 0,
+  783.99, 0, 659.25, 0,
+  587.33, 0, 659.25, 0,
+  783.99, 0, 987.77, 0,
+  1174.66, 0, 1318.51, 0,
+  1174.66, 0, 987.77, 0,
+  783.99, 0, 880, 0,
+  987.77, 0, 1174.66, 0,
+  987.77, 0, 880, 0,
+  783.99, 0, 659.25, 0,
+  587.33, 0, 783.99, 0,
+  987.77, 0, 1174.66, 0,
+];
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -89,15 +93,19 @@ function burst(time: number, duration: number, freq: number, q: number, gain: nu
 
 function xylo(time: number, freq: number, gain: number): void {
   if (!ctx || !master) return;
+  const body = Math.min(0.46, Math.max(0.18, 320 / freq));
   const partials = [
-    { ratio: 1, level: 1, decay: 0.32 },
-    { ratio: 3, level: 0.38, decay: 0.12 },
+    { ratio: 1, level: 1, decay: body },
+    { ratio: 3, level: 0.42, decay: body * 0.4 },
+    { ratio: 6.2, level: 0.12, decay: 0.05 },
   ];
   for (const partial of partials) {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
+    const tone = freq * partial.ratio;
     osc.type = 'sine';
-    osc.frequency.value = freq * partial.ratio;
+    osc.frequency.setValueAtTime(tone * 1.02, time);
+    osc.frequency.exponentialRampToValueAtTime(tone, time + 0.028);
     const peak = gain * partial.level;
     amp.gain.setValueAtTime(peak, time);
     amp.gain.exponentialRampToValueAtTime(0.001, time + partial.decay);
@@ -105,13 +113,19 @@ function xylo(time: number, freq: number, gain: number): void {
     osc.start(time);
     osc.stop(time + partial.decay + 0.02);
   }
-  burst(time, 0.012, 3200, 0.8, gain * 0.45, 'highpass');
+  burst(time, 0.01, 3400, 1.2, gain * 0.35, 'highpass');
+}
+
+function wood(time: number, gain: number): void {
+  burst(time, 0.035, 980, 4, gain, 'bandpass');
 }
 
 function playStep(index: number, time: number): void {
   if (muted) return;
-  const note = BARS[index];
-  if (note) xylo(time, note, LIGHT.has(index) ? 0.28 : 0.52);
+  const note = PHRASE[index];
+  if (note) xylo(time, note, index % 4 === 0 ? 0.48 : 0.3);
+  if (index % 8 === 0) wood(time, 0.16);
+  else if (index % 4 === 0) wood(time, 0.07);
 }
 
 function schedule(): void {
@@ -121,7 +135,7 @@ function schedule(): void {
   const horizon = ctx.currentTime + 0.25;
   while (nextTime < horizon) {
     playStep(step, nextTime);
-    step = (step + 1) % STEPS;
+    step = (step + 1) % PHRASE.length;
     nextTime += STEP;
   }
   timer = window.setTimeout(schedule, 60);
@@ -146,14 +160,13 @@ export function syncBeat(live: boolean): void {
   nextTime = ctx.currentTime + 0.02;
   step = 0;
   schedule();
-  xylo(ctx.currentTime + 0.01, 587.33, 0.52);
 }
 
 export function accent(cleared: number): void {
   if (!cleared || muted || !ctx || !master || ctx.state !== 'running') return;
   const time = ctx.currentTime;
-  xylo(time, cleared > 1 ? 1174.66 : 880, 0.46);
-  if (cleared > 1) xylo(time + 0.08, 1567.98, 0.32);
+  xylo(time, cleared > 1 ? 1318.51 : 1174.66, 0.5);
+  xylo(time + (cleared > 1 ? 0.09 : 0.07), cleared > 1 ? 1567.98 : 987.77, 0.34);
 }
 
 document.addEventListener('visibilitychange', () => {
