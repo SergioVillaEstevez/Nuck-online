@@ -14,6 +14,7 @@ import {
   advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, loadLocker, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
+import { DOLLS, dollById, dollSvg } from './game/avatars';
 import {
   addFriend, dropFriend, helloPlayer, loadPlayer, rememberMatch, savePlayer,
   type Player,
@@ -968,22 +969,34 @@ function renderShop(): string {
 }
 
 function renderProfile(): string {
+  const mine = dollById(player.avatar);
+  const dolls = DOLLS.map((doll) => `
+    <button type="button" class="doll-pick${doll.id === mine.id ? ' on' : ''}" data-act="avatar" data-id="${doll.id}" aria-pressed="${doll.id === mine.id ? 'true' : 'false'}">
+      ${dollSvg(doll.id)}
+      <span>${escapeHtml(doll.name)}</span>
+    </button>`).join('');
   const friends = player.friends.length
     ? `<ul class="friends">${player.friends.map((card) => `
         <li>
+          <span class="friend-doll">${dollSvg(card.avatar)}</span>
           <strong>${escapeHtml(card.name)}</strong>
           <small>${escapeHtml(card.code)} · ${card.won} victorias · ${card.lost} derrotas</small>
           <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
         </li>`).join('')}</ul>`
     : `<p class="tip">Todavía no tienes amigos. Pídeles su código de 6 letras.</p>`;
   return `
-    <section class="lobby shop">
+    <section class="lobby shop retro-screen">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <div class="arcade">
+        <p class="retro-kicker">★ Player 1 ★</p>
+        <div class="arcade-frame">${dollSvg(mine.id)}</div>
+        <p class="arcade-name">${escapeHtml(player.name.trim() || 'Jugador')}</p>
+        <p class="profile-code">${escapeHtml(player.code)}</p>
+      </div>
       <label class="profile-name">Nombre
         <input id="profile-name" maxlength="24" value="${escapeAttr(player.name)}" autocomplete="nickname" />
       </label>
       <button type="button" class="gold" data-act="profile-save">Guardar nombre</button>
-      <p class="profile-code">${escapeHtml(player.code)}</p>
       <button type="button" class="back-party wide" data-act="copy-player">Copiar código</button>
       <ul class="stats">
         <li><strong>${player.played}</strong><span>Partidas</span></li>
@@ -991,6 +1004,8 @@ function renderProfile(): string {
         <li><strong>${player.lost}</strong><span>Derrotas</span></li>
         <li><strong>${player.draws}</strong><span>Empates</span></li>
       </ul>
+      <h2>Tu muñeco</h2>
+      <div class="doll-grid">${dolls}</div>
       <h2>Amigos</h2>
       <div class="friend-add">
         <input id="friend-code" maxlength="6" placeholder="CÓDIGO" value="${escapeAttr(friendDraft)}" autocomplete="off" />
@@ -1006,7 +1021,7 @@ function renderPick(): string {
   return `
     <section class="lobby">
       <button type="button" class="who-card" data-act="profile">
-        <span class="who-die">${dieHtml(5)}</span>
+        <span class="who-doll">${dollSvg(player.avatar)}</span>
         <span>
           <strong>${escapeHtml(player.name)}</strong>
           <small>${player.played} partidas · ${player.won} ganadas</small>
@@ -1460,6 +1475,7 @@ function escapeAttr(value: string): string {
 function shell(): string {
   const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
+  const retro = screen === 'profile';
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
@@ -1469,7 +1485,7 @@ function shell(): string {
           ? 'El pase desbloquea cosméticos.'
           : 'Tableros y dados, pagados con monedas.')
       : screen === 'profile'
-        ? 'Tu ficha, tus números y tus amigos.'
+        ? 'Elige un muñeco. Ese es tu retrato.'
       : screen === 'modes' || screen === 'duo-names'
         ? '2 contra 2. Estrella o calavera.'
         : screen === 'tournament'
@@ -1503,15 +1519,17 @@ function shell(): string {
                     ? renderRoom()
                     : renderMatch() || renderPick();
   return `
-    <div class="shell${party ? ' party' : ''}">
+    <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}">
       <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       <header class="brand">
-        ${screen === 'shop'
-          ? `<div class="shop-hero">${dieHtml(5)}</div>`
-          : party
-            ? wheelHtml()
-            : '<span class="mark" aria-hidden="true"></span>'}
-        <p>${party ? 'Party de dados' : 'Dados · online o NPC'}</p>
+        ${retro
+          ? ''
+          : screen === 'shop'
+            ? `<div class="shop-hero">${dieHtml(5)}</div>`
+            : party
+              ? wheelHtml()
+              : '<span class="mark" aria-hidden="true"></span>'}
+        <p>${retro ? 'Ficha retro' : party ? 'Party de dados' : 'Dados · online o NPC'}</p>
         <h1>Nuck</h1>
         <p class="lead">${lead}</p>
         <p class="now-playing" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
@@ -1570,6 +1588,7 @@ function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
   app.innerHTML = (match || shell()) + tutorialHtml() + introHtml();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' ? '#ff2d95' : '#000000');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();
@@ -1677,6 +1696,20 @@ app.addEventListener('click', (event) => {
     locker = result.locker;
     note = result.note;
     render();
+    return;
+  }
+  if (act === 'avatar') {
+    const doll = dollById(button.getAttribute('data-id') || '');
+    if (doll.id !== (button.getAttribute('data-id') || '')) return;
+    player = { ...player, avatar: doll.id };
+    savePlayer(player);
+    note = `${doll.name} es tu muñeco.`;
+    render();
+    void helloPlayer(player).then((synced) => {
+      if (player.avatar !== doll.id) return;
+      player = { ...synced, avatar: doll.id, name: player.name };
+      savePlayer(player);
+    });
     return;
   }
   if (act === 'profile') {
@@ -1866,9 +1899,34 @@ app.addEventListener('click', (event) => {
 });
 
 render();
+warmOffline();
 void helloPlayer(player).then((synced) => {
   player = synced;
   name = player.name;
   mates.a = player.name;
   if ((screen === 'pick' || screen === 'profile') && intro !== 'on') render();
 });
+
+function warmOffline(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !('caches' in window)) return;
+  void navigator.serviceWorker.register('/sw.js');
+  const urls = [
+    '/',
+    '/index.html',
+    '/manifest.webmanifest',
+    '/favicon.svg',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/apple-touch-icon.png',
+    '/dice-casino.wav',
+  ];
+  document.querySelectorAll<HTMLScriptElement>('script[src]').forEach((node) => {
+    if (node.src) urls.push(node.src);
+  });
+  document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((node) => {
+    if (node.href && node.href.startsWith(location.origin)) urls.push(node.href);
+  });
+  void caches.open('nuck-shell-v1').then(async (cache) => {
+    await Promise.all(urls.map((url) => cache.add(url).catch(() => undefined)));
+  });
+}

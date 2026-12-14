@@ -1,6 +1,9 @@
+import { dollId } from './avatars';
+
 export interface FriendCard {
   code: string;
   name: string;
+  avatar: string;
   played: number;
   won: number;
   lost: number;
@@ -11,6 +14,7 @@ export interface Player {
   code: string;
   token: string;
   name: string;
+  avatar: string;
   played: number;
   won: number;
   lost: number;
@@ -47,6 +51,7 @@ function asFriend(value: unknown): FriendCard | null {
   return {
     code,
     name: clipName(card.name),
+    avatar: dollId(String(card.avatar || '')),
     played: num(card.played),
     won: num(card.won),
     lost: num(card.lost),
@@ -62,6 +67,7 @@ function sanitize(data: Partial<Player>): Player {
     code: String(data.code || '').trim().toUpperCase(),
     token: String(data.token || ''),
     name: clipName(data.name),
+    avatar: dollId(String(data.avatar || '')),
     played: num(data.played),
     won: num(data.won),
     lost: num(data.lost),
@@ -127,6 +133,7 @@ function adopt(local: Player, data: Record<string, unknown>): Player {
     code: typeof data.code === 'string' ? data.code : local.code,
     token: typeof data.token === 'string' ? data.token : local.token,
     name: typeof data.name === 'string' ? data.name : local.name,
+    avatar: typeof data.avatar === 'string' && data.avatar ? data.avatar : local.avatar,
     played: Math.max(local.played, num(data.played)),
     won: Math.max(local.won, num(data.won)),
     lost: Math.max(local.lost, num(data.lost)),
@@ -143,6 +150,7 @@ function payload(player: Player, action: string, extra: Record<string, unknown> 
     code: player.code,
     token: player.token,
     name: player.name,
+    avatar: player.avatar,
     played: player.played,
     won: player.won,
     lost: player.lost,

@@ -1,0 +1,108 @@
+export interface Doll {
+  id: string;
+  name: string;
+  skin: string;
+  hair: string;
+  shirt: string;
+  pants: string;
+  style: 'spike' | 'bob' | 'puff' | 'bun' | 'hood' | 'cap' | 'long' | 'crown';
+  eyes: 'open' | 'happy' | 'wink';
+  mark: 'dice' | 'star' | 'heart' | 'none';
+}
+
+export const DOLLS: Doll[] = [
+  { id: 'pipo', name: 'Pipo', skin: '#ffd0b0', hair: '#4a2e1c', shirt: '#ffd23a', pants: '#2f6bff', style: 'spike', eyes: 'happy', mark: 'dice' },
+  { id: 'lula', name: 'Lula', skin: '#f3c3a4', hair: '#ff4d8d', shirt: '#ff4d8d', pants: '#7b4dff', style: 'bun', eyes: 'happy', mark: 'heart' },
+  { id: 'nube', name: 'Nube', skin: '#ffe0c2', hair: '#7ecbff', shirt: '#2f6bff', pants: '#1a120e', style: 'puff', eyes: 'open', mark: 'star' },
+  { id: 'oro', name: 'Oro', skin: '#e8b892', hair: '#ffd23a', shirt: '#ffd23a', pants: '#8a5a12', style: 'crown', eyes: 'open', mark: 'star' },
+  { id: 'noche', name: 'Noche', skin: '#d7a888', hair: '#3a1878', shirt: '#241830', pants: '#120c18', style: 'hood', eyes: 'wink', mark: 'none' },
+  { id: 'menta', name: 'Menta', skin: '#ffd0b0', hair: '#178a48', shirt: '#2ebd6a', pants: '#0e4a28', style: 'cap', eyes: 'happy', mark: 'dice' },
+  { id: 'fresa', name: 'Fresa', skin: '#f6c2ae', hair: '#d1253c', shirt: '#ff5a6a', pants: '#7a1830', style: 'long', eyes: 'open', mark: 'heart' },
+  { id: 'limon', name: 'Limón', skin: '#ffe0b8', hair: '#e0b000', shirt: '#fff1a8', pants: '#2ebd6a', style: 'spike', eyes: 'wink', mark: 'none' },
+  { id: 'gafas', name: 'Gafas', skin: '#e7b898', hair: '#2a241c', shirt: '#7ecbff', pants: '#1a3f8a', style: 'bob', eyes: 'open', mark: 'none' },
+  { id: 'lazo', name: 'Lazo', skin: '#ffd0c8', hair: '#7b4dff', shirt: '#ffd0ea', pants: '#ff4d8d', style: 'bun', eyes: 'happy', mark: 'heart' },
+  { id: 'chicle', name: 'Chicle', skin: '#f8c8b4', hair: '#ff8ac4', shirt: '#ff4d8d', pants: '#ffd23a', style: 'puff', eyes: 'wink', mark: 'dice' },
+  { id: 'campeon', name: 'Campeón', skin: '#e8c0a0', hair: '#1a120e', shirt: '#1a120e', pants: '#ffd23a', style: 'crown', eyes: 'happy', mark: 'star' },
+];
+
+const DEFAULT_ID = 'pipo';
+
+export function dollById(id: string): Doll {
+  return DOLLS.find((doll) => doll.id === id) ?? DOLLS[0]!;
+}
+
+export function dollId(id: string): string {
+  return dollById(id).id || DEFAULT_ID;
+}
+
+function rect(x: number, y: number, w: number, h: number, fill: string): string {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+}
+
+function hair(doll: Doll): string {
+  const c = doll.hair;
+  switch (doll.style) {
+    case 'spike':
+      return rect(6, 2, 1, 2, c) + rect(8, 1, 1, 3, c) + rect(10, 2, 1, 2, c) + rect(5, 4, 6, 2, c);
+    case 'bob':
+      return rect(4, 4, 8, 2, c) + rect(4, 6, 1, 3, c) + rect(11, 6, 1, 3, c);
+    case 'puff':
+      return rect(3, 3, 10, 3, c) + rect(3, 6, 1, 2, c) + rect(12, 6, 1, 2, c);
+    case 'bun':
+      return rect(6, 1, 4, 3, c) + rect(4, 4, 8, 2, c) + rect(4, 6, 1, 2, c) + rect(11, 6, 1, 2, c);
+    case 'hood':
+      return rect(3, 3, 10, 3, c) + rect(3, 6, 2, 4, c) + rect(11, 6, 2, 4, c);
+    case 'cap':
+      return rect(4, 2, 8, 2, c) + rect(3, 4, 10, 1, c);
+    case 'long':
+      return rect(4, 3, 8, 2, c) + rect(4, 5, 1, 7, c) + rect(11, 5, 1, 7, c);
+    case 'crown':
+      return rect(5, 1, 2, 2, '#ffd23a') + rect(9, 1, 2, 2, '#ffd23a') + rect(7, 2, 2, 1, '#ffd23a') + rect(4, 3, 8, 2, '#e0a010');
+    default:
+      return '';
+  }
+}
+
+function face(doll: Doll): string {
+  const ink = '#1a120e';
+  const blush = rect(5, 8, 1, 1, '#ff8aa8') + rect(10, 8, 1, 1, '#ff8aa8');
+  const smile = rect(7, 9, 2, 1, '#c47a62');
+  if (doll.id === 'gafas') {
+    const frame = rect(5, 6, 3, 1, ink) + rect(5, 8, 3, 1, ink) + rect(5, 6, 1, 3, ink) + rect(7, 6, 1, 3, ink)
+      + rect(8, 6, 3, 1, ink) + rect(8, 8, 3, 1, ink) + rect(8, 6, 1, 3, ink) + rect(10, 6, 1, 3, ink);
+    const lens = rect(6, 7, 1, 1, '#7ecbff') + rect(9, 7, 1, 1, '#7ecbff');
+    return frame + lens + blush + smile;
+  }
+  let eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 1, 1, ink);
+  if (doll.eyes === 'happy') eyes = rect(6, 7, 1, 1, ink) + rect(9, 6, 1, 1, ink);
+  if (doll.eyes === 'wink') eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 2, 1, ink);
+  return eyes + blush + smile;
+}
+
+function mark(doll: Doll): string {
+  if (doll.mark === 'dice') return rect(7, 12, 2, 2, '#fffdf8') + rect(7, 12, 1, 1, '#1a120e');
+  if (doll.mark === 'star') return rect(7, 12, 2, 2, '#ffd23a');
+  if (doll.mark === 'heart') return rect(7, 12, 2, 2, '#ff4d8d');
+  return '';
+}
+
+export function dollSvg(id: string): string {
+  const doll = dollById(id);
+  const body = [
+    rect(4, 19, 8, 1, '#00000044'),
+    rect(5, 15, 2, 4, doll.pants),
+    rect(9, 15, 2, 4, doll.pants),
+    rect(5, 18, 2, 1, '#1a120e'),
+    rect(9, 18, 2, 1, '#1a120e'),
+    rect(4, 10, 8, 6, doll.shirt),
+    rect(3, 11, 1, 3, doll.shirt),
+    rect(12, 11, 1, 3, doll.shirt),
+    rect(2, 14, 2, 1, doll.skin),
+    rect(12, 14, 2, 1, doll.skin),
+    hair(doll),
+    rect(5, 5, 6, 6, doll.skin),
+    face(doll),
+    mark(doll),
+  ].join('');
+  return `<svg class="doll" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+}

@@ -38,6 +38,11 @@ function clipName(name) {
   return clean || 'Jugador';
 }
 
+function clipAvatar(value) {
+  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16);
+  return clean || 'pipo';
+}
+
 function count(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return 0;
@@ -49,6 +54,7 @@ function fresh(code, token, body) {
     code,
     token,
     name: clipName(body?.name),
+    avatar: clipAvatar(body?.avatar),
     played: count(body?.played),
     won: count(body?.won),
     lost: count(body?.lost),
@@ -60,6 +66,7 @@ function fresh(code, token, body) {
 
 function applyStats(player, body) {
   if (body?.name) player.name = clipName(body.name);
+  if (body?.avatar) player.avatar = clipAvatar(body.avatar);
   player.played = Math.max(player.played || 0, count(body?.played));
   player.won = Math.max(player.won || 0, count(body?.won));
   player.lost = Math.max(player.lost || 0, count(body?.lost));
@@ -85,6 +92,7 @@ async function hydrate(store, player) {
     friends.push({
       code: entry.code,
       name: other?.name || entry.name || 'Jugador',
+      avatar: other?.avatar || entry.avatar || 'pipo',
       played: other?.played || 0,
       won: other?.won || 0,
       lost: other?.lost || 0,
@@ -99,6 +107,7 @@ function reply(player, friends, note) {
     code: player.code,
     token: player.token,
     name: player.name,
+    avatar: player.avatar || 'pipo',
     played: player.played || 0,
     won: player.won || 0,
     lost: player.lost || 0,
@@ -172,10 +181,10 @@ export async function handler(event) {
       const already = mine.some((entry) => entry.code === friendCode);
       if (action === 'add') {
         if (!already && mine.length >= FRIEND_CAP) return ok(409, { error: 'La lista de amigos está llena.' });
-        if (!already) player.friends = mine.concat([{ code: friend.code, name: friend.name }]);
+        if (!already) player.friends = mine.concat([{ code: friend.code, name: friend.name, avatar: friend.avatar || 'pipo' }]);
         const theirs = friend.friends || [];
         if (!theirs.some((entry) => entry.code === player.code)) {
-          friend.friends = theirs.concat([{ code: player.code, name: player.name }]);
+          friend.friends = theirs.concat([{ code: player.code, name: player.name, avatar: player.avatar || 'pipo' }]);
           await writePlayer(store, friend);
         }
         await writePlayer(store, player);
