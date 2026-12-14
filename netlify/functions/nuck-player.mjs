@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto';
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 6;
+const ROOM_LEN = 5;
 const FRIEND_CAP = 40;
+const INBOX_CAP = 12;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type',
@@ -33,6 +35,32 @@ function normalizeCode(raw) {
   return clean;
 }
 
+function normalizeRoom(raw) {
+  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.length !== ROOM_LEN) return null;
+  for (const ch of clean) if (!ABC.includes(ch)) return null;
+  return clean;
+}
+
+function sanitizeInbox(list) {
+  const out = [];
+  for (const entry of (list || []).slice(0, INBOX_CAP)) {
+    const from = normalizeCode(entry?.from);
+    const room = normalizeRoom(entry?.room);
+    const id = String(entry?.id || '').trim().slice(0, 24);
+    if (!from || !room || !id) continue;
+    out.push({
+      id,
+      from,
+      name: clipName(entry?.name),
+      avatar: clipAvatar(entry?.avatar),
+      room,
+      at: count(entry?.at) || Date.now(),
+    });
+  }
+  return out;
+}
+
 function clipName(name) {
   const clean = String(name || '').trim().slice(0, 24);
   return clean || 'Jugador';
@@ -60,6 +88,7 @@ function fresh(code, token, body) {
     lost: count(body?.lost),
     draws: count(body?.draws),
     friends: [],
+    inbox: [],
     updatedAt: Date.now(),
   };
 }
@@ -113,6 +142,7 @@ function reply(player, friends, note) {
     lost: player.lost || 0,
     draws: player.draws || 0,
     friends,
+    inbox: sanitizeInbox(player.inbox),
     note: note || '',
   };
 }
@@ -191,12 +221,45 @@ export async function handler(event) {
         return ok(200, reply(player, await hydrate(store, player), already ? 'Ya lo tenías agregado.' : `${friend.name} está en tus amigos.`));
       }
       player.friends = mine.filter((entry) => entry.code !== friendCode);
+      player.inbox = sanitizeInbox(player.inbox).filter((entry) => entry.from !== friendCode);
       if (friend) {
         friend.friends = (friend.friends || []).filter((entry) => entry.code !== player.code);
+        friend.inbox = sanitizeInbox(friend.inbox).filter((entry) => entry.from !== player.code);
         await writePlayer(store, friend);
       }
       await writePlayer(store, player);
       return ok(200, reply(player, await hydrate(store, player), 'Amigo quitado.'));
+    }
+
+    if (action === 'invite') {
+      const friendCode = normalizeCode(body.friend);
+      const room = normalizeRoom(body.room);
+      if (!friendCode) return ok(400, { error: 'El código de amigo tiene 6 letras.' });
+      if (!room) return ok(400, { error: 'La sala no está lista.' });
+      if (friendCode === player.code) return ok(400, { error: 'Ese código es el tuyo.' });
+      const known = (player.friends || []).some((entry) => entry.code === friendCode);
+      if (!known) return ok(403, { error: 'Solo puedes invitar a un amigo agregado.' });
+      const friend = await readPlayer(store, friendCode);
+      if (!friend) return ok(404, { error: 'Ese amigo ya no está.' });
+      const invite = {
+        id: randomBytes(6).toString('hex'),
+        from: player.code,
+        name: player.name,
+        avatar: player.avatar || 'pipo',
+        room,
+        at: Date.now(),
+      };
+      const rest = sanitizeInbox(friend.inbox).filter((entry) => entry.from !== player.code);
+      friend.inbox = [invite, ...rest].slice(0, INBOX_CAP);
+      await writePlayer(store, friend);
+      return ok(200, reply(player, await hydrate(store, player), `Invitación enviada a ${friend.name}.`));
+    }
+
+    if (action === 'drop-invite') {
+      const id = String(body.invite || '').trim();
+      player.inbox = sanitizeInbox(player.inbox).filter((entry) => entry.id !== id);
+      await writePlayer(store, player);
+      return ok(200, reply(player, await hydrate(store, player), ''));
     }
 
     return ok(400, { error: 'Acción desconocida.' });

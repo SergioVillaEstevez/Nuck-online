@@ -16,11 +16,11 @@ import {
 } from './game/shop';
 import { DOLLS, dollById, dollSvg } from './game/avatars';
 import {
-  addFriend, dropFriend, helloPlayer, loadPlayer, rememberMatch, savePlayer,
+  addFriend, dropFriend, dropInvite, helloPlayer, loadPlayer, rememberMatch, savePlayer, sendInvite,
   type Player,
 } from './game/player';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -111,6 +111,8 @@ name = player.name;
 mates.a = player.name;
 let shopTab: ShopTab = 'coins';
 let friendDraft = '';
+let friendOpen = '';
+let noticesOpen = false;
 let rewarded = false;
 let purseNote = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -333,6 +335,8 @@ function goPick(): void {
   local = null;
   mode = null;
   screen = 'pick';
+  friendOpen = '';
+  noticesOpen = false;
   note = '¡Elige tu mesa!';
   render();
 }
@@ -492,6 +496,55 @@ async function createRoom(): Promise<void> {
     busy = false;
     render();
   }
+}
+
+async function inviteFriend(code: string): Promise<void> {
+  if (busy) return;
+  const card = player.friends.find((item) => item.code === code);
+  if (!card) return;
+  busy = true;
+  friendOpen = '';
+  noticesOpen = false;
+  note = `Abriendo sala para ${card.name}…`;
+  render();
+  try {
+    saveName();
+    stopQueue();
+    resetVisuals();
+    local = null;
+    mode = 'online';
+    intent = 'classic';
+    duoLocal = false;
+    setRoom(null);
+    const hosted = await NuckRoom.host(player.name.trim() || 'Jugador');
+    setRoom(hosted);
+    screen = 'room';
+    try {
+      const result = await sendInvite(player, code, hosted.code);
+      player = result.player;
+      note = `Invitación enviada a ${card.name}.`;
+    } catch (error) {
+      note = error instanceof Error ? error.message : 'La sala está lista, pero no llegó el aviso.';
+    }
+  } catch (error) {
+    note = error instanceof Error ? error.message : 'No se pudo invitar.';
+    setRoom(null);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function acceptInvite(id: string): Promise<void> {
+  const invite = player.inbox.find((item) => item.id === id);
+  if (!invite || busy) return;
+  noticesOpen = false;
+  friendOpen = '';
+  await joinRoom(invite.room);
+  if (screen !== 'room') return;
+  player = await dropInvite(player, id);
+  note = `Entraste a la sala de ${invite.name}.`;
+  render();
 }
 
 async function joinRoom(raw = draft): Promise<void> {
@@ -992,18 +1045,12 @@ function renderProfile(): string {
       ${dollSvg(doll.id)}
       <span>${escapeHtml(doll.name)}</span>
     </button>`).join('');
-  const friends = player.friends.length
-    ? `<ul class="friends">${player.friends.map((card) => `
-        <li>
-          <span class="friend-doll">${dollSvg(card.avatar)}</span>
-          <strong>${escapeHtml(card.name)}</strong>
-          <small>${escapeHtml(card.code)} · ${card.won} victorias · ${card.lost} derrotas</small>
-          <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
-        </li>`).join('')}</ul>`
-    : `<p class="tip">Todavía no tienes amigos. Pídeles su código de 6 letras.</p>`;
   return `
     <section class="lobby shop retro-screen">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <div class="profile-bar">
+        <button type="button" class="back-party" data-act="back">← Inicio</button>
+        <button type="button" class="back-party friends-go" data-act="buddies">Amigos</button>
+      </div>
       <div class="arcade">
         <p class="retro-kicker">★ Player 1 ★</p>
         <div class="arcade-frame">${dollSvg(mine.id)}</div>
@@ -1023,6 +1070,48 @@ function renderProfile(): string {
       </ul>
       <h2>Tu muñeco</h2>
       <div class="doll-grid">${dolls}</div>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderBuddies(): string {
+  const open = player.friends.find((card) => card.code === friendOpen);
+  const sheet = open
+    ? `<div class="teach" data-act="friend-close">
+        <div class="teach-card friend-sheet" data-act="friend-card" role="dialog" aria-label="${escapeAttr(open.name)}">
+          <div class="arcade-frame">${dollSvg(open.avatar)}</div>
+          <h2>${escapeHtml(open.name)}</h2>
+          <p class="profile-code">${escapeHtml(open.code)}</p>
+          <ul class="stats">
+            <li><strong>${open.played}</strong><span>Partidas</span></li>
+            <li><strong>${open.won}</strong><span>Ganadas</span></li>
+            <li><strong>${open.lost}</strong><span>Derrotas</span></li>
+            <li><strong>${open.draws}</strong><span>Empates</span></li>
+          </ul>
+          <button type="button" class="gold" data-act="invite" data-code="${escapeAttr(open.code)}">Invitar a jugar</button>
+          <button type="button" class="back-party wide" data-act="friend-close">Cerrar</button>
+        </div>
+      </div>`
+    : '';
+  const friends = player.friends.length
+    ? `<ul class="friends">${player.friends.map((card) => `
+        <li>
+          <button type="button" class="friend-open" data-act="friend-open" data-code="${escapeAttr(card.code)}">
+            <span class="friend-doll">${dollSvg(card.avatar)}</span>
+            <span>
+              <strong>${escapeHtml(card.name)}</strong>
+              <small>${escapeHtml(card.code)} · ${card.won} victorias · ${card.lost} derrotas</small>
+            </span>
+          </button>
+          <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
+        </li>`).join('')}</ul>`
+    : `<p class="tip">Todavía no tienes amigos. Pídeles su código de 6 letras.</p>`;
+  return `
+    <section class="lobby shop retro-screen">
+      <div class="profile-bar">
+        <button type="button" class="back-party" data-act="profile">← Perfil</button>
+      </div>
       <h2>Amigos</h2>
       <div class="friend-add">
         <input id="friend-code" maxlength="6" placeholder="CÓDIGO" value="${escapeAttr(friendDraft)}" autocomplete="off" />
@@ -1031,6 +1120,7 @@ function renderProfile(): string {
       ${friends}
       <p class="tip">${escapeHtml(note)}</p>
     </section>
+    ${sheet}
   `;
 }
 
@@ -1466,6 +1556,7 @@ function renderMatch(): string {
         </div>
         <p class="logo">Nuck</p>
         <div class="top-status">
+          ${bellButton()}
           <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar ritmo' : 'Activar ritmo'}">♪</button>
           <p class="phase ${phaseClass}">${phase}</p>
         </div>
@@ -1481,6 +1572,39 @@ function renderMatch(): string {
   `;
 }
 
+function bellButton(): string {
+  const count = player.inbox.length;
+  const badge = count ? `<i>${count > 9 ? '9+' : String(count)}</i>` : '';
+  const label = count ? `Avisos, ${count}` : 'Avisos';
+  return `<button type="button" class="ghost tiny bell" data-act="bell" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a6 6 0 0 0-6 6v3.2L4.2 16h15.6L18 12.2V9a6 6 0 0 0-6-6zm-1.6 15a1.8 1.8 0 0 0 3.2 0h-3.2z"/></svg>${badge}</button>`;
+}
+
+function noticesHtml(): string {
+  if (!noticesOpen) return '';
+  const rows = player.inbox.length
+    ? `<ul class="notices">${player.inbox.map((invite) => `
+        <li>
+          <span class="friend-doll">${dollSvg(invite.avatar)}</span>
+          <span>
+            <strong>${escapeHtml(invite.name)}</strong>
+            <small>Te invita a jugar · sala ${escapeHtml(invite.room)}</small>
+          </span>
+          <span class="notice-actions">
+            <button type="button" class="gold" data-act="invite-accept" data-id="${escapeAttr(invite.id)}">Entrar</button>
+            <button type="button" data-act="invite-decline" data-id="${escapeAttr(invite.id)}">No</button>
+          </span>
+        </li>`).join('')}</ul>`
+    : '<p class="tip">No tienes avisos.</p>';
+  return `
+    <div class="teach" data-act="notice-close">
+      <div class="teach-card" data-act="notice-card" role="dialog" aria-label="Avisos">
+        <h2>Avisos</h2>
+        ${rows}
+        <button type="button" class="gold" data-act="notice-close">Cerrar</button>
+      </div>
+    </div>`;
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 }
@@ -1490,9 +1614,9 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
-  const retro = screen === 'profile';
+  const retro = screen === 'profile' || screen === 'buddies';
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
@@ -1501,6 +1625,8 @@ function shell(): string {
         : shopTab === 'pass'
           ? 'El pase desbloquea la temporada Fiesta.'
           : 'Tableros y dados de cada época.')
+      : screen === 'buddies'
+        ? 'Tus amigos, y a quién invitas.'
       : screen === 'profile'
         ? 'Elige un muñeco. Ese es tu retrato.'
       : screen === 'modes' || screen === 'duo-names'
@@ -1518,6 +1644,8 @@ function shell(): string {
       ? renderShop()
       : screen === 'profile'
         ? renderProfile()
+      : screen === 'buddies'
+        ? renderBuddies()
       : screen === 'local'
         ? renderLocal()
         : screen === 'online'
@@ -1537,7 +1665,10 @@ function shell(): string {
                     : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}">
-      <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
+      <div class="corner">
+        ${bellButton()}
+        <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
+      </div>
       <header class="brand">
         ${retro
           ? ''
@@ -1604,8 +1735,8 @@ function armIntro(): void {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + tutorialHtml() + introHtml();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' ? '#ff2d95' : '#000000');
+  app.innerHTML = (match || shell()) + noticesHtml() + tutorialHtml() + introHtml();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#000000');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();
@@ -1730,6 +1861,65 @@ app.addEventListener('click', (event) => {
       if (player.avatar !== doll.id) return;
       player = { ...synced, avatar: doll.id, name: player.name };
       savePlayer(player);
+    });
+    return;
+  }
+  if (act === 'buddies') {
+    screen = 'buddies';
+    friendOpen = '';
+    noticesOpen = false;
+    note = 'Agrega con el código de 6 letras, o abre a un amigo para invitarle.';
+    render();
+    void helloPlayer(player).then((synced) => {
+      player = synced;
+      if (screen === 'buddies') render();
+    });
+    return;
+  }
+  if (act === 'friend-open') {
+    friendOpen = button.getAttribute('data-code') || '';
+    render();
+    return;
+  }
+  if (act === 'friend-close' || act === 'friend-card') {
+    if (act === 'friend-card') return;
+    friendOpen = '';
+    render();
+    return;
+  }
+  if (act === 'invite') {
+    void inviteFriend(button.getAttribute('data-code') || '');
+    return;
+  }
+  if (act === 'bell') {
+    noticesOpen = !noticesOpen;
+    render();
+    if (noticesOpen) {
+      void helloPlayer(player).then((synced) => {
+        player = screen === 'profile' ? { ...synced, name: player.name, avatar: player.avatar } : synced;
+        if (noticesOpen) render();
+      });
+    }
+    return;
+  }
+  if (act === 'notice-close' || act === 'notice-card') {
+    if (act === 'notice-card') return;
+    noticesOpen = false;
+    render();
+    return;
+  }
+  if (act === 'invite-accept') {
+    void acceptInvite(button.getAttribute('data-id') || '');
+    return;
+  }
+  if (act === 'invite-decline') {
+    const id = button.getAttribute('data-id') || '';
+    player = { ...player, inbox: player.inbox.filter((invite) => invite.id !== id) };
+    savePlayer(player);
+    render();
+    void dropInvite(player, id).then((synced) => {
+      player = synced;
+      if (noticesOpen) render();
     });
     return;
   }
@@ -1925,8 +2115,23 @@ void helloPlayer(player).then((synced) => {
   player = synced;
   name = player.name;
   mates.a = player.name;
-  if ((screen === 'pick' || screen === 'profile') && intro !== 'on') render();
+  if ((screen === 'pick' || screen === 'profile' || screen === 'buddies') && intro !== 'on') render();
 });
+
+window.setInterval(() => {
+  if (document.hidden || intro === 'on' || screen === 'npc' || screen === 'play') return;
+  void helloPlayer(player).then((synced) => {
+    const before = player.inbox.map((invite) => invite.id).join();
+    player = screen === 'profile' ? { ...synced, name: player.name, avatar: player.avatar } : synced;
+    if (screen !== 'profile') {
+      name = player.name;
+      mates.a = player.name;
+    }
+    const changed = player.inbox.map((invite) => invite.id).join() !== before;
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (!typing && intro !== 'on' && changed) render();
+  });
+}, 12000);
 
 function warmOffline(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !('caches' in window)) return;

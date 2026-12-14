@@ -10,6 +10,15 @@ export interface FriendCard {
   draws: number;
 }
 
+export interface Invite {
+  id: string;
+  from: string;
+  name: string;
+  avatar: string;
+  room: string;
+  at: number;
+}
+
 export interface Player {
   code: string;
   token: string;
@@ -20,6 +29,7 @@ export interface Player {
   lost: number;
   draws: number;
   friends: FriendCard[];
+  inbox: Invite[];
 }
 
 export type Outcome = 'win' | 'loss' | 'draw';
@@ -59,9 +69,29 @@ function asFriend(value: unknown): FriendCard | null {
   };
 }
 
+function asInvite(value: unknown): Invite | null {
+  if (!value || typeof value !== 'object') return null;
+  const card = value as Partial<Invite>;
+  const from = String(card.from || '').trim().toUpperCase();
+  const room = String(card.room || '').trim().toUpperCase();
+  const id = String(card.id || '').trim();
+  if (!from || !room || !id) return null;
+  return {
+    id: id.slice(0, 24),
+    from,
+    name: clipName(card.name),
+    avatar: dollId(String(card.avatar || '')),
+    room,
+    at: num(card.at),
+  };
+}
+
 function sanitize(data: Partial<Player>): Player {
   const friends = Array.isArray(data.friends)
     ? data.friends.map(asFriend).filter((card): card is FriendCard => card !== null).slice(0, 40)
+    : [];
+  const inbox = Array.isArray(data.inbox)
+    ? data.inbox.map(asInvite).filter((card): card is Invite => card !== null).slice(0, 12)
     : [];
   return {
     code: String(data.code || '').trim().toUpperCase(),
@@ -73,6 +103,7 @@ function sanitize(data: Partial<Player>): Player {
     lost: num(data.lost),
     draws: num(data.draws),
     friends,
+    inbox,
   };
 }
 
@@ -129,6 +160,7 @@ async function post(body: unknown): Promise<Record<string, unknown>> {
 
 function adopt(local: Player, data: Record<string, unknown>): Player {
   const friends = Array.isArray(data.friends) ? data.friends : local.friends;
+  const inbox = Array.isArray(data.inbox) ? data.inbox : local.inbox;
   const next = sanitize({
     code: typeof data.code === 'string' ? data.code : local.code,
     token: typeof data.token === 'string' ? data.token : local.token,
@@ -139,6 +171,7 @@ function adopt(local: Player, data: Record<string, unknown>): Player {
     lost: Math.max(local.lost, num(data.lost)),
     draws: Math.max(local.draws, num(data.draws)),
     friends,
+    inbox,
   });
   savePlayer(next);
   return next;
@@ -177,4 +210,18 @@ export async function dropFriend(player: Player, friendCode: string): Promise<{ 
   const data = await post(payload(player, 'remove', { friend: friendCode }));
   const note = typeof data.note === 'string' ? data.note : 'Amigo quitado.';
   return { player: adopt(player, data), note };
+}
+
+export async function sendInvite(player: Player, friendCode: string, room: string): Promise<{ player: Player; note: string }> {
+  const data = await post(payload(player, 'invite', { friend: friendCode, room }));
+  const note = typeof data.note === 'string' ? data.note : 'Invitación enviada.';
+  return { player: adopt(player, data), note };
+}
+
+export async function dropInvite(player: Player, id: string): Promise<Player> {
+  try {
+    return adopt(player, await post(payload(player, 'drop-invite', { invite: id })));
+  } catch {
+    return player;
+  }
 }
