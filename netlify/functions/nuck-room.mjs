@@ -1,0 +1,216 @@
+import { getStore } from '@netlify/blobs';
+import { randomBytes } from 'node:crypto';
+
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_LEN = 5;
+const ROOM_TTL_MS = 1000 * 60 * 90;
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Content-Type': 'application/json',
+};
+
+function ok(status, body) {
+  return { statusCode: status, headers: cors, body: JSON.stringify(body) };
+}
+
+function makeCode() {
+  const bytes = randomBytes(CODE_LEN);
+  let out = '';
+  for (let i = 0; i < CODE_LEN; i += 1) out += CODE_ABC[bytes[i] % CODE_ABC.length];
+  return out;
+}
+
+function makeToken() {
+  return randomBytes(16).toString('hex');
+}
+
+function normalizeCode(raw) {
+  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.length !== CODE_LEN) return null;
+  for (const ch of clean) if (!CODE_ABC.includes(ch)) return null;
+  return clean;
+}
+
+function clipName(name, fallback) {
+  const clean = String(name || '').trim().slice(0, 24);
+  return clean || fallback;
+}
+
+function publicRoom(room) {
+  return {
+    code: room.code,
+    hostName: room.hostName,
+    guestName: room.guestName,
+    status: room.status,
+    revision: room.revision,
+    seed: room.seed,
+    table: room.table,
+    notice: room.notice || '',
+  };
+}
+
+function expired(room) {
+  return Date.now() - (room.updatedAt || 0) > ROOM_TTL_MS;
+}
+
+async function readRoom(store, code) {
+  const raw = await store.get(code, { type: 'json' });
+  if (!raw || expired(raw)) {
+    if (raw) await store.delete(code);
+    return null;
+  }
+  return raw;
+}
+
+async function writeRoom(store, room) {
+  room.updatedAt = Date.now();
+  await store.setJSON(room.code, room);
+  return room;
+}
+
+function sideFor(room, token) {
+  if (token && token === room.hostToken) return 'you';
+  if (token && token === room.guestToken) return 'foe';
+  return null;
+}
+
+export async function handler(event) {
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers: cors, body: '' };
+  }
+
+  try {
+    const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
+    const blobsToken = process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_AUTH_TOKEN;
+    const store = siteID && blobsToken
+      ? getStore({ name: 'nuck-rooms', consistency: 'strong', siteID, token: blobsToken })
+      : getStore({ name: 'nuck-rooms', consistency: 'strong' });
+
+    if (event.httpMethod === 'GET') {
+      const params = event.queryStringParameters || {};
+      const code = normalizeCode(params.code);
+      const token = params.token || '';
+      if (!code) return ok(400, { error: 'Código inválido.' });
+      const room = await readRoom(store, code);
+      if (!room) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      const side = sideFor(room, token);
+      if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
+      if (side === 'you') room.hostSeen = Date.now();
+      else room.guestSeen = Date.now();
+      await writeRoom(store, room);
+      return ok(200, publicRoom(room));
+    }
+
+    if (event.httpMethod !== 'POST') return ok(405, { error: 'Método no permitido.' });
+
+    const body = JSON.parse(event.body || 'null');
+    if (!body || typeof body !== 'object') return ok(400, { error: 'Petición inválida.' });
+    const action = body.action;
+
+    if (action === 'create') {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const code = makeCode();
+        const existing = await readRoom(store, code);
+        if (existing) continue;
+        const room = {
+          code,
+          hostName: clipName(body.name, 'Anfitrión'),
+          hostToken: makeToken(),
+          guestName: null,
+          guestToken: null,
+          status: 'lobby',
+          revision: 0,
+          seed: null,
+          table: null,
+          notice: '',
+          hostSeen: Date.now(),
+          guestSeen: 0,
+          updatedAt: Date.now(),
+        };
+        await writeRoom(store, room);
+        return ok(200, { ...publicRoom(room), token: room.hostToken, role: 'host' });
+      }
+      return ok(503, { error: 'No se pudo crear la sala. Prueba otra vez.' });
+    }
+
+    if (action === 'join') {
+      const code = normalizeCode(body.code);
+      if (!code) return ok(400, { error: 'Código inválido.' });
+      const room = await readRoom(store, code);
+      if (!room) return ok(404, { error: 'Esa sala no existe. Que el anfitrión la cree otra vez.' });
+      if (room.status !== 'lobby') return ok(409, { error: 'Esa partida ya empezó.' });
+      if (room.guestToken) return ok(409, { error: 'La sala ya tiene invitado.' });
+      room.guestName = clipName(body.name, 'Invitado');
+      room.guestToken = makeToken();
+      room.guestSeen = Date.now();
+      room.notice = '';
+      await writeRoom(store, room);
+      return ok(200, { ...publicRoom(room), token: room.guestToken, role: 'guest' });
+    }
+
+    const code = normalizeCode(body.code);
+    const token = String(body.token || '');
+    if (!code) return ok(400, { error: 'Código inválido.' });
+    const room = await readRoom(store, code);
+    if (!room) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+    const side = sideFor(room, token);
+    if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
+    if (side === 'you') room.hostSeen = Date.now();
+    else room.guestSeen = Date.now();
+
+    if (action === 'leave') {
+      if (side === 'you') {
+        await store.delete(code);
+        return ok(200, { ok: true });
+      }
+      room.guestName = null;
+      room.guestToken = null;
+      room.guestSeen = 0;
+      if (room.status === 'playing') {
+        room.status = 'ended';
+        room.notice = 'El invitado se ha ido.';
+      } else {
+        room.notice = 'El invitado salió. La sala sigue abierta.';
+      }
+      await writeRoom(store, room);
+      return ok(200, { ok: true });
+    }
+
+    if (action === 'start') {
+      if (side !== 'you') return ok(403, { error: 'Solo el anfitrión puede pulsar Jugar.' });
+      if (room.status !== 'lobby') return ok(409, { error: 'La partida ya no está en la sala.' });
+      if (!room.guestToken || !room.guestName) return ok(409, { error: 'Falta el invitado.' });
+      const seed = Number(body.seed);
+      if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+        return ok(400, { error: 'Semilla inválida.' });
+      }
+      room.seed = seed;
+      room.status = 'playing';
+      room.revision = 0;
+      room.table = body.table ?? null;
+      room.notice = '';
+      await writeRoom(store, room);
+      return ok(200, publicRoom(room));
+    }
+
+    if (action === 'sync') {
+      if (room.status !== 'playing') return ok(409, { error: 'La partida no está en juego.' });
+      const revision = Number(body.revision);
+      if (!Number.isInteger(revision) || revision !== room.revision) {
+        return ok(409, { error: 'Jugada desfasada.', room: publicRoom(room) });
+      }
+      if (!body.table || typeof body.table !== 'object') return ok(400, { error: 'Tablero inválido.' });
+      room.table = body.table;
+      room.revision = revision + 1;
+      room.notice = '';
+      await writeRoom(store, room);
+      return ok(200, publicRoom(room));
+    }
+
+    return ok(400, { error: 'Acción desconocida.' });
+  } catch (error) {
+    return ok(500, { error: error instanceof Error ? error.message : 'Error de sala.' });
+  }
+}
