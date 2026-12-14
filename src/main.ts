@@ -1,9 +1,12 @@
 import './style.css';
 import {
-  boardScore, columnScore, foeNuckPick, newNuck, nuckPerspective, openColumns, placeNuck, rollNuck,
-  type NuckBoard, type NuckColumn, type NuckFace, type NuckSide, type NuckTable,
+  activeName, applyNuckMove, applySkull, boardScore, chooseNumber, columnScore, continueMatch, foeNuckPick,
+  isPip, newNuck, nuckPerspective, openColumns, placeNuck, rollNuck, seriesWinner,
+  type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
-import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
+import {
+  NuckRoom, cancelSeek, claimRoom, inviteUrl, normalizeRoomCode, randomEffect, randomFace, seekMatch, whatsAppUrl,
+} from './game/room';
 import { fxBreak, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
@@ -11,8 +14,9 @@ import {
   type Locker, type ShopItem,
 } from './game/shop';
 
-type Screen = 'pick' | 'online' | 'room' | 'shop' | 'npc' | 'play';
+type Screen = 'pick' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
+type Intent = 'classic' | 'cup' | 'duo';
 
 interface Hit { side: NuckSide; col: number; row: number; }
 
@@ -41,7 +45,7 @@ interface Settle {
 
 interface Watch {
   sig: string;
-  die: NuckFace | null;
+  die: EffectFace | null;
   you: NuckBoard;
   foe: NuckBoard;
 }
@@ -59,8 +63,15 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 const params = new URLSearchParams(location.search);
 const invite = normalizeRoomCode(params.get('nuck') || '');
 
-let screen: Screen = invite ? 'online' : 'pick';
+let screen: Screen = invite ? 'friend' : 'pick';
 let mode: Mode = invite ? 'online' : null;
+let intent: Intent = 'classic';
+let duoLocal = false;
+let queueTicket = '';
+let queueTimer = 0;
+let autoStart = false;
+let skullKey = '';
+let mates = { a: localStorage.getItem('nuck-name') || 'Jugador', b: 'Pareja', c: 'Rival 1', d: 'Rival 2' };
 let name = localStorage.getItem('nuck-name') || 'Jugador';
 let draft = invite || '';
 let note = invite
@@ -136,6 +147,7 @@ function resetVisuals(): void {
   watch = null;
   rollSerial += 1;
   revealMark = { key: '', at: 0 };
+  skullKey = '';
 }
 
 function cloneBoard(board: NuckBoard): NuckBoard {
@@ -152,7 +164,7 @@ function punch(cleared: number): void {
 }
 
 function planImpact(table: NuckTable, col: number): Impact | null {
-  if (table.die === null || col < 0 || col > 2) return null;
+  if (!isPip(table.die) || col < 0 || col > 2) return null;
   const face = table.die;
   const actor = table.turn;
   const victim: NuckSide = actor === 'you' ? 'foe' : 'you';
@@ -254,6 +266,10 @@ function revealAge(face: NuckFace): number {
 let paying = false;
 
 function onRoom(next: NuckRoom): void {
+  if (autoStart && next.role === 'host' && next.status === 'lobby' && next.bothHere) {
+    autoStart = false;
+    next.start(roomSetup(next));
+  }
   if (next.status === 'playing') {
     if (!paying) beginMatch();
     paying = true;
@@ -283,6 +299,9 @@ function clearInviteFromUrl(): void {
 }
 
 function goPick(): void {
+  stopQueue();
+  duoLocal = false;
+  intent = 'classic';
   dropTutorialOffer();
   resetVisuals();
   setRoom(null);
@@ -299,6 +318,8 @@ function beginMatch(): void {
 }
 
 function playNpc(): void {
+  duoLocal = false;
+  intent = 'classic';
   beginMatch();
   resetVisuals();
   setRoom(null);
@@ -310,10 +331,103 @@ function playNpc(): void {
 }
 
 function openOnline(): void {
+  intent = 'classic';
   mode = 'online';
   screen = 'online';
-  note = 'Crea una sala o escribe el código de un amigo.';
+  note = 'Juega con un amigo o busca un rival.';
   render();
+}
+
+function playCupLocal(): void {
+  duoLocal = false;
+  intent = 'cup';
+  beginMatch();
+  resetVisuals();
+  setRoom(null);
+  mode = 'npc';
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]!, { series: { you: 0, foe: 0, need: 2 } });
+  screen = 'npc';
+  note = '';
+  render();
+}
+
+function playDuoLocal(): void {
+  intent = 'duo';
+  duoLocal = true;
+  beginMatch();
+  resetVisuals();
+  setRoom(null);
+  mode = 'npc';
+  const duo: NuckDuo = {
+    you: [mates.a.trim() || 'Verde 1', mates.b.trim() || 'Verde 2'],
+    foe: [mates.c.trim() || 'Rosa 1', mates.d.trim() || 'Rosa 2'],
+    youAt: 0,
+    foeAt: 0,
+  };
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]!, { rules: 'fx', duo });
+  screen = 'npc';
+  note = '';
+  render();
+}
+
+function roomSetup(found: NuckRoom): NuckSetup {
+  if (found.kind === 'duo') {
+    const duo: NuckDuo = {
+      you: [found.hostName || mates.a, found.hostPartner || 'Pareja'],
+      foe: [found.guestName || 'Rival', found.guestPartner || 'Pareja'],
+      youAt: 0,
+      foeAt: 0,
+    };
+    return { rules: 'fx', duo };
+  }
+  if (found.kind === 'cup') return { series: { you: 0, foe: 0, need: 2 } };
+  return {};
+}
+
+function queueKind(): 'classic' | 'cup' | 'duo' {
+  if (intent === 'duo') return 'duo';
+  if (intent === 'cup') return 'cup';
+  return 'classic';
+}
+
+function beginQueue(): void {
+  stopQueue(false);
+  queueTicket = crypto.randomUUID();
+  autoStart = true;
+  mode = 'online';
+  screen = 'queue';
+  note = intent === 'duo' ? 'Buscando otra pareja…' : intent === 'cup' ? 'Buscando rival para el torneo…' : 'Buscando rival…';
+  render();
+  void pollQueue();
+}
+
+async function pollQueue(): Promise<void> {
+  if (screen !== 'queue' || !queueTicket) return;
+  try {
+    const hit = await seekMatch(mates.a.trim() || name, queueTicket, queueKind(), intent === 'duo' ? mates.b.trim() : '');
+    if (screen !== 'queue') return;
+    if (hit.matched) {
+      queueTicket = '';
+      const found = claimRoom(hit);
+      setRoom(found);
+      screen = 'room';
+      note = found.role === 'host' ? 'Rival encontrado.' : 'Rival encontrado. Preparando la mesa…';
+      render();
+      return;
+    }
+  } catch (error) {
+    note = error instanceof Error ? error.message : 'No se pudo buscar partida.';
+    render();
+  }
+  if (screen === 'queue') queueTimer = window.setTimeout(() => void pollQueue(), 1200);
+}
+
+function stopQueue(cancel = true): void {
+  if (queueTimer) window.clearTimeout(queueTimer);
+  queueTimer = 0;
+  autoStart = false;
+  if (cancel && queueTicket) void cancelSeek(queueTicket, queueKind());
+  queueTicket = '';
 }
 
 async function createRoom(): Promise<void> {
@@ -324,7 +438,8 @@ async function createRoom(): Promise<void> {
   try {
     saveName();
     setRoom(null);
-    setRoom(await NuckRoom.host(name));
+    const kind = intent === 'duo' ? 'duo' : intent === 'cup' ? 'cup' : 'classic';
+    setRoom(await NuckRoom.host(mates.a.trim() || name, { kind, partner: intent === 'duo' ? mates.b.trim() : '' }));
     screen = 'room';
     note = 'Comparte el código o mándalo por WhatsApp.';
   } catch (error) {
@@ -349,7 +464,7 @@ async function joinRoom(raw = draft): Promise<void> {
   try {
     saveName();
     setRoom(null);
-    setRoom(await NuckRoom.join(code, name));
+    setRoom(await NuckRoom.join(code, mates.a.trim() || name, { partner: intent === 'duo' ? mates.b.trim() : '' }));
     screen = 'room';
     note = 'Dentro. Cuando estéis los dos, el anfitrión pulsa Jugar.';
     clearInviteFromUrl();
@@ -375,7 +490,7 @@ function restartNpc(): void {
 
 function startMatch(): void {
   beginMatch();
-  if (!room?.start()) {
+  if (!room?.start(room ? roomSetup(room) : {})) {
     note = room?.notice || 'Espera a que entre el rival.';
     render();
   }
@@ -401,7 +516,7 @@ function foeDelay(): number {
 }
 
 function scheduleFoe(): void {
-  if (mode !== 'npc' || !local || local.over || local.turn !== 'foe') return;
+  if (duoLocal || mode !== 'npc' || !local || local.over || local.turn !== 'foe') return;
   timers.push(window.setTimeout(() => foeAct(), foeDelay()));
 }
 
@@ -424,30 +539,51 @@ function foePlace(): void {
   scheduleFoe();
 }
 
+function localPlay(): boolean {
+  return mode === 'npc';
+}
+
 function roll(): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || table.turn !== 'you' || table.die !== null) return;
-  if (mode === 'npc') {
+  if (impact || !table || rolling || table.over || table.die !== null) return;
+  if (!duoLocal && table.turn !== 'you') return;
+  const face = table.rules === 'fx' ? randomEffect() : randomFace();
+  if (localPlay()) {
     playRoll(() => {
-      if (!local) return;
-      local = rollNuck({ ...local, rolling: false });
+      if (!local || local.turn === undefined) return;
+      local = applyNuckMove(local, local.turn, { kind: 'roll', face });
     });
     return;
   }
   if (!room) return;
   playRoll(() => {
-    room?.act({ kind: 'roll', face: randomFace() });
+    room?.act({ kind: 'roll', face });
   });
+}
+
+function chooseFace(face: NuckFace): void {
+  const table = viewTable();
+  if (impact || !table || rolling || table.die !== 'star') return;
+  if (!duoLocal && table.turn !== 'you') return;
+  if (localPlay()) {
+    if (!local) return;
+    local = chooseNumber(local, face);
+    render();
+    return;
+  }
+  room?.act({ kind: 'choose', face });
 }
 
 function place(col: number): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || table.turn !== 'you' || table.die === null) return;
-  if (!openColumns(table.you).includes(col)) return;
+  if (impact || !table || rolling || table.over || !isPip(table.die)) return;
+  if (!duoLocal && table.turn !== 'you') return;
+  const board = table.turn === 'you' ? table.you : table.foe;
+  if (!openColumns(board).includes(col)) return;
   const fx = planImpact(table, col);
-  if (mode === 'npc') {
+  if (localPlay()) {
     if (!local) return;
-    local = placeNuck(local, col);
+    local = applyNuckMove(local, local.turn, { kind: 'place', col });
     if (fx) armImpact(fx);
     render();
     scheduleFoe();
@@ -470,7 +606,13 @@ function pipsHtml(face: NuckFace): string {
   return `<span class="pips">${dots}</span>`;
 }
 
-function dieHtml(face: NuckFace, extra = '', lag = 0, look: string | false = locker.die): string {
+function dieHtml(face: EffectFace, extra = '', lag = 0, look: string | false = locker.die): string {
+  if (face === 'star' || face === 'skull') {
+    const mark = face === 'star' ? '★' : '☠';
+    const label = face === 'star' ? 'Estrella' : 'Calavera';
+    const cls = ['die', 'fx', face, extra].filter(Boolean).join(' ');
+    return `<span class="${cls}" role="img" aria-label="${label}"><b>${mark}</b></span>`;
+  }
   const flying = extra.includes('smash')
     ? Array.from({ length: 8 }, (_, index) => `<b class="shard" style="--i:${index}"></b>`).join('')
     : '';
@@ -578,19 +720,48 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   return `<div class="board">${cols}</div><div class="colscores">${scores}</div>`;
 }
 
-function heroHtml(spinning: boolean, face: NuckFace | null, toss: NuckSide | null): string {
-  const label = spinning ? 'Dado girando' : face ? `Dado ${face}` : 'Dado en espera';
+function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false): string {
+  const label = spinning ? 'Dado girando' : face === 'star' ? 'Estrella' : face === 'skull' ? 'Calavera' : face ? `Dado ${face}` : 'Dado en espera';
   if (toss) return '<div class="cube-scene quiet" aria-hidden="true"></div>';
   const skin = dieSkinClass(locker.die);
-  if (reduceMotion.matches) {
-    return `<div class="cube-scene flat ${skin}" role="img" aria-label="${label}">${dieHtml(face ?? 1, spinning ? 'wait' : '')}</div>`;
+  const flat = face === 'star' || face === 'skull' || (fx && face !== null) || ((fx || reduceMotion.matches) && spinning) || (reduceMotion.matches && face !== null);
+  if (flat) {
+    const body = spinning || face === null
+      ? '<span class="die tumble" aria-hidden="true">?</span>'
+      : dieHtml(face);
+    return `<div class="cube-scene flat ${skin}" role="img" aria-label="${label}">${body}</div>`;
   }
-  const cube = spinning ? 'cube spin' : face ? `cube show show-${face} fresh` : 'cube idle';
-  const reveal = !spinning && face ? revealAge(face) : 0;
+  const pip = isPip(face) ? face : null;
+  const cube = spinning ? 'cube spin' : pip ? `cube show show-${pip} fresh` : 'cube idle';
+  const reveal = !spinning && pip ? revealAge(pip) : 0;
   const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
-    .map((pip) => `<div class="cube-face f${pip}">${pipsHtml(pip)}</div>`)
+    .map((n) => `<div class="cube-face f${n}">${pipsHtml(n)}</div>`)
     .join('');
   return `<div class="cube-scene ${skin}" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
+}
+
+function armSkull(table: NuckTable): void {
+  if (table.die !== 'skull') {
+    skullKey = '';
+    return;
+  }
+  if (impact || rolling) return;
+  const raw = rawTable();
+  if (!raw || raw.die !== 'skull') return;
+  const key = `${rollSerial}:${raw.turn}:skull`;
+  if (skullKey === key) return;
+  const mine = duoLocal || (mode === 'online' ? raw.turn === room?.side : raw.turn === 'you');
+  if (!mine) return;
+  skullKey = key;
+  timers.push(window.setTimeout(() => {
+    if (localPlay() && local?.die === 'skull') {
+      local = applySkull(local);
+      render();
+      scheduleFoe();
+      return;
+    }
+    room?.act({ kind: 'skull' });
+  }, reduceMotion.matches ? 80 : 720));
 }
 
 function tutorialButton(kind: 'panel' | 'tiny'): string {
@@ -686,14 +857,24 @@ function renderPick(): string {
       </ul>
       <div class="modes">
         <button type="button" class="mode machine" data-act="npc">
-          <span class="kicker">Rápida</span>
-          <strong>Vs NPC</strong>
-          <small>Una partida contra la casa</small>
+          <span class="kicker">Clásica</span>
+          <strong>Partida local</strong>
+          <small>Enfréntate a la IA</small>
         </button>
         <button type="button" class="mode friends" data-act="online">
-          <span class="kicker">Con amigos</span>
+          <span class="kicker">Con otros</span>
           <strong>Online</strong>
-          <small>Crea una sala y manda el enlace</small>
+          <small>Jugar con amigo o buscar partida</small>
+        </button>
+        <button type="button" class="mode cup" data-act="tournament">
+          <span class="kicker">Al mejor de 3</span>
+          <strong>Torneo</strong>
+          <small>Local u online</small>
+        </button>
+        <button type="button" class="mode fx" data-act="modes">
+          <span class="kicker">Dados especiales</span>
+          <strong>Modos</strong>
+          <small>2 vs 2, estrella y calavera</small>
         </button>
         <button type="button" class="mode shop" data-act="shop">
           <span class="kicker">${locker.coins} monedas</span>
@@ -712,16 +893,150 @@ function renderOnline(): string {
     <section class="lobby">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
       <ul class="party-tags">
+        <li>Amigo</li>
+        <li>Azar</li>
+        <li>${intent === 'cup' ? 'Torneo' : intent === 'duo' ? '2 vs 2' : 'Clásica'}</li>
+      </ul>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="friend">
+          <span class="kicker">Sala</span>
+          <strong>Jugar con amigo</strong>
+          <small>Creas el código o entras al suyo</small>
+        </button>
+        <button type="button" class="mode friends" data-act="queue">
+          <span class="kicker">Cola</span>
+          <strong>Buscar partida</strong>
+          <small>${intent === 'duo' ? 'Otra pareja al azar' : 'Un rival al azar'}</small>
+        </button>
+      </div>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderTournament(): string {
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <ul class="party-tags">
+        <li>Mejor de 3</li>
+        <li>Punto</li>
+        <li>Copa</li>
+      </ul>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="cup-local">
+          <span class="kicker">En este móvil</span>
+          <strong>Local</strong>
+          <small>Enfréntate a la IA</small>
+        </button>
+        <button type="button" class="mode friends" data-act="cup-online">
+          <span class="kicker">Contra alguien</span>
+          <strong>Online</strong>
+          <small>Amigo o partida al azar</small>
+        </button>
+      </div>
+      <p class="tip">Gana quien se lleve 2 partidas. Un empate se repite.</p>
+    </section>
+  `;
+}
+
+function renderModes(): string {
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <ul class="party-tags">
+        <li>Estrella</li>
+        <li>1–6</li>
+        <li>Calavera</li>
+      </ul>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="mode-local">
+          <span class="kicker">Un móvil</span>
+          <strong>Local</strong>
+          <small>Los cuatro os pasáis el turno</small>
+        </button>
+        <button type="button" class="mode friends" data-act="mode-online">
+          <span class="kicker">Dos móviles</span>
+          <strong>Online</strong>
+          <small>Tu pareja y tú contra otra pareja</small>
+        </button>
+      </div>
+      <p class="tip">Estrella: eliges el número. Calavera: quita el dado que más puntos te da.</p>
+    </section>
+  `;
+}
+
+function renderDuoNames(): string {
+  const online = intent === 'duo' && !duoLocal;
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="to-modes">← Modos</button>
+      <p class="purse"><span>${online ? 'Tu equipo' : '2 vs 2'}</span><strong>${online ? 'Pareja' : 'Local'}</strong></p>
+      <div class="name-grid">
+        <label>Verde 1
+          <input id="mate-a" maxlength="16" value="${escapeAttr(mates.a)}" />
+        </label>
+        <label>Verde 2
+          <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />
+        </label>
+        ${online ? '' : `
+          <label>Rosa 1
+            <input id="mate-c" maxlength="16" value="${escapeAttr(mates.c)}" />
+          </label>
+          <label>Rosa 2
+            <input id="mate-d" maxlength="16" value="${escapeAttr(mates.d)}" />
+          </label>
+        `}
+      </div>
+      ${online ? `
+        <div class="modes">
+          <button type="button" class="mode machine" data-act="friend">
+            <span class="kicker">Invitar</span>
+            <strong>Jugar con amigos</strong>
+            <small>La otra pareja entra con el código</small>
+          </button>
+          <button type="button" class="mode friends" data-act="queue">
+            <span class="kicker">Azar</span>
+            <strong>Buscar partida</strong>
+            <small>Otra pareja que también busca</small>
+          </button>
+        </div>
+      ` : `<button type="button" class="mode machine" data-act="duo-start"><span class="kicker">Pasar el móvil</span><strong>Empezar</strong><small>Verde abajo, rosa arriba</small></button>`}
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderQueue(): string {
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="queue-stop">← Cancelar</button>
+      <p class="purse"><span>Cola</span><strong>…</strong></p>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderFriend(): string {
+  const partner = intent === 'duo' ? `
+    <label>Tu pareja
+      <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />
+    </label>` : '';
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="to-online">${intent === 'duo' ? '← Modos' : '← Online'}</button>
+      <ul class="party-tags">
         <li>Crea</li>
         <li>Entra</li>
         <li>Invita</li>
       </ul>
+      ${partner}
       <div class="modes">
         <div class="mode-card machine">
           <span class="kicker">Anfitrión</span>
           <strong>Crear lobby</strong>
           <label>Tu nombre
-            <input id="name" maxlength="24" value="${escapeAttr(name)}" placeholder="Tu nombre" />
+            <input id="name" maxlength="24" value="${escapeAttr(mates.a)}" placeholder="Tu nombre" />
           </label>
           <button type="button" class="gold" data-act="create" ${busy ? 'disabled' : ''}>Abrir sala</button>
         </div>
@@ -741,7 +1056,7 @@ function renderOnline(): string {
 }
 
 function renderRoom(): string {
-  if (!room) return renderOnline();
+  if (!room) return renderFriend();
   const ready = room.bothHere && !busy;
   return `
     <section class="lobby">
@@ -766,8 +1081,8 @@ function renderRoom(): string {
       </div>
       <button type="button" class="back-party wide" data-act="copy-link">Copiar enlace</button>
       <ul class="seats">
-        <li><span>Anfitrión</span><strong>${escapeHtml(room.hostName || '—')}</strong></li>
-        <li class="${room.guestName ? '' : 'waiting'}"><span>Invitado</span><strong>${escapeHtml(room.guestName || 'Esperando…')}</strong></li>
+        <li><span>${room.kind === 'duo' ? 'Equipo anfitrión' : 'Anfitrión'}</span><strong>${escapeHtml(room.kind === 'duo' && room.hostPartner ? `${room.hostName || '—'} · ${room.hostPartner}` : (room.hostName || '—'))}</strong></li>
+        <li class="${room.guestName ? '' : 'waiting'}"><span>${room.kind === 'duo' ? 'Equipo invitado' : 'Invitado'}</span><strong>${escapeHtml(room.guestName ? (room.kind === 'duo' && room.guestPartner ? `${room.guestName} · ${room.guestPartner}` : room.guestName) : 'Esperando…')}</strong></li>
       </ul>
       ${room.role === 'host'
         ? `<button type="button" class="mode machine" data-act="start" ${ready ? '' : 'disabled'}>
@@ -795,16 +1110,37 @@ function renderMatch(): string {
   const youScore = boardScore(boards.you);
   const foeScore = boardScore(boards.foe);
   const spinning = (rolling || table.rolling) && !impact;
-  const canRoll = !impact && !table.over && table.turn === 'you' && table.die === null && !rolling;
-  const canPlace = !impact && !table.over && table.turn === 'you' && table.die !== null && !rolling;
+  const acting = duoLocal || table.turn === 'you';
+  const canRoll = !impact && !table.over && acting && table.die === null && !rolling;
+  const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
-  const foeLabel = mode === 'npc'
-    ? 'Rival'
-    : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
-  const endAction = mode === 'npc' ? 'restart-npc' : 'leave';
-  const endLabel = mode === 'npc' ? 'Otra partida' : 'Menú';
-  if (table.over && !impact) {
+  const foeLabel = table.duo
+    ? table.duo.foe.join(' · ')
+    : mode === 'npc'
+      ? 'Rival'
+      : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
+  const youLabel = table.duo ? table.duo.you.join(' · ') : 'Tú';
+  const champ = table.series ? seriesWinner(table) : null;
+  let endAction = 'leave';
+  let endLabel = 'Menú';
+  if (table.series && !champ) {
+    if (mode === 'online' && room?.role !== 'host') {
+      endAction = '';
+      endLabel = 'Esperando la siguiente…';
+    } else {
+      endAction = 'next-cup';
+      endLabel = 'Siguiente';
+    }
+  } else if (duoLocal) {
+    endAction = 'duo-start';
+    endLabel = 'Otra';
+  } else if (!table.series && mode === 'npc') {
+    endAction = 'restart-npc';
+    endLabel = 'Otra partida';
+  }
+  if (!table.over) rewarded = false;
+  else if (!impact) {
     markPlayed();
     if (!rewarded) {
       rewarded = true;
@@ -812,10 +1148,16 @@ function renderMatch(): string {
       locker = grantCoins(locker, purseNote);
     }
   }
-  const phase = table.over && !impact ? 'Fin' : youLive ? 'Tu turno' : 'Su turno';
+  const named = activeName(table);
+  const phase = table.series
+    ? `${table.series.you}–${table.series.foe}`
+    : table.over && !impact
+      ? 'Fin'
+      : named || (youLive ? 'Tu turno' : 'Su turno');
   const phaseClass = table.over && !impact ? 'fin' : youLive ? 'you' : 'foe';
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
-  const heroFace: NuckFace | null = spinning ? null : (impact?.face ?? table.die);
+  const heroFace: EffectFace | null = spinning ? null : (impact?.face ?? table.die);
+  if (!impact && !rolling) armSkull(table);
   const toss = impact && !spinning ? impact.actor : null;
 
   let hint = '';
@@ -823,7 +1165,9 @@ function renderMatch(): string {
     hint = impact.cleared
       ? (impact.actor === 'you' ? 'Le rompes la columna' : 'Te rompe un dado')
       : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
-  } else if (canRoll) hint = 'Tira y elige columna';
+  } else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
+  else if (table.die === 'skull') hint = 'La calavera elige un dado';
+  else if (canRoll) hint = named ? `Tira, ${named}` : 'Tira y elige columna';
   else if (canPlace) hint = 'Toca una columna libre';
   else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
 
@@ -841,9 +1185,9 @@ function renderMatch(): string {
         </header>
         <div class="felt ${side === 'you' ? boardSkinClass(locker.board) : ''}">
           ${boardHtml(side, boards[side], {
-            clickable: side === 'you' && canPlace,
-            open: openColumns(table.you),
-            die: canPlace ? table.die : null,
+            clickable: (duoLocal ? side === table.turn : side === 'you') && canPlace,
+            open: openColumns(table[side]),
+            die: canPlace && isPip(table.die) ? table.die : null,
             stamp,
             skin: side === 'you',
           })}
@@ -855,7 +1199,7 @@ function renderMatch(): string {
 
   let well = '';
   if (table.over && !impact) {
-    const title = table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
+    const title = champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
     const mood = table.draw ? 'draw' : table.youWin ? 'win' : 'lose';
     const bits = table.youWin
       ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`
@@ -866,7 +1210,8 @@ function renderMatch(): string {
         <strong>${title}</strong>
         <span>${boardScore(table.you)} — ${boardScore(table.foe)}</span>
         ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
-        <button type="button" class="gold" data-act="${endAction}">${endLabel}</button>
+        ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
+        ${endAction ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>` : `<p class="hint">${endLabel}</p>`}
       </div>`;
   } else {
     const rollButton = canRoll
@@ -874,9 +1219,13 @@ function renderMatch(): string {
       : spinning && table.turn === 'you'
         ? `<button type="button" class="gold" disabled>Tirando…</button>`
         : '';
+    const picker = table.die === 'star' && acting && !impact
+      ? `<div class="faces">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" data-act="choose" data-face="${n}">${n}</button>`).join('')}</div>`
+      : '';
     well = `
-      ${heroHtml(spinning, heroFace, toss)}
+      ${heroHtml(spinning, heroFace, toss, table.rules === 'fx')}
       <p class="hint">${escapeHtml(hint)}</p>
+      ${picker}
       <div class="action">${rollButton}</div>`;
   }
 
@@ -898,7 +1247,7 @@ function renderMatch(): string {
       <div class="table">
         ${lane('foe', foeLabel, foeScore, foeLive)}
         <div class="well">${well}</div>
-        ${lane('you', 'Tú', youScore, youLive)}
+        ${lane('you', youLabel, youScore, youLive)}
       </div>
     </div>
   `;
@@ -913,23 +1262,38 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const party = screen === 'pick' || screen === 'online' || screen === 'room' || screen === 'shop';
+  const menu = screen === 'pick' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const party = menu;
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
       ? 'Tableros y dados, pagados con monedas.'
-      : screen === 'online'
-        ? 'Abre una sala o entra con un código.'
-        : '¡Tira, coloca y rómpeles la columna!';
+      : screen === 'modes' || screen === 'duo-names'
+        ? '2 contra 2. Estrella o calavera.'
+        : screen === 'tournament'
+          ? 'Al mejor de 3.'
+          : screen === 'online' || screen === 'friend' || screen === 'queue'
+            ? 'Jugar con amigo o buscar partida.'
+            : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
     : screen === 'shop'
       ? renderShop()
       : screen === 'online'
         ? renderOnline()
-        : screen === 'room'
-          ? renderRoom()
-          : renderMatch() || renderPick();
+        : screen === 'friend'
+          ? renderFriend()
+          : screen === 'queue'
+            ? renderQueue()
+            : screen === 'tournament'
+              ? renderTournament()
+              : screen === 'modes'
+                ? renderModes()
+                : screen === 'duo-names'
+                  ? renderDuoNames()
+                  : screen === 'room'
+                    ? renderRoom()
+                    : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}">
       <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
@@ -960,7 +1324,13 @@ function render(): void {
 app.addEventListener('input', (event) => {
   const target = event.target;
   if (!(target instanceof HTMLInputElement)) return;
-  if (target.id === 'name') name = target.value;
+  if (target.id === 'name' || target.id === 'mate-a') {
+    name = target.value;
+    mates.a = target.value;
+  }
+  if (target.id === 'mate-b') mates.b = target.value;
+  if (target.id === 'mate-c') mates.c = target.value;
+  if (target.id === 'mate-d') mates.d = target.value;
   if (target.id === 'code') draft = target.value.toUpperCase();
 });
 
@@ -1012,6 +1382,92 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'npc') playNpc();
   if (act === 'online') openOnline();
+  if (act === 'tournament') {
+    screen = 'tournament';
+    note = 'Gana quien se lleve 2 partidas.';
+    render();
+    return;
+  }
+  if (act === 'modes') {
+    screen = 'modes';
+    note = 'Estrella: eliges el número. Calavera: quita tu dado que más puntúa.';
+    render();
+    return;
+  }
+  if (act === 'cup-local') playCupLocal();
+  if (act === 'cup-online') {
+    intent = 'cup';
+    screen = 'online';
+    note = 'Torneo al mejor de 3.';
+    render();
+    return;
+  }
+  if (act === 'mode-local') {
+    intent = 'duo';
+    duoLocal = true;
+    screen = 'duo-names';
+    note = 'Verde juega abajo. Rosa, arriba.';
+    render();
+    return;
+  }
+  if (act === 'mode-online') {
+    intent = 'duo';
+    duoLocal = false;
+    screen = 'duo-names';
+    note = 'Escribís los dos nombres y buscáis a la otra pareja.';
+    render();
+    return;
+  }
+  if (act === 'friend') {
+    mode = 'online';
+    screen = 'friend';
+    note = intent === 'duo' ? 'Tu pareja va contigo en este móvil.' : 'Crea una sala o escribe el código de un amigo.';
+    render();
+    return;
+  }
+  if (act === 'queue') beginQueue();
+  if (act === 'queue-stop') {
+    stopQueue();
+    screen = intent === 'duo' ? 'duo-names' : 'online';
+    render();
+    return;
+  }
+  if (act === 'duo-start') playDuoLocal();
+  if (act === 'to-online') {
+    screen = intent === 'duo' ? 'duo-names' : 'online';
+    render();
+    return;
+  }
+  if (act === 'to-modes') {
+    screen = 'modes';
+    render();
+    return;
+  }
+  if (act === 'choose') {
+    const face = Number(button.getAttribute('data-face'));
+    if (face >= 1 && face <= 6) chooseFace(face as NuckFace);
+    return;
+  }
+  if (act === 'next-cup') {
+    if (localPlay()) {
+      if (!local?.series || seriesWinner(local)) {
+        goPick();
+        return;
+      }
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      const carried = local;
+      resetVisuals();
+      local = continueMatch(carried, seed);
+      render();
+      scheduleFoe();
+      return;
+    }
+    if (room?.role === 'host') {
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      room.act({ kind: 'restart', seed });
+    }
+    return;
+  }
   if (act === 'back') goPick();
   if (act === 'create') void createRoom();
   if (act === 'join') void joinRoom();

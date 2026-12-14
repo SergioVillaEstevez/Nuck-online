@@ -42,7 +42,10 @@ function publicRoom(room) {
   return {
     code: room.code,
     hostName: room.hostName,
+    hostPartner: room.hostPartner || '',
     guestName: room.guestName,
+    guestPartner: room.guestPartner || '',
+    kind: room.kind || 'classic',
     status: room.status,
     revision: room.revision,
     seed: room.seed,
@@ -116,9 +119,12 @@ export async function handler(event) {
         if (existing) continue;
         const room = {
           code,
+          kind: body.kind === 'duo' ? 'duo' : body.kind === 'cup' ? 'cup' : 'classic',
           hostName: clipName(body.name, 'Anfitrión'),
+          hostPartner: clipName(body.partner, ''),
           hostToken: makeToken(),
           guestName: null,
+          guestPartner: '',
           guestToken: null,
           status: 'lobby',
           revision: 0,
@@ -143,11 +149,70 @@ export async function handler(event) {
       if (room.status !== 'lobby') return ok(409, { error: 'Esa partida ya empezó.' });
       if (room.guestToken) return ok(409, { error: 'La sala ya tiene invitado.' });
       room.guestName = clipName(body.name, 'Invitado');
+      room.guestPartner = clipName(body.partner, '');
       room.guestToken = makeToken();
       room.guestSeen = Date.now();
       room.notice = '';
       await writeRoom(store, room);
       return ok(200, { ...publicRoom(room), token: room.guestToken, role: 'guest' });
+    }
+
+    if (action === 'queue' || action === 'queue-cancel') {
+      const kind = body.kind === 'duo' ? 'duo' : body.kind === 'cup' ? 'cup' : 'classic';
+      const key = `queue:${kind}`;
+      const ticket = String(body.ticket || '').slice(0, 80);
+      if (!ticket) return ok(400, { error: 'Falta el turno de la cola.' });
+      const current = (await store.get(key, { type: 'json' })) || { waiters: [], stamp: 0 };
+      const fresh = (current.waiters || []).filter((waiter) => Date.now() - (waiter.at || 0) < 50000);
+      if (action === 'queue-cancel') {
+        await store.setJSON(key, { waiters: fresh.filter((waiter) => waiter.ticket !== ticket), stamp: (current.stamp || 0) + 1 });
+        return ok(200, { ok: true });
+      }
+      const mine = fresh.find((waiter) => waiter.ticket === ticket);
+      if (mine?.room) {
+        await store.setJSON(key, { waiters: fresh.filter((waiter) => waiter.ticket !== ticket), stamp: (current.stamp || 0) + 1 });
+        return ok(200, { matched: true, ...mine.room });
+      }
+      const other = fresh.find((waiter) => waiter.ticket !== ticket && !waiter.room);
+      if (other) {
+        const code = makeCode();
+        const hostToken = other.token;
+        const guestToken = makeToken();
+        const room = {
+          code,
+          kind,
+          hostName: other.name,
+          hostPartner: other.partner || '',
+          hostToken,
+          guestName: clipName(body.name, 'Jugador'),
+          guestPartner: clipName(body.partner, ''),
+          guestToken,
+          status: 'lobby',
+          revision: 0,
+          seed: null,
+          table: null,
+          notice: '',
+          hostSeen: Date.now(),
+          guestSeen: Date.now(),
+          updatedAt: Date.now(),
+        };
+        await writeRoom(store, room);
+        const rest = fresh.filter((waiter) => waiter.ticket !== ticket && waiter.ticket !== other.ticket);
+        rest.push({ ...other, room: { code, token: hostToken, role: 'host' }, at: Date.now() });
+        await store.setJSON(key, { waiters: rest, stamp: (current.stamp || 0) + 1 });
+        return ok(200, { matched: true, code, token: guestToken, role: 'guest' });
+      }
+      const waiters = mine
+        ? fresh
+        : fresh.concat([{
+          ticket,
+          name: clipName(body.name, 'Jugador'),
+          partner: clipName(body.partner, ''),
+          token: makeToken(),
+          at: Date.now(),
+        }]);
+      await store.setJSON(key, { waiters, stamp: (current.stamp || 0) + 1 });
+      return ok(200, { matched: false });
     }
 
     const code = normalizeCode(body.code);

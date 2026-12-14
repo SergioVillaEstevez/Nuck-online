@@ -1,15 +1,29 @@
 /** Nuck — minijuego de dados al estilo Knucklebones (Cult of the Lamb). */
 
 export type NuckFace = 1 | 2 | 3 | 4 | 5 | 6;
+export type EffectFace = NuckFace | 'star' | 'skull';
 export type NuckSide = 'you' | 'foe';
 export type NuckColumn = [NuckFace | null, NuckFace | null, NuckFace | null];
 export type NuckBoard = [NuckColumn, NuckColumn, NuckColumn];
+
+export interface NuckSeries {
+  you: number;
+  foe: number;
+  need: number;
+}
+
+export interface NuckDuo {
+  you: [string, string];
+  foe: [string, string];
+  youAt: 0 | 1;
+  foeAt: 0 | 1;
+}
 
 export interface NuckTable {
   you: NuckBoard;
   foe: NuckBoard;
   turn: NuckSide;
-  die: NuckFace | null;
+  die: EffectFace | null;
   rolling: boolean;
   over: boolean;
   youWin: boolean;
@@ -18,6 +32,19 @@ export interface NuckTable {
   tip: string;
   last: { side: NuckSide; col: number; face: NuckFace; cleared: number } | null;
   rng: number;
+  rules: 'classic' | 'fx';
+  series: NuckSeries | null;
+  duo: NuckDuo | null;
+}
+
+export interface NuckSetup {
+  rules?: 'classic' | 'fx';
+  series?: NuckSeries | null;
+  duo?: NuckDuo | null;
+}
+
+export function isPip(face: EffectFace | null): face is NuckFace {
+  return typeof face === 'number';
 }
 
 const TIPS = [
@@ -35,7 +62,8 @@ export function emptyBoard(): NuckBoard {
   ];
 }
 
-export function newNuck(seed = Date.now() >>> 0): NuckTable {
+export function newNuck(seed = Date.now() >>> 0, setup: NuckSetup = {}): NuckTable {
+  const rules = setup.rules ?? 'classic';
   return {
     you: emptyBoard(),
     foe: emptyBoard(),
@@ -45,11 +73,36 @@ export function newNuck(seed = Date.now() >>> 0): NuckTable {
     over: false,
     youWin: false,
     draw: false,
-    line: 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
+    line: rules === 'fx'
+      ? '2 vs 2. El dado puede ser estrella o calavera.'
+      : 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
     tip: TIPS[0],
     last: null,
     rng: seed || 1,
+    rules,
+    series: setup.series ?? null,
+    duo: setup.duo ?? null,
   };
+}
+
+export function continueMatch(table: NuckTable, seed: number): NuckTable {
+  return newNuck(seed, {
+    rules: table.rules,
+    series: table.series,
+    duo: table.duo ? { ...table.duo, youAt: 0, foeAt: 0 } : null,
+  });
+}
+
+export function seriesWinner(table: NuckTable): NuckSide | null {
+  if (!table.series) return null;
+  if (table.series.you >= table.series.need) return 'you';
+  if (table.series.foe >= table.series.need) return 'foe';
+  return null;
+}
+
+export function activeName(table: NuckTable): string | null {
+  if (!table.duo) return null;
+  return table.turn === 'you' ? table.duo.you[table.duo.youAt] : table.duo.foe[table.duo.foeAt];
 }
 
 export function columnScore(column: NuckColumn): number {
@@ -84,34 +137,53 @@ function nextRng(rng: number): number {
   return (Math.imul(rng, 1664525) + 1013904223) >>> 0;
 }
 
+const FX_BAG: EffectFace[] = [1, 2, 3, 4, 5, 6, 'star', 'skull'];
+
 export function rollNuck(table: NuckTable): NuckTable {
   if (table.over || table.die !== null) return table;
   const rng = nextRng(table.rng);
-  return setNuckDie({ ...table, rng }, ((rng % 6) + 1) as NuckFace);
+  const face: EffectFace = table.rules === 'fx' ? FX_BAG[rng % FX_BAG.length]! : ((rng % 6) + 1) as NuckFace;
+  return setNuckDie({ ...table, rng }, face);
 }
 
 /** Aplica una cara ya conocida (online o animación). */
-export function setNuckDie(table: NuckTable, die: NuckFace): NuckTable {
-  if (table.over || table.die !== null || die < 1 || die > 6) return table;
+export function setNuckDie(table: NuckTable, die: EffectFace): NuckTable {
+  if (table.over || table.die !== null) return table;
+  if (isPip(die) && (die < 1 || die > 6)) return table;
+  if (!isPip(die) && table.rules !== 'fx') return table;
+  const who = activeName(table);
+  let line: string;
+  if (die === 'star') line = who ? `${who}: estrella. Elige el número.` : 'Estrella. Elige el número.';
+  else if (die === 'skull') line = who ? `${who}: calavera. Se lleva su dado que más puntúa.` : 'Calavera. Se lleva el dado que más te puntúa.';
+  else line = who ? `${who} saca un ${die}. Elige columna.` : table.turn === 'you' ? `Te ha salido un ${die}. Elige columna.` : `El rival tira un ${die}…`;
   return {
     ...table,
     die,
     rolling: false,
-    tip: TIPS[table.turn === 'you' ? 0 : 2],
-    line: table.turn === 'you'
-      ? `Te ha salido un ${die}. Elige columna.`
-      : `El rival tira un ${die}…`,
+    tip: die === 'star' ? 'Elige del 1 al 6.' : die === 'skull' ? 'La calavera mira tu tablero.' : TIPS[table.turn === 'you' ? 0 : 2],
+    line,
   };
 }
 
-export type NuckMove = { kind: 'roll'; face: NuckFace } | { kind: 'place'; col: number };
+export type NuckMove =
+  | { kind: 'roll'; face: EffectFace }
+  | { kind: 'place'; col: number }
+  | { kind: 'choose'; face: NuckFace }
+  | { kind: 'skull' }
+  | { kind: 'restart'; seed: number };
 
 export function applyNuckMove(table: NuckTable, side: NuckSide, move: NuckMove): NuckTable {
+  if (move.kind === 'restart') {
+    if (!table.over || !table.series || seriesWinner(table)) return table;
+    return continueMatch(table, move.seed);
+  }
   if (table.over || table.turn !== side) return table;
   if (move.kind === 'roll') {
     if (table.die !== null || table.rolling) return table;
     return setNuckDie(table, move.face);
   }
+  if (move.kind === 'choose') return chooseNumber(table, move.face);
+  if (move.kind === 'skull') return applySkull(table);
   return placeNuck(table, move.col);
 }
 
@@ -128,6 +200,12 @@ export function nuckPerspective(table: NuckTable, side: NuckSide): NuckTable {
     youWin: table.over && !table.draw && !table.youWin,
     last: last && { ...last, side: flip(last.side) },
     line: table.line,
+    series: table.series
+      ? { you: table.series.foe, foe: table.series.you, need: table.series.need }
+      : null,
+    duo: table.duo
+      ? { you: table.duo.foe, foe: table.duo.you, youAt: table.duo.foeAt, foeAt: table.duo.youAt }
+      : null,
   };
 }
 
@@ -146,6 +224,7 @@ export function placeNuck(table: NuckTable, col: number): NuckTable {
     return { ...table, line: 'Esa columna está llena. Elige otra.' };
   }
   const face = table.die;
+  if (!isPip(face)) return table;
   const slot = own[col].findIndex((cell) => cell === null);
   own[col][slot] = face;
 
@@ -175,15 +254,45 @@ export function placeNuck(table: NuckTable, col: number): NuckTable {
       : `${side === 'you' ? 'Colocas' : 'El rival coloca'} un ${face} en la columna ${col + 1}.`,
   };
 
-  if (boardFull(next.you) && boardFull(next.foe)) return finish(next);
+  return handoff(next, next.line, next.tip);
+}
 
-  const nextTurn: NuckSide = side === 'you' ? 'foe' : 'you';
-  if (openColumns(next[nextTurn]).length === 0) {
-    // El rival no tiene hueco: si tú tampoco, se cierra la partida.
-    if (openColumns(next[side]).length === 0) return finish(next);
-    return { ...next, turn: side, line: `${next.line} El otro tablero está lleno: sigues tú.` };
+export function chooseNumber(table: NuckTable, face: NuckFace): NuckTable {
+  if (table.over || table.die !== 'star' || face < 1 || face > 6) return table;
+  const who = activeName(table);
+  return {
+    ...table,
+    die: face,
+    tip: TIPS[0],
+    line: who ? `${who} convierte la estrella en un ${face}.` : `Estrella: eliges un ${face}. Elige columna.`,
+  };
+}
+
+export function applySkull(table: NuckTable): NuckTable {
+  if (table.over || table.die !== 'skull') return table;
+  const side = table.turn;
+  const own = cloneBoard(table[side]);
+  const hit = bestScoringDie(own);
+  const who = activeName(table);
+  if (!hit) {
+    return handoff(
+      { ...table, [side]: own },
+      who ? `${who} saca calavera, pero no tiene dados.` : 'Calavera, y el tablero está vacío.',
+      'La calavera pasa el turno.',
+    );
   }
-  return { ...next, turn: nextTurn };
+  own[hit.col][hit.row] = null;
+  own[hit.col] = packColumn(own[hit.col]);
+  const line = who
+    ? `La calavera le quita a ${who} el ${hit.face} (${hit.worth} pts).`
+    : side === 'you'
+      ? `La calavera te quita el ${hit.face} (${hit.worth} pts).`
+      : `La calavera le quita al rival el ${hit.face} (${hit.worth} pts).`;
+  return handoff(
+    { ...table, [side]: own, last: null },
+    line,
+    'Se va el dado que más puntos daba.',
+  );
 }
 
 export function finish(table: NuckTable): NuckTable {
@@ -191,25 +300,31 @@ export function finish(table: NuckTable): NuckTable {
   const foe = boardScore(table.foe);
   const draw = you === foe;
   const youWin = you > foe;
+  let series = table.series;
+  if (series && !draw) {
+    series = { ...series, you: series.you + (youWin ? 1 : 0), foe: series.foe + (youWin ? 0 : 1) };
+  }
+  const cup = series ? ` Torneo ${series.you}–${series.foe}.` : '';
   return {
     ...table,
     over: true,
     draw,
     youWin,
+    series,
     die: null,
     rolling: false,
     tip: TIPS[3],
     line: draw
-      ? `Empate ${you}–${foe}.`
+      ? `Empate ${you}–${foe}.${series ? ' El punto se repite.' : ''}`
       : youWin
-        ? `Victoria ${you}–${foe}. ¡Nuck es tuyo!`
-        : `Derrota ${you}–${foe}. El rival se lleva el Nuck.`,
+        ? `Victoria ${you}–${foe}.${cup}`
+        : `Derrota ${you}–${foe}.${cup}`,
   };
 }
 
 export function foeNuckPick(table: NuckTable): number {
   const die = table.die;
-  if (die === null) return 0;
+  if (!isPip(die)) return 0;
   const options = openColumns(table.foe);
   if (!options.length) return 0;
   let best = options[0];
@@ -224,6 +339,43 @@ export function foeNuckPick(table: NuckTable): number {
     if (score > bestScore) {
       bestScore = score;
       best = col;
+    }
+  }
+  return best;
+}
+
+function handoff(table: NuckTable, line: string, tip: string): NuckTable {
+  const duo = bumpDuo(table);
+  const next = { ...table, duo, die: null, rolling: false, line, tip };
+  if (boardFull(next.you) && boardFull(next.foe)) return finish(next);
+  const nextTurn: NuckSide = table.turn === 'you' ? 'foe' : 'you';
+  if (openColumns(next[nextTurn]).length === 0) {
+    if (openColumns(next[table.turn]).length === 0) return finish(next);
+    return { ...next, turn: table.turn, line: `${line} El otro tablero está lleno: seguís vosotros.` };
+  }
+  return { ...next, turn: nextTurn };
+}
+
+function bumpDuo(table: NuckTable): NuckDuo | null {
+  if (!table.duo) return null;
+  if (table.turn === 'you') return { ...table.duo, youAt: table.duo.youAt === 0 ? 1 : 0 };
+  return { ...table.duo, foeAt: table.duo.foeAt === 0 ? 1 : 0 };
+}
+
+function bestScoringDie(board: NuckBoard): { col: number; row: number; face: NuckFace; worth: number } | null {
+  let best: { col: number; row: number; face: NuckFace; worth: number } | null = null;
+  for (let col = 0; col < 3; col += 1) {
+    const counts = new Map<NuckFace, number>();
+    for (const face of board[col]!) {
+      if (face) counts.set(face, (counts.get(face) ?? 0) + 1);
+    }
+    for (let row = 2; row >= 0; row -= 1) {
+      const face = board[col]![row];
+      if (!face) continue;
+      const worth = face * (counts.get(face) ?? 1);
+      if (!best || worth > best.worth || (worth === best.worth && face > best.face)) {
+        best = { col, row, face, worth };
+      }
     }
   }
   return best;

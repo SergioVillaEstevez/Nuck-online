@@ -1,5 +1,5 @@
 import {
-  applyNuckMove, newNuck, type NuckFace, type NuckMove, type NuckSide, type NuckTable,
+  applyNuckMove, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
@@ -28,7 +28,10 @@ export function whatsAppUrl(code: string, origin = location.origin): string {
 interface Snapshot {
   code: string;
   hostName: string;
+  hostPartner?: string;
   guestName: string | null;
+  guestPartner?: string;
+  kind?: 'classic' | 'duo' | 'cup';
   status: RoomStatus;
   revision: number;
   seed: number | null;
@@ -59,7 +62,10 @@ export class NuckRoom {
   readonly role: 'host' | 'guest';
   readonly side: NuckSide;
   hostName = '';
+  hostPartner = '';
   guestName: string | null = null;
+  guestPartner = '';
+  kind: 'classic' | 'duo' | 'cup' = 'classic';
   status: RoomStatus = 'lobby';
   notice = '';
   table: NuckTable | null = null;
@@ -79,8 +85,8 @@ export class NuckRoom {
     return !!this.hostName && this.guestName !== null && this.status === 'lobby';
   }
 
-  static async host(name: string): Promise<NuckRoom> {
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name }) });
+  static async host(name: string, extra: { kind?: 'classic' | 'duo' | 'cup'; partner?: string } = {}): Promise<NuckRoom> {
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name, kind: extra.kind, partner: extra.partner }) });
     if (!data.token || !data.code) throw new Error('No se pudo crear la sala.');
     const room = new NuckRoom('host', data.code);
     room.token = data.token;
@@ -90,16 +96,24 @@ export class NuckRoom {
     return room;
   }
 
-  static async join(raw: string, name: string): Promise<NuckRoom> {
+  static async join(raw: string, name: string, extra: { partner?: string } = {}): Promise<NuckRoom> {
     const code = normalizeRoomCode(raw);
     if (!code) throw new Error('El código de sala debe tener 5 letras o números.');
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', code, name }) });
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', code, name, partner: extra.partner }) });
     if (!data.token) throw new Error('No se pudo entrar en la sala.');
     const room = new NuckRoom('guest', code);
     room.token = data.token;
     room.apply(data);
     room.notice = 'Dentro. Espera a que el anfitrión pulse Jugar.';
     room.loop();
+    return room;
+  }
+
+  static claim(code: string, token: string, role: 'host' | 'guest'): NuckRoom {
+    const room = new NuckRoom(role, code);
+    room.token = token;
+    room.loop();
+    void room.poll();
     return room;
   }
 
@@ -112,10 +126,10 @@ export class NuckRoom {
     this.listeners.forEach((listener) => listener());
   }
 
-  start(): boolean {
+  start(setup: NuckSetup = {}): boolean {
     if (this.role !== 'host' || this.status !== 'lobby' || !this.bothHere || this.closed) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const table = newNuck(seed);
+    const table = newNuck(seed, setup);
     this.revision = 0;
     this.table = table;
     this.status = 'playing';
@@ -187,7 +201,10 @@ export class NuckRoom {
   private apply(data: Snapshot): void {
     if (this.closed) return;
     this.hostName = data.hostName || '';
+    this.hostPartner = data.hostPartner || '';
     this.guestName = data.guestName;
+    this.guestPartner = data.guestPartner || '';
+    this.kind = data.kind || 'classic';
     if (data.notice) this.notice = data.notice;
     if (data.status === 'ended') {
       this.status = 'ended';
@@ -202,8 +219,9 @@ export class NuckRoom {
     if (data.status === 'playing') {
       this.status = 'playing';
       if (typeof data.revision === 'number') this.revision = data.revision;
-      if (data.table) this.table = data.table;
-      else if (typeof data.seed === 'number' && !this.table) this.table = newNuck(data.seed);
+      if (data.table) {
+        this.table = { rules: 'classic', series: null, duo: null, ...data.table };
+      } else if (typeof data.seed === 'number' && !this.table) this.table = newNuck(data.seed);
     }
     this.emit();
   }
@@ -211,4 +229,32 @@ export class NuckRoom {
 
 export function randomFace(): NuckFace {
   return (1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 6)) as NuckFace;
+}
+
+export function randomEffect(): EffectFace {
+  const bag: EffectFace[] = [1, 2, 3, 4, 5, 6, 'star', 'skull'];
+  return bag[crypto.getRandomValues(new Uint32Array(1))[0]! % bag.length]!;
+}
+
+export interface QueueHit {
+  matched: boolean;
+  code?: string;
+  token?: string;
+  role?: 'host' | 'guest';
+}
+
+export async function seekMatch(name: string, ticket: string, kind: 'classic' | 'duo' | 'cup', partner = ''): Promise<QueueHit> {
+  return api<QueueHit>({
+    method: 'POST',
+    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner }),
+  });
+}
+
+export async function cancelSeek(ticket: string, kind: 'classic' | 'duo' | 'cup'): Promise<void> {
+  await api({ method: 'POST', body: JSON.stringify({ action: 'queue-cancel', ticket, kind }) }).catch(() => undefined);
+}
+
+export function claimRoom(hit: QueueHit): NuckRoom {
+  if (!hit.matched || !hit.code || !hit.token || !hit.role) throw new Error('Todavía no hay rival.');
+  return NuckRoom.claim(hit.code, hit.token, hit.role);
 }
