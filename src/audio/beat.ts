@@ -1,25 +1,65 @@
-// Original ocarina line for Nuck. Not based on an existing song.
+// The Entertainer, Scott Joplin, 1902. Public-domain melody, first strain.
+// Played here on a synthesized piano. No film recording.
 
-const BPM = 108;
+const BPM = 92;
 const STEP = 60 / BPM / 4;
 const BARS = 64;
 
-type Breath = { freq: number; hold: number; gain: number };
+const D4 = 293.66;
+const DS4 = 311.13;
+const E4 = 329.63;
+const FS5 = 739.99;
+const G5 = 783.99;
+const A5 = 880;
+const B5 = 987.77;
+const C5 = 523.25;
+const C6 = 1046.5;
+const D6 = 1174.66;
+const DS6 = 1244.51;
+const E6 = 1318.51;
 
-// Four bars in G: a short question, a lift, a long high note, and a fall home.
-const OCARINA: Record<number, Breath> = {
-  0: { freq: 587.33, hold: 0.38, gain: 0.42 },
-  4: { freq: 739.99, hold: 0.22, gain: 0.46 },
-  6: { freq: 783.99, hold: 0.72, gain: 0.52 },
-  18: { freq: 880, hold: 0.28, gain: 0.46 },
-  22: { freq: 987.77, hold: 0.55, gain: 0.54 },
-  28: { freq: 783.99, hold: 0.42, gain: 0.46 },
-  32: { freq: 587.33, hold: 0.22, gain: 0.42 },
-  36: { freq: 987.77, hold: 0.9, gain: 0.58 },
-  46: { freq: 880, hold: 0.28, gain: 0.46 },
-  50: { freq: 783.99, hold: 0.36, gain: 0.48 },
-  54: { freq: 659.25, hold: 0.32, gain: 0.44 },
-  58: { freq: 587.33, hold: 1.05, gain: 0.52 },
+type Hit = { f: number; n: number; g: number };
+
+// Eight bars of 2/4. Each step is a sixteenth. n is how many sixteenths the note lasts.
+const TUNE: Record<number, Hit> = {
+  0: { f: E4, n: 1, g: 0.4 },
+  1: { f: C5, n: 1, g: 0.42 },
+  2: { f: E4, n: 1, g: 0.4 },
+  3: { f: C5, n: 1, g: 0.42 },
+  4: { f: E4, n: 1, g: 0.4 },
+  5: { f: C5, n: 1, g: 0.42 },
+  8: { f: C5, n: 4, g: 0.46 },
+  12: { f: C6, n: 1, g: 0.4 },
+  13: { f: D6, n: 1, g: 0.4 },
+  14: { f: DS6, n: 2, g: 0.42 },
+  16: { f: E6, n: 1, g: 0.38 },
+  17: { f: C6, n: 1, g: 0.38 },
+  18: { f: D6, n: 1, g: 0.38 },
+  19: { f: E6, n: 2, g: 0.4 },
+  21: { f: B5, n: 1, g: 0.38 },
+  22: { f: D6, n: 1, g: 0.38 },
+  24: { f: C6, n: 6, g: 0.44 },
+  30: { f: D4, n: 1, g: 0.36 },
+  31: { f: DS4, n: 1, g: 0.36 },
+  32: { f: E4, n: 1, g: 0.4 },
+  33: { f: C5, n: 1, g: 0.42 },
+  34: { f: E4, n: 1, g: 0.4 },
+  35: { f: C5, n: 1, g: 0.42 },
+  36: { f: E4, n: 1, g: 0.4 },
+  37: { f: C5, n: 1, g: 0.42 },
+  40: { f: C5, n: 4, g: 0.46 },
+  44: { f: A5, n: 2, g: 0.42 },
+  46: { f: G5, n: 2, g: 0.42 },
+  48: { f: FS5, n: 1, g: 0.4 },
+  49: { f: A5, n: 1, g: 0.4 },
+  50: { f: C6, n: 1, g: 0.4 },
+  51: { f: E6, n: 2, g: 0.4 },
+  53: { f: D6, n: 1, g: 0.38 },
+  54: { f: C6, n: 1, g: 0.38 },
+  55: { f: A5, n: 1, g: 0.38 },
+  56: { f: D6, n: 6, g: 0.44 },
+  62: { f: D4, n: 1, g: 0.36 },
+  63: { f: DS4, n: 1, g: 0.36 },
 };
 
 let ctx: AudioContext | null = null;
@@ -91,50 +131,43 @@ function burst(time: number, duration: number, freq: number, q: number, gain: nu
   source.stop(time + duration + 0.02);
 }
 
-function ocarina(time: number, freq: number, gain: number, hold = 0.92): void {
+function piano(time: number, freq: number, gain: number, hold: number): void {
   if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const lfo = ctx.createOscillator();
-  const depth = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-  const amp = ctx.createGain();
-  const swell = Math.min(0.16, Math.max(0.03, hold * 0.18));
-  osc.type = 'sine';
-  osc.frequency.value = freq;
-  lfo.frequency.value = hold > 0.5 ? 4.4 : 5.2;
-  depth.gain.setValueAtTime(freq * 0.002, time);
-  if (hold > 0.45) depth.gain.exponentialRampToValueAtTime(freq * 0.011, time + Math.min(0.4, hold * 0.45));
-  lfo.connect(depth).connect(osc.frequency);
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(900, time);
-  filter.frequency.exponentialRampToValueAtTime(hold > 0.5 ? 1900 : 1500, time + swell);
-  amp.gain.setValueAtTime(0.001, time);
-  amp.gain.exponentialRampToValueAtTime(gain, time + swell);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + hold);
-  osc.connect(filter).connect(amp).connect(master);
-  osc.start(time);
-  lfo.start(time);
-  osc.stop(time + hold + 0.05);
-  lfo.stop(time + hold + 0.05);
-  if (hold > 0.6) {
-    const body = ctx.createOscillator();
-    const bodyAmp = ctx.createGain();
-    body.type = 'sine';
-    body.frequency.value = freq / 2;
-    bodyAmp.gain.setValueAtTime(0.001, time);
-    bodyAmp.gain.exponentialRampToValueAtTime(gain * 0.16, time + swell);
-    bodyAmp.gain.exponentialRampToValueAtTime(0.001, time + hold);
-    body.connect(bodyAmp).connect(master);
-    body.start(time);
-    body.stop(time + hold + 0.05);
+  const partials = [
+    { ratio: 1, level: 1, decay: hold },
+    { ratio: 2, level: 0.32, decay: hold * 0.55 },
+    { ratio: 3, level: 0.16, decay: Math.min(0.12, hold * 0.35) },
+    { ratio: 4, level: 0.06, decay: 0.05 },
+  ];
+  for (const partial of partials) {
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    const tone = freq * partial.ratio;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(tone * 1.012, time);
+    osc.frequency.exponentialRampToValueAtTime(tone, time + 0.03);
+    amp.gain.setValueAtTime(gain * partial.level, time);
+    amp.gain.exponentialRampToValueAtTime(0.001, time + partial.decay);
+    osc.connect(amp).connect(master);
+    osc.start(time);
+    osc.stop(time + partial.decay + 0.02);
   }
-  burst(time, 0.06, 1400, 0.7, gain * 0.05, 'bandpass');
+  burst(time, 0.012, 2400, 0.8, gain * 0.22, 'highpass');
 }
 
 function playStep(index: number, time: number): void {
   if (muted) return;
-  const breath = OCARINA[index];
-  if (breath) ocarina(time, breath.freq, breath.gain, breath.hold);
+  const note = TUNE[index];
+  if (note) {
+    const hold = Math.max(0.16, note.n * STEP * 1.7);
+    piano(time, note.f, note.g, hold);
+    if (note.f < 360) piano(time, note.f * 2, note.g * 0.45, hold);
+  }
+  if (index % 8 === 0) piano(time, 261.63, 0.16, 0.22);
+  if (index % 8 === 4) {
+    piano(time, 329.63, 0.08, 0.16);
+    piano(time, 392, 0.08, 0.16);
+  }
 }
 
 function schedule(): void {
@@ -174,7 +207,7 @@ export function syncBeat(live: boolean): void {
 export function accent(cleared: number): void {
   if (!cleared || muted || !ctx || !master || ctx.state !== 'running') return;
   const time = ctx.currentTime;
-  ocarina(time, cleared > 1 ? 880 : 783.99, 0.36, 0.34);
+  piano(time, cleared > 1 ? 1046.5 : 783.99, 0.32, 0.28);
 }
 
 document.addEventListener('visibilitychange', () => {
