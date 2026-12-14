@@ -54,9 +54,23 @@ button:focus-visible,
 }
 
 .shell {
+  position: relative;
   width: min(520px, 100%);
   display: grid;
   gap: 16px;
+}
+
+.shell > button.sound {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  min-height: 32px;
+  padding: 0 8px;
+  border-width: 2px;
+  box-shadow: none;
+  color: #1a120e;
+  background: #ffd23a;
 }
 
 .brand {
@@ -223,6 +237,25 @@ body:has(.party) {
   text-transform: none;
   font-size: 17px;
   font-weight: 700;
+}
+
+.now-playing {
+  margin: 0;
+  color: var(--muted);
+  font: 700 12px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.party .brand > p.now-playing {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #ffe7a8;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .lobby { display: grid; gap: 14px; }

@@ -5,6 +5,7 @@ import {
 } from './game/nuck';
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
 import { accent, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 
 type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
@@ -817,6 +818,7 @@ function shell(): string {
         : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}">
+      <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       <header class="brand">
         ${party ? wheelHtml() : '<span class="mark" aria-hidden="true"></span>'}
         <p>${party ? 'Party de dados' : 'Dados · online o NPC'}</p>
@@ -824,6 +826,7 @@ function shell(): string {
         <p class="lead">${party
           ? '¡Tira, coloca y rómpeles la columna!'
           : 'Tres columnas, caras que multiplican y destruyen las del rival.'}</p>
+        <p class="now-playing" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
       </header>
       ${body}
     </div>
@@ -832,8 +835,10 @@ function shell(): string {
 
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
+  const liveMatch = match.length > 0;
   app.innerHTML = (match || shell()) + tutorialHtml();
-  syncBeat(screen === 'npc' || screen === 'play');
+  syncBeat(liveMatch);
+  syncLobby(!liveMatch);
 }
 
 app.addEventListener('input', (event) => {
@@ -845,6 +850,7 @@ app.addEventListener('input', (event) => {
 
 app.addEventListener('click', (event) => {
   pokeAudio();
+  nudgeLobby();
   const target = event.target;
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLElement>('[data-act], [data-col]');
