@@ -227,8 +227,35 @@ export class NuckRoom {
   }
 }
 
+function randomBelow(span: number): number {
+  const limit = 0x100000000 - (0x100000000 % span);
+  let n = 0;
+  do {
+    n = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  } while (n >= limit);
+  return n % span;
+}
+
+/** Cada cara sale una vez antes de repetirse. Así una partida no se llena de 2 y 4. */
+export function drawFace(bag: EffectFace[], fx: boolean): { face: EffectFace; rest: EffectFace[] } {
+  const source = bag.length > 0 ? bag.slice() : shuffledFaces(fx);
+  const face = source.pop()!;
+  return { face, rest: source };
+}
+
+function shuffledFaces(fx: boolean): EffectFace[] {
+  const faces: EffectFace[] = fx ? [1, 2, 3, 4, 5, 6, 'star', 'skull'] : [1, 2, 3, 4, 5, 6];
+  for (let i = faces.length - 1; i > 0; i -= 1) {
+    const j = randomBelow(i + 1);
+    const swap = faces[i]!;
+    faces[i] = faces[j]!;
+    faces[j] = swap;
+  }
+  return faces;
+}
+
 export function randomFace(): NuckFace {
-  return (1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 6)) as NuckFace;
+  return (1 + randomBelow(6)) as NuckFace;
 }
 
 export function randomEffect(): EffectFace {

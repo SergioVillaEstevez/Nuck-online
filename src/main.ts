@@ -1,11 +1,11 @@
 import './style.css';
 import {
-  activeName, applyNuckMove, applySkull, boardScore, chooseNumber, columnScore, continueMatch, foeNuckPick,
-  isPip, newNuck, nuckPerspective, openColumns, placeNuck, rollNuck, seriesWinner,
+  activeName, applyNuckMove, applySkull, boardScore, chooseNumber, columnScore, continueMatch, foeBestFace, foeNuckPick,
+  isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner, setNuckDie,
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
 import {
-  NuckRoom, cancelSeek, claimRoom, inviteUrl, normalizeRoomCode, randomEffect, randomFace, seekMatch, whatsAppUrl,
+  NuckRoom, cancelSeek, claimRoom, drawFace, inviteUrl, normalizeRoomCode, seekMatch, whatsAppUrl,
 } from './game/room';
 import { fxBreak, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
@@ -14,7 +14,7 @@ import {
   type Locker, type ShopItem,
 } from './game/shop';
 
-type Screen = 'pick' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
 
@@ -67,6 +67,10 @@ let screen: Screen = invite ? 'friend' : 'pick';
 let mode: Mode = invite ? 'online' : null;
 let intent: Intent = 'classic';
 let duoLocal = false;
+let localRules: 'classic' | 'fx' = 'classic';
+let youBag: EffectFace[] = [];
+let foeBag: EffectFace[] = [];
+let bagStamp = '';
 let queueTicket = '';
 let queueTimer = 0;
 let autoStart = false;
@@ -315,16 +319,35 @@ function goPick(): void {
 function beginMatch(): void {
   rewarded = false;
   purseNote = 0;
+  youBag = [];
+  foeBag = [];
+  bagStamp = '';
 }
 
-function playNpc(): void {
+function followTable(table: NuckTable): void {
+  const stamp = `${table.rng}:${table.rules}:${table.series?.you ?? 'x'}:${table.series?.foe ?? 'x'}`;
+  if (stamp === bagStamp) return;
+  bagStamp = stamp;
+  youBag = [];
+  foeBag = [];
+}
+
+function pullDie(side: 'you' | 'foe', fx: boolean): EffectFace {
+  const drawn = drawFace(side === 'you' ? youBag : foeBag, fx);
+  if (side === 'you') youBag = drawn.rest;
+  else foeBag = drawn.rest;
+  return drawn.face;
+}
+
+function playNpc(rules: 'classic' | 'fx' = 'classic'): void {
   duoLocal = false;
   intent = 'classic';
+  localRules = rules;
   beginMatch();
   resetVisuals();
   setRoom(null);
   mode = 'npc';
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], rules === 'fx' ? { rules: 'fx' } : {});
   screen = 'npc';
   note = '';
   render();
@@ -484,7 +507,7 @@ function restartNpc(): void {
   beginMatch();
   dropTutorialOffer();
   resetVisuals();
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]);
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], localRules === 'fx' ? { rules: 'fx' } : {});
   render();
 }
 
@@ -524,13 +547,25 @@ function foeAct(): void {
   if (!local || local.over || local.turn !== 'foe' || local.die !== null) return;
   playRoll(() => {
     if (!local || local.over || local.turn !== 'foe') return;
-    local = rollNuck({ ...local, rolling: false });
+    local = setNuckDie(local, pullDie('foe', local.rules === 'fx'));
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 640));
   });
 }
 
 function foePlace(): void {
   if (!local || local.over || local.turn !== 'foe' || local.die === null || rolling || impact) return;
+  if (local.die === 'skull') {
+    local = applySkull(local);
+    render();
+    scheduleFoe();
+    return;
+  }
+  if (local.die === 'star') {
+    local = chooseNumber(local, foeBestFace(local));
+    render();
+    timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
+    return;
+  }
   const col = foeNuckPick(local);
   const fx = planImpact(local, col);
   local = placeNuck(local, col);
@@ -547,7 +582,7 @@ function roll(): void {
   const table = viewTable();
   if (impact || !table || rolling || table.over || table.die !== null) return;
   if (!duoLocal && table.turn !== 'you') return;
-  const face = table.rules === 'fx' ? randomEffect() : randomFace();
+  const face = pullDie(table.turn, table.rules === 'fx');
   if (localPlay()) {
     playRoll(() => {
       if (!local || local.turn === undefined) return;
@@ -856,8 +891,8 @@ function renderPick(): string {
         <li>¡Ruina!</li>
       </ul>
       <div class="modes">
-        <button type="button" class="mode machine" data-act="npc">
-          <span class="kicker">Clásica</span>
+        <button type="button" class="mode machine" data-act="local">
+          <span class="kicker">Contra la IA</span>
           <strong>Partida local</strong>
           <small>Enfréntate a la IA</small>
         </button>
@@ -884,6 +919,32 @@ function renderPick(): string {
       </div>
       ${tutorialButton('panel')}
       <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderLocal(): string {
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      <ul class="party-tags">
+        <li>1–6</li>
+        <li>Estrella</li>
+        <li>Calavera</li>
+      </ul>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="npc-classic">
+          <span class="kicker">Dado normal</span>
+          <strong>Partida clásica</strong>
+          <small>Del 1 al 6, contra la IA</small>
+        </button>
+        <button type="button" class="mode fx" data-act="npc-fx">
+          <span class="kicker">Dados especiales</span>
+          <strong>Partida con efectos</strong>
+          <small>Estrella o calavera, contra la IA</small>
+        </button>
+      </div>
+      <p class="tip">La estrella te deja elegir el número. La calavera quita el dado que más puntos te da.</p>
     </section>
   `;
 }
@@ -1099,6 +1160,7 @@ function renderRoom(): string {
 function renderMatch(): string {
   const raw = rawTable();
   if (!raw) return '';
+  followTable(raw);
   if (mode === 'online') trackRival(raw);
   const table = viewTable();
   if (!table) return '';
@@ -1262,7 +1324,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
@@ -1272,14 +1334,18 @@ function shell(): string {
         ? '2 contra 2. Estrella o calavera.'
         : screen === 'tournament'
           ? 'Al mejor de 3.'
-          : screen === 'online' || screen === 'friend' || screen === 'queue'
+          : screen === 'local'
+            ? 'Clásica, o con estrella y calavera.'
+            : screen === 'online' || screen === 'friend' || screen === 'queue'
             ? 'Jugar con amigo o buscar partida.'
             : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
     : screen === 'shop'
       ? renderShop()
-      : screen === 'online'
+      : screen === 'local'
+        ? renderLocal()
+        : screen === 'online'
         ? renderOnline()
         : screen === 'friend'
           ? renderFriend()
@@ -1380,7 +1446,15 @@ app.addEventListener('click', (event) => {
     }
     return;
   }
-  if (act === 'npc') playNpc();
+  if (act === 'local') {
+    screen = 'local';
+    note = 'Clásica, o con estrella y calavera.';
+    render();
+    return;
+  }
+  if (act === 'npc-classic') playNpc('classic');
+  if (act === 'npc-fx') playNpc('fx');
+  if (act === 'npc') playNpc('classic');
   if (act === 'online') openOnline();
   if (act === 'tournament') {
     screen = 'tournament';

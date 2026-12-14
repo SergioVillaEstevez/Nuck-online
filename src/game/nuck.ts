@@ -73,9 +73,11 @@ export function newNuck(seed = Date.now() >>> 0, setup: NuckSetup = {}): NuckTab
     over: false,
     youWin: false,
     draw: false,
-    line: rules === 'fx'
+    line: setup.duo
       ? '2 vs 2. El dado puede ser estrella o calavera.'
-      : 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
+      : rules === 'fx'
+        ? 'Estrella: eliges el número. Calavera: quita tu dado que más puntúa.'
+        : 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
     tip: TIPS[0],
     last: null,
     rng: seed || 1,
@@ -142,7 +144,9 @@ const FX_BAG: EffectFace[] = [1, 2, 3, 4, 5, 6, 'star', 'skull'];
 export function rollNuck(table: NuckTable): NuckTable {
   if (table.over || table.die !== null) return table;
   const rng = nextRng(table.rng);
-  const face: EffectFace = table.rules === 'fx' ? FX_BAG[rng % FX_BAG.length]! : ((rng % 6) + 1) as NuckFace;
+  // The low bits of this generator flip every step, so `rng % 6` alternates odd and even.
+  const mixed = Math.imul(rng ^ (rng >>> 16), 0x7feb352d) >>> 0;
+  const face: EffectFace = table.rules === 'fx' ? FX_BAG[mixed % FX_BAG.length]! : ((mixed % 6) + 1) as NuckFace;
   return setNuckDie({ ...table, rng }, face);
 }
 
@@ -339,6 +343,26 @@ export function foeNuckPick(table: NuckTable): number {
     if (score > bestScore) {
       bestScore = score;
       best = col;
+    }
+  }
+  return best;
+}
+
+/** Cara que más le conviene al rival cuando saca estrella. */
+export function foeBestFace(table: NuckTable): NuckFace {
+  const options = openColumns(table.foe);
+  if (!options.length) return 1;
+  let best: NuckFace = 1;
+  let bestScore = -Infinity;
+  for (const face of [1, 2, 3, 4, 5, 6] as NuckFace[]) {
+    for (const col of options) {
+      const trial = placeNuck({ ...table, die: face }, col);
+      const cleared = trial.last?.face === face ? trial.last.cleared : 0;
+      const score = boardScore(trial.foe) * 3 + cleared * face * 8 - boardScore(trial.you) * 2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = face;
+      }
     }
   }
   return best;
