@@ -1,18 +1,25 @@
 // Original ocarina line for Nuck. Not based on an existing song.
 
-const BPM = 116;
+const BPM = 108;
 const STEP = 60 / BPM / 4;
 const BARS = 64;
 
-const OCARINA: Record<number, number> = {
-  0: 587.33,
-  8: 659.25,
-  16: 783.99,
-  24: 659.25,
-  32: 587.33,
-  40: 523.25,
-  48: 493.88,
-  56: 587.33,
+type Breath = { freq: number; hold: number; gain: number };
+
+// Four bars in G: a short question, a lift, a long high note, and a fall home.
+const OCARINA: Record<number, Breath> = {
+  0: { freq: 587.33, hold: 0.38, gain: 0.42 },
+  4: { freq: 739.99, hold: 0.22, gain: 0.46 },
+  6: { freq: 783.99, hold: 0.72, gain: 0.52 },
+  18: { freq: 880, hold: 0.28, gain: 0.46 },
+  22: { freq: 987.77, hold: 0.55, gain: 0.54 },
+  28: { freq: 783.99, hold: 0.42, gain: 0.46 },
+  32: { freq: 587.33, hold: 0.22, gain: 0.42 },
+  36: { freq: 987.77, hold: 0.9, gain: 0.58 },
+  46: { freq: 880, hold: 0.28, gain: 0.46 },
+  50: { freq: 783.99, hold: 0.36, gain: 0.48 },
+  54: { freq: 659.25, hold: 0.32, gain: 0.44 },
+  58: { freq: 587.33, hold: 1.05, gain: 0.52 },
 };
 
 let ctx: AudioContext | null = null;
@@ -91,28 +98,43 @@ function ocarina(time: number, freq: number, gain: number, hold = 0.92): void {
   const depth = ctx.createGain();
   const filter = ctx.createBiquadFilter();
   const amp = ctx.createGain();
+  const swell = Math.min(0.16, Math.max(0.03, hold * 0.18));
   osc.type = 'sine';
   osc.frequency.value = freq;
-  lfo.frequency.value = 4.6;
-  depth.gain.value = freq * 0.006;
+  lfo.frequency.value = hold > 0.5 ? 4.4 : 5.2;
+  depth.gain.setValueAtTime(freq * 0.002, time);
+  if (hold > 0.45) depth.gain.exponentialRampToValueAtTime(freq * 0.011, time + Math.min(0.4, hold * 0.45));
   lfo.connect(depth).connect(osc.frequency);
   filter.type = 'lowpass';
-  filter.frequency.value = 1600;
+  filter.frequency.setValueAtTime(900, time);
+  filter.frequency.exponentialRampToValueAtTime(hold > 0.5 ? 1900 : 1500, time + swell);
   amp.gain.setValueAtTime(0.001, time);
-  amp.gain.exponentialRampToValueAtTime(gain, time + 0.09);
+  amp.gain.exponentialRampToValueAtTime(gain, time + swell);
   amp.gain.exponentialRampToValueAtTime(0.001, time + hold);
   osc.connect(filter).connect(amp).connect(master);
   osc.start(time);
   lfo.start(time);
   osc.stop(time + hold + 0.05);
   lfo.stop(time + hold + 0.05);
-  burst(time, 0.08, 1200, 0.6, gain * 0.07, 'bandpass');
+  if (hold > 0.6) {
+    const body = ctx.createOscillator();
+    const bodyAmp = ctx.createGain();
+    body.type = 'sine';
+    body.frequency.value = freq / 2;
+    bodyAmp.gain.setValueAtTime(0.001, time);
+    bodyAmp.gain.exponentialRampToValueAtTime(gain * 0.16, time + swell);
+    bodyAmp.gain.exponentialRampToValueAtTime(0.001, time + hold);
+    body.connect(bodyAmp).connect(master);
+    body.start(time);
+    body.stop(time + hold + 0.05);
+  }
+  burst(time, 0.06, 1400, 0.7, gain * 0.05, 'bandpass');
 }
 
 function playStep(index: number, time: number): void {
   if (muted) return;
   const breath = OCARINA[index];
-  if (breath) ocarina(time, breath, 0.46);
+  if (breath) ocarina(time, breath.freq, breath.gain, breath.hold);
 }
 
 function schedule(): void {
