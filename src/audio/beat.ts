@@ -120,12 +120,50 @@ function wood(time: number, gain: number): void {
   burst(time, 0.035, 980, 4, gain, 'bandpass');
 }
 
+const STRUMS: Record<number, number[]> = {
+  0: [392, 493.88, 587.33],
+  16: [329.63, 392, 493.88],
+  32: [523.25, 659.25, 783.99],
+  48: [392, 493.88, 587.33],
+};
+
+function guitar(time: number, freq: number, gain: number): void {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const amp = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq * 1.012, time);
+  osc.frequency.exponentialRampToValueAtTime(freq, time + 0.045);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(2400, time);
+  filter.frequency.exponentialRampToValueAtTime(640, time + 0.22);
+  amp.gain.setValueAtTime(gain, time);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.62);
+  osc.connect(filter).connect(amp).connect(master);
+  osc.start(time);
+  osc.stop(time + 0.64);
+  const harm = ctx.createOscillator();
+  const hamp = ctx.createGain();
+  harm.type = 'sine';
+  harm.frequency.value = freq * 2;
+  hamp.gain.setValueAtTime(gain * 0.28, time);
+  hamp.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+  harm.connect(hamp).connect(master);
+  harm.start(time);
+  harm.stop(time + 0.16);
+  burst(time, 0.012, 2100, 0.7, gain * 0.4, 'highpass');
+}
+
 function playStep(index: number, time: number): void {
   if (muted) return;
   const note = PHRASE[index];
-  if (note) xylo(time, note, index % 4 === 0 ? 0.48 : 0.3);
-  if (index % 8 === 0) wood(time, 0.16);
-  else if (index % 4 === 0) wood(time, 0.07);
+  if (note) xylo(time, note, index % 4 === 0 ? 0.42 : 0.26);
+  const chord = STRUMS[index];
+  if (chord) chord.forEach((freq, string) => guitar(time + string * 0.016, freq, 0.16));
+  else if (index % 16 === 8) burst(time, 0.028, 1500, 1.4, 0.1, 'bandpass');
+  if (index % 8 === 0) wood(time, 0.1);
+  else if (index % 4 === 0) wood(time, 0.04);
 }
 
 function schedule(): void {
@@ -167,6 +205,7 @@ export function accent(cleared: number): void {
   const time = ctx.currentTime;
   xylo(time, cleared > 1 ? 1318.51 : 1174.66, 0.5);
   xylo(time + (cleared > 1 ? 0.09 : 0.07), cleared > 1 ? 1567.98 : 987.77, 0.34);
+  guitar(time, cleared > 1 ? 783.99 : 587.33, 0.18);
 }
 
 document.addEventListener('visibilitychange', () => {
