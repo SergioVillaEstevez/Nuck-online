@@ -301,6 +301,10 @@ function onRoom(next: NuckRoom): void {
     if (!paying) beginMatch();
     paying = true;
     screen = 'play';
+  } else if (screen === 'play' && next.status === 'lobby') {
+    paying = false;
+    screen = 'room';
+    if (next.notice) note = next.notice;
   } else {
     paying = false;
   }
@@ -560,6 +564,8 @@ async function joinRoom(raw = draft): Promise<void> {
   render();
   try {
     saveName();
+    mode = 'online';
+    duoLocal = false;
     setRoom(null);
     setRoom(await NuckRoom.join(code, mates.a.trim() || name, { partner: intent === 'duo' ? mates.b.trim() : '' }));
     screen = 'room';

@@ -59,18 +59,36 @@ function expired(room) {
 }
 
 async function readRoom(store, code) {
-  const raw = await store.get(code, { type: 'json' });
+  const got = await store.getWithMetadata(code, { type: 'json' });
+  const raw = got?.data;
   if (!raw || expired(raw)) {
     if (raw) await store.delete(code);
     return null;
   }
-  return raw;
+  return { room: raw, etag: got.etag || '' };
 }
 
-async function writeRoom(store, room) {
+async function writeRoom(store, room, etag) {
   room.updatedAt = Date.now();
+  if (etag) {
+    const result = await store.setJSON(room.code, room, { onlyIfMatch: etag });
+    return result.modified ? room : null;
+  }
   await store.setJSON(room.code, room);
   return room;
+}
+
+/** Relee y escribe solo si nadie cambió la sala en medio. Un latido no puede borrar la partida. */
+async function updateRoom(store, code, change) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const fresh = await readRoom(store, code);
+    if (!fresh) return { missing: true };
+    const verdict = change(structuredClone(fresh.room));
+    if (verdict.done) return verdict;
+    const saved = await writeRoom(store, verdict.room, fresh.etag);
+    if (saved) return { room: saved };
+  }
+  return { conflict: true };
 }
 
 function sideFor(room, token) {
@@ -96,14 +114,11 @@ export async function handler(event) {
       const code = normalizeCode(params.code);
       const token = params.token || '';
       if (!code) return ok(400, { error: 'Código inválido.' });
-      const room = await readRoom(store, code);
-      if (!room) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
-      const side = sideFor(room, token);
+      const fresh = await readRoom(store, code);
+      if (!fresh) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      const side = sideFor(fresh.room, token);
       if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
-      if (side === 'you') room.hostSeen = Date.now();
-      else room.guestSeen = Date.now();
-      await writeRoom(store, room);
-      return ok(200, publicRoom(room));
+      return ok(200, publicRoom(fresh.room));
     }
 
     if (event.httpMethod !== 'POST') return ok(405, { error: 'Método no permitido.' });
@@ -135,7 +150,9 @@ export async function handler(event) {
           guestSeen: 0,
           updatedAt: Date.now(),
         };
-        await writeRoom(store, room);
+        room.updatedAt = Date.now();
+        const created = await store.setJSON(code, room, { onlyIfNew: true });
+        if (!created.modified) continue;
         return ok(200, { ...publicRoom(room), token: room.hostToken, role: 'host' });
       }
       return ok(503, { error: 'No se pudo crear la sala. Prueba otra vez.' });
@@ -144,17 +161,21 @@ export async function handler(event) {
     if (action === 'join') {
       const code = normalizeCode(body.code);
       if (!code) return ok(400, { error: 'Código inválido.' });
-      const room = await readRoom(store, code);
-      if (!room) return ok(404, { error: 'Esa sala no existe. Que el anfitrión la cree otra vez.' });
-      if (room.status !== 'lobby') return ok(409, { error: 'Esa partida ya empezó.' });
-      if (room.guestToken) return ok(409, { error: 'La sala ya tiene invitado.' });
-      room.guestName = clipName(body.name, 'Invitado');
-      room.guestPartner = clipName(body.partner, '');
-      room.guestToken = makeToken();
-      room.guestSeen = Date.now();
-      room.notice = '';
-      await writeRoom(store, room);
-      return ok(200, { ...publicRoom(room), token: room.guestToken, role: 'guest' });
+      const guestToken = makeToken();
+      const result = await updateRoom(store, code, (room) => {
+        if (room.status !== 'lobby') return { done: true, error: 409, body: { error: 'Esa partida ya empezó.' } };
+        if (room.guestToken) return { done: true, error: 409, body: { error: 'La sala ya tiene invitado.' } };
+        room.guestName = clipName(body.name, 'Invitado');
+        room.guestPartner = clipName(body.partner, '');
+        room.guestToken = guestToken;
+        room.guestSeen = Date.now();
+        room.notice = '';
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe. Que el anfitrión la cree otra vez.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, { ...publicRoom(result.room), token: guestToken, role: 'guest' });
     }
 
     if (action === 'queue' || action === 'queue-cancel') {
@@ -196,7 +217,9 @@ export async function handler(event) {
           guestSeen: Date.now(),
           updatedAt: Date.now(),
         };
-        await writeRoom(store, room);
+        room.updatedAt = Date.now();
+        const created = await store.setJSON(code, room, { onlyIfNew: true });
+        if (!created.modified) return ok(503, { error: 'No se pudo emparejar. Prueba otra vez.' });
         const rest = fresh.filter((waiter) => waiter.ticket !== ticket && waiter.ticket !== other.ticket);
         rest.push({ ...other, room: { code, token: hostToken, role: 'host' }, at: Date.now() });
         await store.setJSON(key, { waiters: rest, stamp: (current.stamp || 0) + 1 });
@@ -218,60 +241,81 @@ export async function handler(event) {
     const code = normalizeCode(body.code);
     const token = String(body.token || '');
     if (!code) return ok(400, { error: 'Código inválido.' });
-    const room = await readRoom(store, code);
-    if (!room) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
-    const side = sideFor(room, token);
-    if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
-    if (side === 'you') room.hostSeen = Date.now();
-    else room.guestSeen = Date.now();
 
     if (action === 'leave') {
-      if (side === 'you') {
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (side === 'you') return { done: true, remove: true };
+        room.guestName = null;
+        room.guestToken = null;
+        room.guestPartner = '';
+        room.guestSeen = 0;
+        if (room.status === 'playing') {
+          room.status = 'ended';
+          room.notice = 'El invitado se ha ido.';
+        } else {
+          room.notice = 'El invitado salió. La sala sigue abierta.';
+        }
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (result.remove) {
         await store.delete(code);
         return ok(200, { ok: true });
       }
-      room.guestName = null;
-      room.guestToken = null;
-      room.guestSeen = 0;
-      if (room.status === 'playing') {
-        room.status = 'ended';
-        room.notice = 'El invitado se ha ido.';
-      } else {
-        room.notice = 'El invitado salió. La sala sigue abierta.';
-      }
-      await writeRoom(store, room);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
       return ok(200, { ok: true });
     }
 
     if (action === 'start') {
-      if (side !== 'you') return ok(403, { error: 'Solo el anfitrión puede pulsar Jugar.' });
-      if (room.status !== 'lobby') return ok(409, { error: 'La partida ya no está en la sala.' });
-      if (!room.guestToken || !room.guestName) return ok(409, { error: 'Falta el invitado.' });
       const seed = Number(body.seed);
       if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
         return ok(400, { error: 'Semilla inválida.' });
       }
-      room.seed = seed;
-      room.status = 'playing';
-      room.revision = 0;
-      room.table = body.table ?? null;
-      room.notice = '';
-      await writeRoom(store, room);
-      return ok(200, publicRoom(room));
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (side !== 'you') return { done: true, error: 403, body: { error: 'Solo el anfitrión puede pulsar Jugar.' } };
+        if (room.status !== 'lobby') return { done: true, error: 409, body: { error: 'La partida ya no está en la sala.' } };
+        if (!room.guestToken || !room.guestName) return { done: true, error: 409, body: { error: 'Falta el invitado.' } };
+        room.hostSeen = Date.now();
+        room.seed = seed;
+        room.status = 'playing';
+        room.revision = 0;
+        room.table = body.table ?? null;
+        room.notice = '';
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, publicRoom(result.room));
     }
 
     if (action === 'sync') {
-      if (room.status !== 'playing') return ok(409, { error: 'La partida no está en juego.' });
       const revision = Number(body.revision);
-      if (!Number.isInteger(revision) || revision !== room.revision) {
-        return ok(409, { error: 'Jugada desfasada.', room: publicRoom(room) });
-      }
+      if (!Number.isInteger(revision)) return ok(400, { error: 'Jugada inválida.' });
       if (!body.table || typeof body.table !== 'object') return ok(400, { error: 'Tablero inválido.' });
-      room.table = body.table;
-      room.revision = revision + 1;
-      room.notice = '';
-      await writeRoom(store, room);
-      return ok(200, publicRoom(room));
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (room.status !== 'playing') return { done: true, error: 409, body: { error: 'La partida no está en juego.', room: publicRoom(room) } };
+        if (revision !== room.revision) {
+          return { done: true, error: 409, body: { error: 'Jugada desfasada.', room: publicRoom(room) } };
+        }
+        if (side === 'you') room.hostSeen = Date.now();
+        else room.guestSeen = Date.now();
+        room.table = body.table;
+        room.revision = revision + 1;
+        room.notice = '';
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, publicRoom(result.room));
     }
 
     return ok(400, { error: 'Acción desconocida.' });

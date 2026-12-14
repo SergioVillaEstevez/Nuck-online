@@ -139,6 +139,10 @@ export class NuckRoom {
       method: 'POST',
       body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table }),
     }).then((data) => this.apply(data)).catch((error) => {
+      if (this.closed) return;
+      this.status = 'lobby';
+      this.table = null;
+      this.revision = 0;
       this.notice = error instanceof Error ? error.message : 'No se pudo empezar.';
       this.emit();
     });
@@ -200,6 +204,7 @@ export class NuckRoom {
 
   private apply(data: Snapshot): void {
     if (this.closed) return;
+    if (data.status === 'lobby' && this.status === 'playing') return;
     this.hostName = data.hostName || '';
     this.hostPartner = data.hostPartner || '';
     this.guestName = data.guestName;
@@ -217,11 +222,15 @@ export class NuckRoom {
       return;
     }
     if (data.status === 'playing') {
+      const revision = typeof data.revision === 'number' ? data.revision : this.revision;
+      const older = this.status === 'playing' && revision < this.revision;
       this.status = 'playing';
-      if (typeof data.revision === 'number') this.revision = data.revision;
-      if (data.table) {
-        this.table = { rules: 'classic', series: null, duo: null, ...data.table };
-      } else if (typeof data.seed === 'number' && !this.table) this.table = newNuck(data.seed);
+      if (!older) {
+        this.revision = revision;
+        if (data.table) {
+          this.table = { rules: 'classic', series: null, duo: null, ...data.table };
+        } else if (typeof data.seed === 'number' && !this.table) this.table = newNuck(data.seed);
+      }
     }
     this.emit();
   }
