@@ -1,4 +1,4 @@
-// Original trio for Nuck: ocarina, xylophone and guitar. Not based on an existing song.
+// Original ocarina line for Nuck, with a little xylophone. Not based on an existing song.
 
 const BPM = 116;
 const STEP = 60 / BPM / 4;
@@ -6,16 +6,18 @@ const BARS = 64;
 
 const OCARINA: Record<number, number> = {
   0: 587.33,
-  16: 659.25,
-  32: 783.99,
-  48: 587.33,
+  8: 659.25,
+  16: 783.99,
+  24: 659.25,
+  32: 587.33,
+  40: 523.25,
+  48: 493.88,
+  56: 587.33,
 };
 
 const XYLO: Record<number, number> = {
-  8: 987.77,
-  24: 783.99,
-  40: 1174.66,
-  56: 659.25,
+  12: 987.77,
+  44: 783.99,
 };
 
 let ctx: AudioContext | null = null;
@@ -112,7 +114,7 @@ function xylo(time: number, freq: number, gain: number): void {
   burst(time, 0.01, 3400, 1.2, gain * 0.35, 'highpass');
 }
 
-function ocarina(time: number, freq: number, gain: number, hold = 1.55): void {
+function ocarina(time: number, freq: number, gain: number, hold = 0.92): void {
   if (!ctx || !master) return;
   const osc = ctx.createOscillator();
   const lfo = ctx.createOscillator();
@@ -137,49 +139,12 @@ function ocarina(time: number, freq: number, gain: number, hold = 1.55): void {
   burst(time, 0.08, 1200, 0.6, gain * 0.07, 'bandpass');
 }
 
-const STRUMS: Record<number, number[]> = {
-  0: [392, 493.88, 587.33],
-  16: [329.63, 392, 493.88],
-  32: [523.25, 659.25, 783.99],
-  48: [392, 493.88, 587.33],
-};
-
-function guitar(time: number, freq: number, gain: number): void {
-  if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const amp = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(freq * 1.012, time);
-  osc.frequency.exponentialRampToValueAtTime(freq, time + 0.045);
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(2400, time);
-  filter.frequency.exponentialRampToValueAtTime(640, time + 0.22);
-  amp.gain.setValueAtTime(gain, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.62);
-  osc.connect(filter).connect(amp).connect(master);
-  osc.start(time);
-  osc.stop(time + 0.64);
-  const harm = ctx.createOscillator();
-  const hamp = ctx.createGain();
-  harm.type = 'sine';
-  harm.frequency.value = freq * 2;
-  hamp.gain.setValueAtTime(gain * 0.28, time);
-  hamp.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
-  harm.connect(hamp).connect(master);
-  harm.start(time);
-  harm.stop(time + 0.16);
-  burst(time, 0.012, 2100, 0.7, gain * 0.4, 'highpass');
-}
-
 function playStep(index: number, time: number): void {
   if (muted) return;
   const breath = OCARINA[index];
-  if (breath) ocarina(time, breath, 0.32);
+  if (breath) ocarina(time, breath, 0.42);
   const bar = XYLO[index];
-  if (bar) xylo(time, bar, 0.36);
-  const chord = STRUMS[index];
-  if (chord) chord.forEach((freq, string) => guitar(time + string * 0.02, freq, 0.13));
+  if (bar) xylo(time, bar, 0.22);
 }
 
 function schedule(): void {
@@ -219,8 +184,7 @@ export function syncBeat(live: boolean): void {
 export function accent(cleared: number): void {
   if (!cleared || muted || !ctx || !master || ctx.state !== 'running') return;
   const time = ctx.currentTime;
-  xylo(time, cleared > 1 ? 1174.66 : 987.77, 0.4);
-  ocarina(time, cleared > 1 ? 880 : 659.25, 0.22, 0.28);
+  ocarina(time, cleared > 1 ? 880 : 783.99, 0.36, 0.34);
 }
 
 document.addEventListener('visibilitychange', () => {
