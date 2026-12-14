@@ -4,7 +4,7 @@ import {
   type NuckBoard, type NuckColumn, type NuckFace, type NuckSide, type NuckTable,
 } from './game/nuck';
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
-import { accent, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxBreak, fxFull, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 
 type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
@@ -182,7 +182,8 @@ function armImpact(next: Impact | null): void {
   impact = next;
   if (!next) return;
   punch(next.cleared);
-  accent(next.cleared);
+  if (next.bornRow === 2) fxFull();
+  if (next.cleared) fxBreak(next.cleared, next.bornRow === 2 ? 0.26 : 0);
   const saved = next;
   impactTimer = window.setTimeout(() => {
     if (impact !== saved) return;

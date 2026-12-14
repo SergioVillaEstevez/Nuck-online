@@ -204,10 +204,61 @@ export function syncBeat(live: boolean): void {
   schedule();
 }
 
-export function accent(cleared: number): void {
-  if (!cleared || muted || !ctx || !master || ctx.state !== 'running') return;
-  const time = ctx.currentTime;
-  piano(time, cleared > 1 ? 1046.5 : 783.99, 0.32, 0.28);
+function bell(time: number, freq: number, gain: number): void {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const over = ctx.createOscillator();
+  const amp = ctx.createGain();
+  const overAmp = ctx.createGain();
+  osc.type = 'sine';
+  over.type = 'sine';
+  osc.frequency.value = freq;
+  over.frequency.value = freq * 2.01;
+  amp.gain.setValueAtTime(gain, time);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.32);
+  overAmp.gain.setValueAtTime(gain * 0.28, time);
+  overAmp.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+  osc.connect(amp).connect(master);
+  over.connect(overAmp).connect(master);
+  osc.start(time);
+  over.start(time);
+  osc.stop(time + 0.36);
+  over.stop(time + 0.18);
+}
+
+function snap(time: number, gain: number): void {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(1500, time);
+  osc.frequency.exponentialRampToValueAtTime(180, time + 0.09);
+  amp.gain.setValueAtTime(gain, time);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+  osc.connect(amp).connect(master);
+  osc.start(time);
+  osc.stop(time + 0.13);
+  burst(time, 0.045, 2400, 0.8, gain * 0.85, 'highpass');
+  burst(time, 0.08, 520, 2.4, gain * 0.4, 'bandpass');
+}
+
+export function fxFull(delay = 0): void {
+  if (muted) return;
+  const audio = ensure();
+  void audio.resume();
+  const time = audio.currentTime + delay;
+  [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    bell(time + i * 0.06, freq, i === 3 ? 0.36 : 0.26);
+  });
+}
+
+export function fxBreak(count: number, delay = 0): void {
+  if (!count || muted) return;
+  const audio = ensure();
+  void audio.resume();
+  const time = audio.currentTime + delay;
+  const hits = Math.min(count, 3);
+  for (let i = 0; i < hits; i++) snap(time + i * 0.07, 0.42 + i * 0.08);
 }
 
 document.addEventListener('visibilitychange', () => {
