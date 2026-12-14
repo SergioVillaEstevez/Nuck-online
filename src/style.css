@@ -249,13 +249,15 @@ body:has(.stage) {
 }
 
 .party .brand > p.now-playing {
+  max-width: 22rem;
   padding: 0;
   background: transparent;
   border: 0;
   box-shadow: none;
   color: #ffe7a8;
   font-size: 12px;
-  letter-spacing: 0.14em;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
