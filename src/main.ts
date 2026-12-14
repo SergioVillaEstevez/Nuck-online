@@ -59,7 +59,7 @@ let name = localStorage.getItem('nuck-name') || 'Jugador';
 let draft = invite || '';
 let note = invite
   ? `Sala ${invite} lista. Escribe tu nombre y pulsa Entrar.`
-  : 'Elige Vs NPC u Online.';
+  : '¡Elige tu mesa!';
 let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
@@ -265,7 +265,7 @@ function goPick(): void {
   local = null;
   mode = null;
   screen = 'pick';
-  note = 'Elige Vs NPC u Online.';
+  note = '¡Elige tu mesa!';
   render();
 }
 
@@ -600,15 +600,35 @@ function tutorialHtml(): string {
     </div>`;
 }
 
-function renderPick(): string {
-  const dice = ([1, 2, 3, 4, 5, 6] as NuckFace[]).map((face) => dieHtml(face)).join('');
+function wheelHtml(): string {
   return `
-    <section class="panel">
-      <p class="note">Dos tableros, tres columnas y dados que se destruyen entre sí.</p>
-      <div class="showcase" aria-hidden="true">${dice}</div>
-      <div class="row">
-        <button type="button" class="gold" data-act="npc">Vs NPC</button>
-        <button type="button" data-act="online">Online</button>
+    <div class="wheel" aria-hidden="true">
+      <div class="pie"></div>
+      <span class="orbit d1">${dieHtml(2)}</span>
+      <span class="orbit d2">${dieHtml(6)}</span>
+      <div class="hub">${dieHtml(5)}</div>
+    </div>`;
+}
+
+function renderPick(): string {
+  return `
+    <section class="lobby">
+      <ul class="party-tags">
+        <li>×2 iguales</li>
+        <li>×3 triple</li>
+        <li>¡Ruina!</li>
+      </ul>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="npc">
+          <span class="kicker">Rápida</span>
+          <strong>Vs NPC</strong>
+          <small>Una partida contra la casa</small>
+        </button>
+        <button type="button" class="mode friends" data-act="online">
+          <span class="kicker">Con amigos</span>
+          <strong>Online</strong>
+          <small>Crea una sala y manda el enlace</small>
+        </button>
       </div>
       ${tutorialButton('panel')}
       <p class="tip">${escapeHtml(note)}</p>
@@ -782,7 +802,8 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const body = screen === 'pick'
+  const party = screen === 'pick';
+  const body = party
     ? renderPick()
     : screen === 'online'
       ? renderOnline()
@@ -790,12 +811,14 @@ function shell(): string {
         ? renderRoom()
         : renderMatch() || renderPick();
   return `
-    <div class="shell">
+    <div class="shell${party ? ' party' : ''}">
       <header class="brand">
-        <span class="mark" aria-hidden="true"></span>
-        <p>Dados · online o NPC</p>
+        ${party ? wheelHtml() : '<span class="mark" aria-hidden="true"></span>'}
+        <p>${party ? 'Party de dados' : 'Dados · online o NPC'}</p>
         <h1>Nuck</h1>
-        <p class="lead">Tres columnas, caras que multiplican y destruyen las del rival.</p>
+        <p class="lead">${party
+          ? '¡Tira, coloca y rómpeles la columna!'
+          : 'Tres columnas, caras que multiplican y destruyen las del rival.'}</p>
       </header>
       ${body}
     </div>
