@@ -1,19 +1,22 @@
-// Original party drum loop for Nuck. Not based on an existing song.
+// Original xylophone loop for Nuck. Not based on an existing song.
 
 const BPM = 126;
 const STEPS = 32;
 const STEP = 60 / BPM / 4;
 
-const KICK = new Set([0, 8, 10, 16, 24, 26]);
-const CLAP = new Set([4, 12, 20, 28]);
-const BASS: Record<number, number> = {
-  0: 73.42,
-  8: 73.42,
-  10: 110,
-  16: 87.31,
-  24: 87.31,
-  26: 65.41,
+const BARS: Record<number, number> = {
+  0: 587.33,
+  4: 659.25,
+  8: 587.33,
+  10: 880,
+  12: 783.99,
+  16: 698.46,
+  20: 659.25,
+  24: 698.46,
+  26: 523.25,
+  28: 783.99,
 };
+const LIGHT = new Set([4, 12, 20, 28]);
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -84,59 +87,31 @@ function burst(time: number, duration: number, freq: number, q: number, gain: nu
   source.stop(time + duration + 0.02);
 }
 
-function knock(time: number): void {
+function xylo(time: number, freq: number, gain: number): void {
   if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  osc.type = 'square';
-  osc.frequency.setValueAtTime(240, time);
-  osc.frequency.exponentialRampToValueAtTime(120, time + 0.04);
-  amp.gain.setValueAtTime(0.28, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
-  osc.connect(amp).connect(master);
-  osc.start(time);
-  osc.stop(time + 0.06);
-}
-
-function kick(time: number): void {
-  if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(196, time);
-  osc.frequency.exponentialRampToValueAtTime(62, time + 0.1);
-  amp.gain.setValueAtTime(1, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
-  osc.connect(amp).connect(master);
-  osc.start(time);
-  osc.stop(time + 0.22);
-  knock(time);
-  burst(time, 0.025, 1800, 0.6, 0.7, 'highpass');
-}
-
-function bass(time: number, freq: number): void {
-  if (!ctx || !master) return;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const amp = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.value = freq;
-  filter.type = 'lowpass';
-  filter.frequency.value = 240;
-  amp.gain.setValueAtTime(0.4, time);
-  amp.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
-  osc.connect(filter).connect(amp).connect(master);
-  osc.start(time);
-  osc.stop(time + 0.18);
+  const partials = [
+    { ratio: 1, level: 1, decay: 0.32 },
+    { ratio: 3, level: 0.38, decay: 0.12 },
+  ];
+  for (const partial of partials) {
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq * partial.ratio;
+    const peak = gain * partial.level;
+    amp.gain.setValueAtTime(peak, time);
+    amp.gain.exponentialRampToValueAtTime(0.001, time + partial.decay);
+    osc.connect(amp).connect(master);
+    osc.start(time);
+    osc.stop(time + partial.decay + 0.02);
+  }
+  burst(time, 0.012, 3200, 0.8, gain * 0.45, 'highpass');
 }
 
 function playStep(index: number, time: number): void {
   if (muted) return;
-  if (KICK.has(index)) kick(time);
-  if (CLAP.has(index)) burst(time, 0.09, 1700, 0.7, 0.55, 'bandpass');
-  if (index % 2 === 0) burst(time, 0.03, 7500, 0.4, index % 4 === 0 ? 0.08 : 0.16, 'highpass');
-  const note = BASS[index];
-  if (note) bass(time, note);
+  const note = BARS[index];
+  if (note) xylo(time, note, LIGHT.has(index) ? 0.28 : 0.52);
 }
 
 function schedule(): void {
@@ -171,15 +146,14 @@ export function syncBeat(live: boolean): void {
   nextTime = ctx.currentTime + 0.02;
   step = 0;
   schedule();
-  kick(ctx.currentTime + 0.01);
+  xylo(ctx.currentTime + 0.01, 587.33, 0.52);
 }
 
 export function accent(cleared: number): void {
   if (!cleared || muted || !ctx || !master || ctx.state !== 'running') return;
   const time = ctx.currentTime;
-  kick(time);
-  burst(time, 0.12, cleared > 1 ? 900 : 1400, 0.6, 0.4, 'bandpass');
-  if (cleared > 1) burst(time + 0.07, 0.1, 2200, 0.5, 0.22, 'bandpass');
+  xylo(time, cleared > 1 ? 1174.66 : 880, 0.46);
+  if (cleared > 1) xylo(time + 0.08, 1567.98, 0.32);
 }
 
 document.addEventListener('visibilitychange', () => {
