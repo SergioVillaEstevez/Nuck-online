@@ -4,6 +4,7 @@ import {
   type NuckBoard, type NuckColumn, type NuckFace, type NuckSide, type NuckTable,
 } from './game/nuck';
 import { NuckRoom, inviteUrl, normalizeRoomCode, randomFace, whatsAppUrl } from './game/room';
+import { accent, soundOn, syncBeat, toggleSound } from './audio/beat';
 
 type Screen = 'pick' | 'online' | 'room' | 'npc' | 'play';
 type Mode = 'npc' | 'online' | null;
@@ -180,6 +181,7 @@ function armImpact(next: Impact | null): void {
   impact = next;
   if (!next) return;
   punch(next.cleared);
+  accent(next.cleared);
   const saved = next;
   impactTimer = window.setTimeout(() => {
     if (impact !== saved) return;
@@ -780,7 +782,10 @@ function renderMatch(): string {
           ${tutorialButton('tiny')}
         </div>
         <p class="logo">Nuck</p>
-        <p class="phase ${phaseClass}">${phase}</p>
+        <div class="top-status">
+          <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar ritmo' : 'Activar ritmo'}">♪</button>
+          <p class="phase ${phaseClass}">${phase}</p>
+        </div>
       </header>
       <p class="ticker" aria-live="polite">${escapeHtml(table.line)}</p>
       <p class="soft">${escapeHtml(table.tip)}</p>
@@ -828,6 +833,7 @@ function shell(): string {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   app.innerHTML = (match || shell()) + tutorialHtml();
+  syncBeat(screen === 'npc' || screen === 'play');
 }
 
 app.addEventListener('input', (event) => {
@@ -856,6 +862,11 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'close-tutorial') {
     tutorialOpen = false;
+    render();
+    return;
+  }
+  if (act === 'sound') {
+    toggleSound();
     render();
     return;
   }

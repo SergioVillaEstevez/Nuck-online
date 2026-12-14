@@ -705,6 +705,34 @@ label {
   text-shadow: 2px 2px 0 var(--ink);
 }
 
+.top-status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+button.sound {
+  position: relative;
+  padding: 0 7px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+button.sound.off { opacity: 0.4; }
+
+button.sound.off::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-32deg);
+}
+
 .phase {
   justify-self: end;
   margin: 0;
