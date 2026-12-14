@@ -128,7 +128,10 @@ button:focus-visible,
 .showcase .die:nth-child(even) { transform: rotate(7deg); }
 .showcase .die:nth-child(3) { transform: translateY(-4px) rotate(-2deg); }
 
-body:has(.party),
+body:has(.party) {
+  background: #000;
+}
+
 body:has(.stage) {
   background:
     radial-gradient(circle at 8% 12%, #ff4d8d66, transparent 28%),
