@@ -1057,6 +1057,28 @@ button.mode:active {
   color: #8a3048;
 }
 
+.rule-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rule-pick button {
+  min-height: 52px;
+  background: #fff6e8;
+  color: #1a120e;
+  font: 400 16px/1 Bungee, sans-serif;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.rule-pick button.on {
+  background: #ffd23a;
+}
+
+.rule-pick button[data-rules="fx"].on {
+  background: linear-gradient(135deg, #b6f3c9, #2ebd6a 55%, #ff4d8d);
+}
+
 @keyframes pie-spin { to { transform: rotate(360deg); } }
 
 @keyframes cup-tilt {

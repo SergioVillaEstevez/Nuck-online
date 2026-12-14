@@ -433,7 +433,7 @@ function roomSetup(found: NuckRoom): NuckSetup {
     return { rules: 'fx', duo };
   }
   if (found.kind === 'cup') return { series: { you: 0, foe: 0, need: 2 } };
-  return {};
+  return found.rules === 'fx' ? { rules: 'fx' } : {};
 }
 
 function queueKind(): 'classic' | 'cup' | 'duo' {
@@ -526,7 +526,7 @@ async function inviteFriend(code: string): Promise<void> {
     try {
       const result = await sendInvite(player, code, hosted.code);
       player = result.player;
-      note = `Invitación enviada a ${card.name}.`;
+      note = `Invitación enviada a ${card.name}. Elige clásico o efectos y pulsa Jugar.`;
     } catch (error) {
       note = error instanceof Error ? error.message : 'La sala está lista, pero no llegó el aviso.';
     }
@@ -1384,6 +1384,11 @@ function renderRoom(): string {
         <li>WhatsApp</li>
       </ul>
       <p class="code">${escapeHtml(room.code)}</p>
+      ${room.kind === 'classic' ? (room.role === 'host' ? `
+        <div class="rule-pick" role="group" aria-label="Modo de partida">
+          <button type="button" class="${room.rules === 'classic' ? 'on' : ''}" data-act="rules" data-rules="classic">Clásico</button>
+          <button type="button" class="${room.rules === 'fx' ? 'on' : ''}" data-act="rules" data-rules="fx">Efectos</button>
+        </div>` : `<p class="note">${room.rules === 'fx' ? 'Partida con efectos. Estrella o calavera.' : 'Partida clásica. Del 1 al 6.'}</p>`) : ''}
       <div class="modes">
         <button type="button" class="mode machine" data-act="copy-code">
           <span class="kicker">Para decirlo</span>
@@ -2096,6 +2101,11 @@ app.addEventListener('click', (event) => {
   if (act === 'join') void joinRoom();
   if (act === 'leave') leave();
   if (act === 'restart-npc') restartNpc();
+  if (act === 'rules') {
+    const picked = button.getAttribute('data-rules');
+    if ((picked === 'classic' || picked === 'fx') && room) room.pickRules(picked);
+    return;
+  }
   if (act === 'start') startMatch();
   if (act === 'roll') roll();
   if (act === 'copy-code' && room) {

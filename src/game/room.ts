@@ -32,6 +32,7 @@ interface Snapshot {
   guestName: string | null;
   guestPartner?: string;
   kind?: 'classic' | 'duo' | 'cup';
+  rules?: 'classic' | 'fx';
   status: RoomStatus;
   revision: number;
   seed: number | null;
@@ -66,11 +67,13 @@ export class NuckRoom {
   guestName: string | null = null;
   guestPartner = '';
   kind: 'classic' | 'duo' | 'cup' = 'classic';
+  rules: 'classic' | 'fx' = 'classic';
   status: RoomStatus = 'lobby';
   notice = '';
   table: NuckTable | null = null;
   private token = '';
   private revision = 0;
+  private rulesHold: 'classic' | 'fx' | '' = '';
   private closed = false;
   private timer?: number;
   private listeners = new Set<Listener>();
@@ -126,6 +129,25 @@ export class NuckRoom {
     this.listeners.forEach((listener) => listener());
   }
 
+  pickRules(next: 'classic' | 'fx'): void {
+    if (this.role !== 'host' || this.kind !== 'classic' || this.status !== 'lobby' || this.closed) return;
+    if (this.rules === next) return;
+    this.rules = next;
+    this.rulesHold = next;
+    this.emit();
+    void api<Snapshot>({
+      method: 'POST',
+      body: JSON.stringify({ action: 'rules', code: this.code, token: this.token, rules: next }),
+    }).then((data) => {
+      if (this.rulesHold === next) this.rulesHold = '';
+      this.apply(data);
+    }).catch(() => {
+      if (this.closed || this.rulesHold !== next) return;
+      this.rulesHold = '';
+      void this.poll();
+    });
+  }
+
   start(setup: NuckSetup = {}): boolean {
     if (this.role !== 'host' || this.status !== 'lobby' || !this.bothHere || this.closed) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -137,7 +159,7 @@ export class NuckRoom {
     this.emit();
     void api<Snapshot>({
       method: 'POST',
-      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table }),
+      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table, rules: this.rules }),
     }).then((data) => this.apply(data)).catch((error) => {
       if (this.closed) return;
       this.status = 'lobby';
@@ -210,6 +232,9 @@ export class NuckRoom {
     this.guestName = data.guestName;
     this.guestPartner = data.guestPartner || '';
     this.kind = data.kind || 'classic';
+    if (data.rules === 'fx' || data.rules === 'classic') {
+      if (!(this.role === 'host' && this.rulesHold && this.rulesHold !== data.rules)) this.rules = data.rules;
+    }
     if (data.notice) this.notice = data.notice;
     if (data.status === 'ended') {
       this.status = 'ended';
