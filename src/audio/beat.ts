@@ -1,4 +1,4 @@
-// Original ocarina line for Nuck, with a little xylophone. Not based on an existing song.
+// Original ocarina line for Nuck. Not based on an existing song.
 
 const BPM = 116;
 const STEP = 60 / BPM / 4;
@@ -13,11 +13,6 @@ const OCARINA: Record<number, number> = {
   40: 523.25,
   48: 493.88,
   56: 587.33,
-};
-
-const XYLO: Record<number, number> = {
-  12: 987.77,
-  44: 783.99,
 };
 
 let ctx: AudioContext | null = null;
@@ -89,31 +84,6 @@ function burst(time: number, duration: number, freq: number, q: number, gain: nu
   source.stop(time + duration + 0.02);
 }
 
-function xylo(time: number, freq: number, gain: number): void {
-  if (!ctx || !master) return;
-  const body = Math.min(0.46, Math.max(0.18, 320 / freq));
-  const partials = [
-    { ratio: 1, level: 1, decay: body },
-    { ratio: 3, level: 0.42, decay: body * 0.4 },
-    { ratio: 6.2, level: 0.12, decay: 0.05 },
-  ];
-  for (const partial of partials) {
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    const tone = freq * partial.ratio;
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(tone * 1.02, time);
-    osc.frequency.exponentialRampToValueAtTime(tone, time + 0.028);
-    const peak = gain * partial.level;
-    amp.gain.setValueAtTime(peak, time);
-    amp.gain.exponentialRampToValueAtTime(0.001, time + partial.decay);
-    osc.connect(amp).connect(master);
-    osc.start(time);
-    osc.stop(time + partial.decay + 0.02);
-  }
-  burst(time, 0.01, 3400, 1.2, gain * 0.35, 'highpass');
-}
-
 function ocarina(time: number, freq: number, gain: number, hold = 0.92): void {
   if (!ctx || !master) return;
   const osc = ctx.createOscillator();
@@ -142,9 +112,7 @@ function ocarina(time: number, freq: number, gain: number, hold = 0.92): void {
 function playStep(index: number, time: number): void {
   if (muted) return;
   const breath = OCARINA[index];
-  if (breath) ocarina(time, breath, 0.42);
-  const bar = XYLO[index];
-  if (bar) xylo(time, bar, 0.22);
+  if (breath) ocarina(time, breath, 0.46);
 }
 
 function schedule(): void {
