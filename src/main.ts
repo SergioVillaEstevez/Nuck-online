@@ -25,7 +25,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
-type Screen = 'pick' | 'more' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -99,7 +99,7 @@ let note = resume
   ? 'Volviendo a la mesa…'
   : invite
     ? `Sala ${invite} lista. Escribe tu nombre y pulsa Entrar.`
-    : 'Toca y juegas. El resto está en Otras mesas.';
+    : '¡Elige tu mesa!';
 let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
@@ -570,7 +570,7 @@ function goPick(): void {
   screen = 'pick';
   friendOpen = '';
   noticesOpen = false;
-  note = 'Toca y juegas. El resto está en Otras mesas.';
+  note = '¡Elige tu mesa!';
   render();
 }
 
@@ -1646,16 +1646,31 @@ function renderPick(): string {
         <li>×3 triple</li>
         <li>¡Ruina!</li>
       </ul>
-      <div class="modes home-play">
-        <button type="button" class="mode machine hero" data-act="npc-classic">
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="local">
           <span class="kicker">Contra la IA</span>
-          <strong>Partida clásica</strong>
-          <small>Del 1 al 6. Toca y juegas.</small>
+          <strong>Partida local</strong>
+          <small>Enfréntate a la IA</small>
         </button>
-        <button type="button" class="mode friends" data-act="more">
-          <span class="kicker">El resto</span>
-          <strong>Otras mesas</strong>
-          <small>Online, torneo, modos y tienda</small>
+        <button type="button" class="mode friends" data-act="online">
+          <span class="kicker">Con otros</span>
+          <strong>Online</strong>
+          <small>Jugar con amigo o buscar partida</small>
+        </button>
+        <button type="button" class="mode cup" data-act="tournament">
+          <span class="kicker">Octavos a la final</span>
+          <strong>Torneo</strong>
+          <small>Local u online</small>
+        </button>
+        <button type="button" class="mode fx" data-act="modes">
+          <span class="kicker">Dados especiales</span>
+          <strong>Modos</strong>
+          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
+        </button>
+        <button type="button" class="mode shop" data-act="shop">
+          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
+          <strong>Tienda</strong>
+          <small>Épocas, gala y pase</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -1732,42 +1747,6 @@ function localRankTip(): string {
   const band = rankFor(player.trophies);
   const clock = band.clock ? 'Tras tirar, 10 segundos.' : 'Plástico coloca sin límite de tiempo.';
   return `Victoria +3 trofeos, derrota −1. ${band.name}: CPU ${band.blurb}. ${clock} En la aleatoria sale un dado en 3D.`;
-}
-
-function renderMore(): string {
-  return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('online', 'Otras mesas', 'Online, torneo, modos y tienda.')}
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="local">
-          <span class="kicker">Contra la IA</span>
-          <strong>Partida local</strong>
-          <small>Clásica, efectos, aleatoria o copas</small>
-        </button>
-        <button type="button" class="mode friends" data-act="online">
-          <span class="kicker">Con otros</span>
-          <strong>Online</strong>
-          <small>Jugar con amigo o buscar partida</small>
-        </button>
-        <button type="button" class="mode cup" data-act="tournament">
-          <span class="kicker">Octavos a la final</span>
-          <strong>Torneo</strong>
-          <small>Local u online</small>
-        </button>
-        <button type="button" class="mode fx" data-act="modes">
-          <span class="kicker">Dados especiales</span>
-          <strong>Modos</strong>
-          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
-        </button>
-        <button type="button" class="mode shop" data-act="shop">
-          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
-          <strong>Tienda</strong>
-          <small>Épocas, gala y pase</small>
-        </button>
-      </div>
-    </section>
-  `;
 }
 
 function renderLocal(): string {
@@ -2407,7 +2386,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'more' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
   const showBrand = screen === 'pick' || retro;
@@ -2429,8 +2408,6 @@ function shell(): string {
           ? 'Quién lleva más victorias.'
         : screen === 'tournament'
           ? 'De octavos a la final.'
-          : screen === 'more'
-            ? 'Online, torneo, modos y tienda.'
           : screen === 'local'
             ? 'Clásica, o con estrella y calavera.'
             : screen === 'online' || screen === 'friend' || screen === 'queue'
@@ -2438,8 +2415,6 @@ function shell(): string {
             : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
-    : screen === 'more'
-      ? renderMore()
     : screen === 'shop'
       ? renderShop()
       : screen === 'profile'
@@ -3009,12 +2984,6 @@ app.addEventListener('click', (event) => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
       room.act({ kind: 'restart', seed });
     }
-    return;
-  }
-  if (act === 'more') {
-    screen = 'more';
-    note = 'Elige mesa.';
-    render();
     return;
   }
   if (act === 'back') goPick();
