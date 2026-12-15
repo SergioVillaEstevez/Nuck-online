@@ -10,11 +10,11 @@ import {
 import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
-  BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
-  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, grantGems, loadLocker, ownedSkin, passReady, payout,
+  BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
+  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
-import { DOLLS, dollById, dollSvg } from './game/avatars';
+import { PASS_DOLLS, STARTER_DOLLS, dollById, dollSvg } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Player, type RankRow,
@@ -1222,29 +1222,37 @@ function renderShop(): string {
       : locker.gems >= PASS_PRICE
         ? `<button type="button" class="gold" data-act="pass-buy">Comprar · ${PASS_PRICE} gemas</button>`
         : `<button type="button" disabled>${PASS_PRICE - locker.gems === 1 ? 'Falta' : 'Faltan'} ${PASS_PRICE - locker.gems} ${PASS_PRICE - locker.gems === 1 ? 'gema' : 'gemas'}</button>`;
-    const track = TIERS.map((tier) => {
+    const at = passLevel(locker);
+    const prize = (tier: (typeof TIERS)[number]): string => {
       const claimed = locker.passClaimed.includes(tier.id);
-      const ready = locker.seasonGames >= tier.games;
-      const cosmetic = !tier.coins && !tier.gems;
-      const unlocked = cosmetic && locker.pass;
+      const ready = locker.seasonGames >= tier.level;
+      const face = tier.doll ? dollSvg(tier.doll) : '';
       let action = '';
-      if (cosmetic) {
-        action = unlocked ? `<em>Desbloqueado</em>` : `<button type="button" disabled>Con el pase</button>`;
-      } else if (claimed) action = `<button type="button" class="worn" disabled>Recogido</button>`;
+      if (claimed) action = `<em>Recogido</em>`;
       else if (tier.premium && !locker.pass) action = `<button type="button" disabled>Con el pase</button>`;
       else if (ready) action = `<button type="button" class="gold" data-act="pass-claim" data-id="${tier.id}">Recoger</button>`;
-      else action = `<button type="button" disabled>${tier.games} partidas</button>`;
-      return `<li class="${claimed || unlocked ? 'done' : ''}"><strong>${tier.games}</strong><span>${tier.label}</span>${action}</li>`;
+      else action = `<button type="button" disabled>Nivel ${tier.level}</button>`;
+      return `<div class="pass-prize${tier.premium ? ' premium' : ''}${claimed ? ' done' : ''}">${face}<span>${escapeHtml(tier.label)}</span>${action}</div>`;
+    };
+    const track = Array.from({ length: PASS_MAX }, (_, index) => {
+      const level = index + 1;
+      const pair = TIERS.filter((tier) => tier.level === level);
+      const free = pair.find((tier) => !tier.premium);
+      const plus = pair.find((tier) => tier.premium);
+      const state = level === at ? ' here' : level < at ? ' reached' : '';
+      return `<li class="pass-level${state}"><strong>${level}</strong>${free ? prize(free) : ''}${plus ? prize(plus) : ''}</li>`;
     }).join('');
     body = `
       <article class="pass-card">
         <p class="kicker">Temporada Fiesta</p>
         <h2>Pase de batalla</h2>
-        <p>Si lo compras, desbloqueas el tablero Confeti y los dados Fiesta y Campeón.</p>
+        <p>Cada partida sube un nivel, hasta el 70. Las monedas van a la tienda. Cada 10 niveles hay una gema para la premium. Con el pase salen muñecos que no están entre los de serie.</p>
         ${buyLabel}
       </article>
-      <p class="tip">${locker.seasonGames} ${locker.seasonGames === 1 ? 'partida' : 'partidas'} esta temporada. Los premios de monedas y gemas se recogen al llegar.</p>
-      <ol class="pass-track">${track}</ol>
+      <p class="pass-rank">Nivel ${at} de ${PASS_MAX}</p>
+      <div class="pass-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><span style="width:${(at / PASS_MAX) * 100}%"></span></div>
+      <p class="tip">Gratis a la izquierda. El pase, a la derecha: más monedas, otra gema en esos niveles y el muñeco.</p>
+      <div class="pass-scroll"><ol class="pass-road">${track}</ol></div>
       <h2>Del pase</h2>
       <div class="shop-grid">${PASS_BOARDS.map(boardCard).join('')}${PASS_DICE.map(dieCard).join('')}</div>`;
   }
@@ -1265,13 +1273,25 @@ function renderShop(): string {
   `;
 }
 
+function dollPick(id: string, name: string, owned: boolean, level = 0): string {
+  const on = id === player.avatar;
+  if (!owned) {
+    return `<button type="button" class="doll-pick locked" disabled>
+      ${dollSvg(id)}
+      <span>${escapeHtml(name)}</span>
+      <small>Nv. ${level}</small>
+    </button>`;
+  }
+  return `<button type="button" class="doll-pick${on ? ' on' : ''}" data-act="avatar" data-id="${id}" aria-pressed="${on ? 'true' : 'false'}">
+      ${dollSvg(id)}
+      <span>${escapeHtml(name)}</span>
+    </button>`;
+}
+
 function renderProfile(): string {
   const mine = dollById(player.avatar);
-  const dolls = DOLLS.map((doll) => `
-    <button type="button" class="doll-pick${doll.id === mine.id ? ' on' : ''}" data-act="avatar" data-id="${doll.id}" aria-pressed="${doll.id === mine.id ? 'true' : 'false'}">
-      ${dollSvg(doll.id)}
-      <span>${escapeHtml(doll.name)}</span>
-    </button>`).join('');
+  const dolls = STARTER_DOLLS.map((doll) => dollPick(doll.id, doll.name, true)).join('');
+  const earned = PASS_DOLLS.map((doll) => dollPick(doll.id, doll.name, dollOwned(locker, doll.id), doll.level)).join('');
   return `
     <section class="lobby shop retro-screen">
       <div class="profile-bar">
@@ -1303,6 +1323,9 @@ function renderProfile(): string {
       <p class="tip">Torneos ganados: ${player.cups}</p>
       <h2>Tu muñeco</h2>
       <div class="doll-grid">${dolls}</div>
+      <h2>Del pase</h2>
+      <div class="doll-grid">${earned}</div>
+      <p class="tip">Estos muñecos no vienen de serie. Salen en el pase, del nivel 7 al 70.</p>
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
@@ -2127,6 +2150,11 @@ function render(): void {
     const spot = focus.getBoundingClientRect();
     scroller.scrollLeft += spot.left - board.left - board.width / 2 + spot.width / 2;
   }
+  const passScroll = app.querySelector('.pass-scroll');
+  const passNow = app.querySelector('.pass-level.here');
+  if (passScroll instanceof HTMLElement && passNow instanceof HTMLElement) {
+    passScroll.scrollTop = Math.max(0, passNow.offsetTop - passScroll.clientHeight / 2);
+  }
 }
 
 app.addEventListener('input', (event) => {
@@ -2239,6 +2267,11 @@ app.addEventListener('click', (event) => {
   if (act === 'avatar') {
     const doll = dollById(button.getAttribute('data-id') || '');
     if (doll.id !== (button.getAttribute('data-id') || '')) return;
+    if (!dollOwned(locker, doll.id)) {
+      note = 'Ese muñeco sale en el pase.';
+      render();
+      return;
+    }
     player = { ...player, avatar: doll.id };
     savePlayer(player);
     note = `${doll.name} es tu muñeco.`;

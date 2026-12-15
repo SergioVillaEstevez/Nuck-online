@@ -3212,6 +3212,118 @@ body:has(.shell.retro) {
   box-shadow: inset 0 2px 0 #fff, 0 4px 0 #1a120e;
 }
 
+.pass-rank {
+  margin: 0;
+  text-align: center;
+  color: #ffe98a;
+  font: 400 18px/1 Bungee, sans-serif;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+.pass-meter {
+  height: 16px;
+  border: 3px solid #1a120e;
+  border-radius: 999px;
+  background: #140e0c;
+  overflow: hidden;
+}
+
+.pass-meter span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffd23a, #ff4d8d);
+}
+
+.pass-scroll {
+  position: relative;
+  max-height: 62dvh;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+
+.pass-road {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pass-level {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  gap: 6px;
+  align-items: stretch;
+  padding: 6px;
+  border-radius: 14px;
+  border: 3px solid #1a120e;
+  background: #2a211c;
+  box-shadow: 0 4px 0 #1a120e;
+}
+
+.pass-level > strong {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #1a120e;
+  color: #ffd23a;
+  font: 400 13px/1 Bungee, sans-serif;
+}
+
+.pass-level.reached > strong,
+.pass-level.here > strong { background: #2ebd6a; color: #1a120e; }
+
+.pass-level.here { outline: 3px solid #ffd23a; outline-offset: 1px; }
+
+.pass-prize {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: #fff6e8;
+  color: #1a120e;
+}
+
+.pass-prize.premium { background: linear-gradient(180deg, #fff1a8, #f0c14b); }
+
+.pass-prize .doll { width: 24px; height: 30px; }
+
+.pass-prize span {
+  font: 800 11px/1.15 "IBM Plex Sans", sans-serif;
+  text-align: center;
+}
+
+.pass-prize button,
+.pass-prize em {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 4px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #1a120e;
+  font: 800 10px/1 "IBM Plex Sans", sans-serif;
+}
+
+.pass-prize em {
+  display: grid;
+  place-items: center;
+  background: #2ebd6a;
+  color: #1a120e;
+  border: 2px solid #1a120e;
+  border-radius: 6px;
+  font-style: normal;
+}
+
+.doll-pick.locked { opacity: 0.55; }
+
+.doll-pick small {
+  font: 800 9px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.04em;
+}
+
 .round-now {
   margin: 0;
   text-align: center;

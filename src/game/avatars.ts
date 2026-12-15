@@ -5,12 +5,12 @@ export interface Doll {
   hair: string;
   shirt: string;
   pants: string;
-  style: 'spike' | 'bob' | 'puff' | 'bun' | 'hood' | 'cap' | 'long' | 'crown';
+  style: 'spike' | 'bob' | 'puff' | 'bun' | 'hood' | 'cap' | 'long' | 'crown' | 'mohawk' | 'twin' | 'braid' | 'helmet' | 'mask' | 'beard';
   eyes: 'open' | 'happy' | 'wink';
-  mark: 'dice' | 'star' | 'heart' | 'none';
+  mark: 'dice' | 'star' | 'heart' | 'none' | 'bolt' | 'moon' | 'gem';
 }
 
-export const DOLLS: Doll[] = [
+export const STARTER_DOLLS: Doll[] = [
   { id: 'pipo', name: 'Pipo', skin: '#ffd0b0', hair: '#4a2e1c', shirt: '#ffd23a', pants: '#2f6bff', style: 'spike', eyes: 'happy', mark: 'dice' },
   { id: 'lula', name: 'Lula', skin: '#f3c3a4', hair: '#ff4d8d', shirt: '#ff4d8d', pants: '#7b4dff', style: 'bun', eyes: 'happy', mark: 'heart' },
   { id: 'nube', name: 'Nube', skin: '#ffe0c2', hair: '#7ecbff', shirt: '#2f6bff', pants: '#1a120e', style: 'puff', eyes: 'open', mark: 'star' },
@@ -24,6 +24,25 @@ export const DOLLS: Doll[] = [
   { id: 'chicle', name: 'Chicle', skin: '#f8c8b4', hair: '#ff8ac4', shirt: '#ff4d8d', pants: '#ffd23a', style: 'puff', eyes: 'wink', mark: 'dice' },
   { id: 'campeon', name: 'Campeón', skin: '#e8c0a0', hair: '#1a120e', shirt: '#1a120e', pants: '#ffd23a', style: 'crown', eyes: 'happy', mark: 'star' },
 ];
+
+export interface PassDoll extends Doll {
+  level: number;
+}
+
+export const PASS_DOLLS: PassDoll[] = [
+  { id: 'brasa', name: 'Brasa', level: 7, skin: '#e8b090', hair: '#e23b2f', shirt: '#ff6a2a', pants: '#1a120e', style: 'mohawk', eyes: 'happy', mark: 'bolt' },
+  { id: 'perla', name: 'Perla', level: 14, skin: '#ffe0c8', hair: '#f4f1ea', shirt: '#7ecbff', pants: '#1a3f8a', style: 'twin', eyes: 'open', mark: 'heart' },
+  { id: 'roble', name: 'Roble', level: 21, skin: '#d7a888', hair: '#6b3e1e', shirt: '#2ebd6a', pants: '#3a2412', style: 'braid', eyes: 'open', mark: 'none' },
+  { id: 'rayo', name: 'Rayo', level: 28, skin: '#f0c8a4', hair: '#ffd23a', shirt: '#1a120e', pants: '#ffd23a', style: 'helmet', eyes: 'wink', mark: 'bolt' },
+  { id: 'luna', name: 'Luna', level: 35, skin: '#f3d0be', hair: '#d7d0ff', shirt: '#3a1878', pants: '#120c18', style: 'long', eyes: 'open', mark: 'moon' },
+  { id: 'coral', name: 'Coral', level: 42, skin: '#f6c2ae', hair: '#ff8a6a', shirt: '#ff4d8d', pants: '#0e4a48', style: 'mask', eyes: 'happy', mark: 'none' },
+  { id: 'zafiro', name: 'Zafiro', level: 49, skin: '#e7b898', hair: '#1a3f8a', shirt: '#2f6bff', pants: '#0a1630', style: 'bob', eyes: 'open', mark: 'gem' },
+  { id: 'volcan', name: 'Volcán', level: 56, skin: '#c98868', hair: '#3a2412', shirt: '#d1253c', pants: '#1a120e', style: 'beard', eyes: 'wink', mark: 'none' },
+  { id: 'marea', name: 'Marea', level: 63, skin: '#f0c8a8', hair: '#0e6e8a', shirt: '#7ecbff', pants: '#0e4a48', style: 'cap', eyes: 'happy', mark: 'star' },
+  { id: 'trono', name: 'Trono', level: 70, skin: '#e8c0a0', hair: '#ffd23a', shirt: '#7b4dff', pants: '#ffd23a', style: 'crown', eyes: 'happy', mark: 'gem' },
+];
+
+export const DOLLS: Doll[] = [...STARTER_DOLLS, ...PASS_DOLLS];
 
 const DEFAULT_ID = 'pipo';
 
@@ -58,6 +77,18 @@ function hair(doll: Doll): string {
       return rect(4, 3, 8, 2, c) + rect(4, 5, 1, 7, c) + rect(11, 5, 1, 7, c);
     case 'crown':
       return rect(5, 1, 2, 2, '#ffd23a') + rect(9, 1, 2, 2, '#ffd23a') + rect(7, 2, 2, 1, '#ffd23a') + rect(4, 3, 8, 2, '#e0a010');
+    case 'mohawk':
+      return rect(7, 1, 2, 4, c) + rect(5, 4, 6, 2, c);
+    case 'twin':
+      return rect(2, 2, 3, 3, c) + rect(11, 2, 3, 3, c) + rect(5, 4, 6, 2, c);
+    case 'braid':
+      return rect(4, 3, 8, 2, c) + rect(11, 5, 1, 6, c) + rect(11, 11, 2, 1, c);
+    case 'helmet':
+      return rect(4, 1, 8, 5, c) + rect(3, 5, 10, 1, c);
+    case 'mask':
+      return rect(4, 3, 8, 2, c);
+    case 'beard':
+      return rect(4, 3, 8, 3, c);
     default:
       return '';
   }
@@ -74,6 +105,10 @@ function face(doll: Doll): string {
     return frame + lens + blush + smile;
   }
   const eyes = rect(6, 7, 1, 1, ink) + rect(9, 7, 1, 1, ink);
+  if (doll.style === 'beard') return eyes + blush + smile + rect(6, 10, 4, 2, doll.hair);
+  if (doll.style === 'mask') {
+    return rect(4, 6, 8, 3, '#1a120e') + rect(6, 7, 1, 1, '#ffd23a') + rect(9, 7, 1, 1, '#ffd23a') + smile;
+  }
   return eyes + blush + smile;
 }
 
@@ -81,6 +116,9 @@ function mark(doll: Doll): string {
   if (doll.mark === 'dice') return rect(7, 12, 2, 2, '#fffdf8') + rect(7, 12, 1, 1, '#1a120e');
   if (doll.mark === 'star') return rect(7, 12, 2, 2, '#ffd23a');
   if (doll.mark === 'heart') return rect(7, 12, 2, 2, '#ff4d8d');
+  if (doll.mark === 'bolt') return rect(7, 12, 1, 2, '#ffd23a') + rect(8, 13, 1, 1, '#ffd23a');
+  if (doll.mark === 'moon') return rect(7, 12, 2, 2, '#d7d0ff');
+  if (doll.mark === 'gem') return rect(8, 12, 1, 1, '#7ecbff') + rect(7, 13, 2, 1, '#7ecbff');
   return '';
 }
 

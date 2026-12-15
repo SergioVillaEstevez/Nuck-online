@@ -1,3 +1,5 @@
+import { PASS_DOLLS, STARTER_DOLLS } from './avatars';
+
 export interface ShopItem {
   id: string;
   name: string;
@@ -77,21 +79,39 @@ export const WELCOME_GEMS = 2;
 
 export interface PassTier {
   id: string;
-  games: number;
+  level: number;
   premium: boolean;
   label: string;
   coins?: number;
   gems?: number;
+  doll?: string;
 }
 
-export const TIERS: PassTier[] = [
-  { id: 'f1', games: 1, premium: false, coins: 20, label: '20 monedas' },
-  { id: 'p1', games: 1, premium: true, label: 'Dado Fiesta' },
-  { id: 'f3', games: 3, premium: false, coins: 30, label: '30 monedas' },
-  { id: 'p3', games: 3, premium: true, label: 'Tablero Confeti' },
-  { id: 'f6', games: 6, premium: false, gems: 1, label: '1 gema' },
-  { id: 'p6', games: 6, premium: true, label: 'Dado Campeón' },
-];
+export const PASS_MAX = 70;
+
+function passTiers(): PassTier[] {
+  const dollAt = new Map(PASS_DOLLS.map((doll) => [doll.level, doll]));
+  const tiers: PassTier[] = [];
+  for (let level = 1; level <= PASS_MAX; level += 1) {
+    const gem = level % 10 === 0;
+    const coins = 15 + Math.floor((level - 1) / 10) * 5;
+    tiers.push(gem
+      ? { id: `free-${level}`, level, premium: false, gems: 1, label: '1 gema' }
+      : { id: `free-${level}`, level, premium: false, coins, label: `${coins} monedas` });
+    const doll = dollAt.get(level);
+    if (doll) {
+      tiers.push({ id: `plus-${level}`, level, premium: true, doll: doll.id, label: doll.name });
+    } else if (gem) {
+      tiers.push({ id: `plus-${level}`, level, premium: true, gems: 1, label: '1 gema' });
+    } else {
+      const bonus = coins + 10;
+      tiers.push({ id: `plus-${level}`, level, premium: true, coins: bonus, label: `${bonus} monedas` });
+    }
+  }
+  return tiers;
+}
+
+export const TIERS: PassTier[] = passTiers();
 
 export interface Locker {
   coins: number;
@@ -103,6 +123,7 @@ export interface Locker {
   pass: boolean;
   passClaimed: string[];
   seasonGames: number;
+  dolls: string[];
 }
 
 const KEY = 'nuck-locker';
@@ -119,6 +140,7 @@ export function freshLocker(): Locker {
     pass: false,
     passClaimed: [],
     seasonGames: 0,
+    dolls: [],
   };
 }
 
@@ -142,6 +164,9 @@ export function loadLocker(): Locker {
     const claimed = Array.isArray(data.passClaimed)
       ? data.passClaimed.filter((id) => TIERS.some((tier) => tier.id === id))
       : [];
+    const dolls = Array.isArray(data.dolls)
+      ? data.dolls.filter((id) => PASS_DOLLS.some((doll) => doll.id === id))
+      : [];
     return {
       coins: count(data.coins, WELCOME),
       gems: count(data.gems, WELCOME_GEMS),
@@ -152,6 +177,7 @@ export function loadLocker(): Locker {
       pass: data.pass === true,
       passClaimed: claimed,
       seasonGames: count(data.seasonGames, 0),
+      dolls,
     };
   } catch {
     return freshLocker();
@@ -253,31 +279,43 @@ export function buyPass(locker: Locker): { locker: Locker; note: string } {
   for (const item of PASS_DICE) if (!dice.includes(item.id)) dice.push(item.id);
   const next: Locker = { ...locker, gems: locker.gems - PASS_PRICE, pass: true, boards, dice };
   saveLocker(next);
-  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos.' };
+  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos. Los muñecos salen al subir de nivel.' };
+}
+
+export function passLevel(locker: Locker): number {
+  return Math.min(PASS_MAX, locker.seasonGames);
+}
+
+export function dollOwned(locker: Locker, id: string): boolean {
+  if (STARTER_DOLLS.some((doll) => doll.id === id)) return true;
+  return locker.dolls.includes(id);
 }
 
 export function claimTier(locker: Locker, id: string): { locker: Locker; note: string } {
   const tier = TIERS.find((entry) => entry.id === id);
   if (!tier) return { locker, note: 'Ese premio no está.' };
   if (locker.passClaimed.includes(id)) return { locker, note: 'Ese premio ya está recogido.' };
-  if (locker.seasonGames < tier.games) return { locker, note: `Te faltan ${tier.games - locker.seasonGames} partidas.` };
+  if (locker.seasonGames < tier.level) return { locker, note: `Llegas en el nivel ${tier.level}.` };
   if (tier.premium && !locker.pass) return { locker, note: 'Ese premio es del pase.' };
-  if (!tier.coins && !tier.gems) return { locker, note: locker.pass ? 'Ese cosmético ya es tuyo.' : 'Ese premio es del pase.' };
+  if (!tier.coins && !tier.gems && !tier.doll) return { locker, note: 'Ese premio no está.' };
+  const dolls = tier.doll && !locker.dolls.includes(tier.doll) ? [...locker.dolls, tier.doll] : locker.dolls;
   const next: Locker = {
     ...locker,
     coins: locker.coins + (tier.coins ?? 0),
     gems: locker.gems + (tier.gems ?? 0),
+    dolls,
     passClaimed: [...locker.passClaimed, id],
   };
   saveLocker(next);
-  return { locker: next, note: `Premio recogido: ${tier.label}.` };
+  const note = tier.doll ? `Ya tienes a ${tier.label}. Puedes ponerlo en el perfil.` : `Premio recogido: ${tier.label}.`;
+  return { locker: next, note };
 }
 
 export function passReady(locker: Locker): boolean {
   return TIERS.some((tier) => {
     if (locker.passClaimed.includes(tier.id)) return false;
-    if (locker.seasonGames < tier.games) return false;
-    if (!tier.coins && !tier.gems) return false;
+    if (locker.seasonGames < tier.level) return false;
+    if (!tier.coins && !tier.gems && !tier.doll) return false;
     if (tier.premium && !locker.pass) return false;
     return true;
   });
