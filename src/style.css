@@ -226,6 +226,8 @@ body:has(.stage) {
 
 .party.bare::before { height: 140px; }
 
+.party:has(.lobby.home)::before { content: none; }
+
 .now-playing.sr {
   position: absolute;
   width: 1px;
