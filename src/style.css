@@ -3014,7 +3014,8 @@ body:has(.shell.retro) {
   gap: 14px 12px;
 }
 
-.lobby.home .modes .shop { grid-column: 1 / -1; }
+.lobby.home .modes .shop,
+.lobby.home .modes .pals { grid-column: 1 / -1; }
 
 .lobby.home button.mode {
   min-height: 112px;
@@ -3068,6 +3069,15 @@ body:has(.shell.retro) {
 
 .lobby.home button.mode.shop .kicker,
 .lobby.home button.mode.shop small { color: #6a4300; }
+
+.lobby.home button.mode.pals {
+  min-height: 84px;
+  background: linear-gradient(180deg, #ffb3d4 0%, #ff4d8d 48%, #d4266a 100%);
+  color: #fffdf8;
+}
+
+.lobby.home button.mode.pals .kicker,
+.lobby.home button.mode.pals small { color: rgba(255, 253, 248, .92); }
 
 .ladder {
   display: grid;

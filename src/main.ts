@@ -1681,7 +1681,7 @@ function renderPick(): string {
           <strong>Tienda</strong>
           <small>Épocas, gala y pase</small>
         </button>
-        <button type="button" class="mode shop" data-act="buddies">
+        <button type="button" class="mode pals" data-act="buddies">
           <span class="kicker">${player.friends.length} ${player.friends.length === 1 ? 'amigo' : 'amigos'}</span>
           <strong>Amigos</strong>
           <small>Códigos e invitaciones</small>
