@@ -73,6 +73,9 @@ interface Snapshot {
   seed: number | null;
   table: NuckTable | null;
   notice?: string;
+  pals?: boolean;
+  rematchHost?: boolean;
+  rematchGuest?: boolean;
   token?: string;
   role?: 'host' | 'guest';
 }
@@ -109,6 +112,9 @@ export class NuckRoom {
   guestDie = 'hueso';
   status: RoomStatus = 'lobby';
   notice = '';
+  pals = false;
+  rematchHost = false;
+  rematchGuest = false;
   table: NuckTable | null = null;
   private token = '';
   private revision = 0;
@@ -126,6 +132,26 @@ export class NuckRoom {
 
   get bothHere(): boolean {
     return !!this.hostName && this.guestName !== null && this.status === 'lobby';
+  }
+
+  get mineRematch(): boolean {
+    return this.role === 'host' ? this.rematchHost : this.rematchGuest;
+  }
+
+  get theirsRematch(): boolean {
+    return this.role === 'host' ? this.rematchGuest : this.rematchHost;
+  }
+
+  rematch(): Promise<void> {
+    if (this.closed || !this.token || !this.pals) return Promise.resolve();
+    const send = this.syncTail.then(() => api<Snapshot>({
+      method: 'POST',
+      body: JSON.stringify({ action: 'rematch', code: this.code, token: this.token }),
+    })).then((data) => {
+      this.apply(data);
+    });
+    this.syncTail = send.then(() => undefined, () => undefined);
+    return send;
   }
 
   static async host(name: string, extra: { kind?: RoomKind; partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
@@ -317,6 +343,9 @@ export class NuckRoom {
     if (isRules(data.rules)) {
       if (!(this.role === 'host' && this.rulesHold && this.rulesHold !== data.rules)) this.rules = data.rules;
     }
+    this.pals = !!data.pals;
+    this.rematchHost = !!data.rematchHost;
+    this.rematchGuest = !!data.rematchGuest;
     if (data.notice) this.notice = data.notice;
     if (data.status === 'ended') {
       this.status = 'ended';

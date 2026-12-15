@@ -2527,6 +2527,20 @@ button.sound.off::after {
   overflow: hidden;
 }
 
+.verdict button {
+  width: min(100%, 260px);
+}
+
+.verdict button.rematch {
+  background: #fff6e8;
+  color: #1a120e;
+}
+
+.verdict button.rematch:disabled {
+  opacity: 1;
+  background: #ffe7c2;
+}
+
 .verdict strong {
   font: 400 clamp(30px, 8vw, 44px)/0.95 Bungee, sans-serif;
   color: var(--paper);

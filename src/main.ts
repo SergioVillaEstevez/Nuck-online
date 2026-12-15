@@ -145,6 +145,7 @@ let metricsOpen = false;
 let meter: Gate | null = null;
 let meterNote = '';
 let rewarded = false;
+let rematchHold = false;
 let purseNote = 0;
 const SHOT_MS = 10000;
 const RANK_WAIT_MS = 9000;
@@ -508,6 +509,14 @@ function onRoom(next: NuckRoom): void {
     next.start(roomSetup(next));
   }
   if (next.status === 'playing') {
+    if (next.table && boardsClear(next.table)) {
+      rematchHold = false;
+      if (watch) {
+        watch = null;
+        clearImpact();
+        rolling = false;
+      }
+    }
     if (!paying) beginMatch();
     paying = true;
     screen = 'play';
@@ -575,12 +584,14 @@ function goPick(): void {
   screen = 'pick';
   friendOpen = '';
   noticesOpen = false;
+  rematchHold = false;
   note = '¡Elige tu mesa!';
   render();
 }
 
 function beginMatch(): void {
   rewarded = false;
+  rematchHold = false;
   purseNote = 0;
   trophyNote = '';
   cupNote = '';
@@ -2325,6 +2336,7 @@ function renderMatch(): string {
         ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
         ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
         ${endAction ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>` : `<p class="hint">${endLabel}</p>`}
+        ${rematchButton(table)}
       </div>`;
   } else if (room?.status === 'ended' && !impact) {
     well = `
@@ -2382,6 +2394,14 @@ function renderMatch(): string {
       </div>
     </div>
   `;
+}
+
+function rematchButton(table: NuckTable): string {
+  if (!room?.pals || mode !== 'online' || !table.over || table.series) return '';
+  const mine = room.mineRematch || rematchHold;
+  const wait = mine ? '' : room.theirsRematch ? '<p class="hint">Tu amigo quiere la revancha.</p>' : '';
+  const label = mine ? 'Esperando a tu amigo' : 'Revancha';
+  return `${wait}<button type="button" class="rematch" data-act="rematch" ${mine ? 'disabled' : ''}>${label}</button>`;
 }
 
 function bellButton(): string {
@@ -3095,6 +3115,16 @@ app.addEventListener('click', (event) => {
   if (act === 'join') void joinRoom();
   if (act === 'leave') leave();
   if (act === 'restart-npc') restartNpc();
+  if (act === 'rematch') {
+    if (!room || room.mineRematch || rematchHold) return;
+    rematchHold = true;
+    render();
+    void room.rematch().catch(() => {
+      rematchHold = false;
+      if (screen === 'play') render();
+    });
+    return;
+  }
   if (act === 'rules') {
     const picked = button.getAttribute('data-rules');
     if (picked && room && (picked === 'classic' || picked === 'fx' || picked === 'gold' || picked === 'king' || picked === 'hand' || picked === 'flash')) {

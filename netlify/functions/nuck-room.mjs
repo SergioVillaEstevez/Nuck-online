@@ -121,6 +121,9 @@ function publicRoom(room) {
     seed: room.seed,
     table: room.table,
     notice: room.notice || '',
+    pals: !!room.pals,
+    rematchHost: !!room.rematchHost,
+    rematchGuest: !!room.rematchGuest,
   };
 }
 
@@ -221,6 +224,9 @@ export async function handler(event) {
           seed: null,
           table: null,
           notice: '',
+          pals: clipKind(body.kind) === 'classic',
+          rematchHost: false,
+          rematchGuest: false,
           hostSeen: Date.now(),
           guestSeen: 0,
           updatedAt: Date.now(),
@@ -474,6 +480,34 @@ export async function handler(event) {
         room.table = next;
         room.revision = revision + 1;
         room.notice = '';
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, publicRoom(result.room));
+    }
+
+    if (action === 'rematch') {
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (!room.pals || room.status !== 'playing' || !room.table?.over) {
+          return { done: true, error: 409, body: { error: 'Ahora no hay revancha.', room: publicRoom(room) } };
+        }
+        if (side === 'you') room.rematchHost = true;
+        else room.rematchGuest = true;
+        if (room.rematchHost && room.rematchGuest) {
+          const seed = randomBytes(4).readUInt32BE(0) || 1;
+          const opened = tableForStart(room, seed, room.rules);
+          room.seed = seed;
+          room.rules = opened.rules;
+          room.table = opened.table;
+          room.revision = (room.revision || 0) + 1;
+          room.rematchHost = false;
+          room.rematchGuest = false;
+          room.notice = '';
+        }
         return { room };
       });
       if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
