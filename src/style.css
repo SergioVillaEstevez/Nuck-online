@@ -195,6 +195,19 @@ body:has(.stage) {
 
 .party > * { position: relative; z-index: 1; }
 
+.party.bare { padding-top: 42px; }
+
+.party.bare::before { height: 140px; }
+
+.now-playing.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
 .cup-hero {
   position: relative;
   width: 210px;
@@ -2909,7 +2922,264 @@ body:has(.shell.retro) {
   color: #06210f;
 }
 
+.ladder.road { grid-template-columns: 1fr; }
+
+.ladder.road li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.ladder.road li em {
+  font: 800 12px/1 "IBM Plex Sans", sans-serif;
+  font-style: normal;
+}
+
 .ladder.mini { margin: 0 0 8px; }
+
+.gate {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 16px 14px 14px;
+  text-align: center;
+  border: 3px solid #24160c;
+  border-radius: 18px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -8px 0 rgba(0, 0, 0, .18), 0 6px 0 #24160c;
+}
+
+.gate h2 {
+  margin: 0;
+  color: inherit;
+  font: 400 34px/0.95 Bungee, sans-serif;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+.gate p {
+  margin: 0;
+  max-width: 22rem;
+  font: 800 13px/1.3 "IBM Plex Sans", sans-serif;
+}
+
+.gate.local { background: linear-gradient(180deg, #7ecbff 0%, #2f7dff 55%, #1a56d6 100%); color: #fffdf8; }
+.gate.online { background: linear-gradient(180deg, #c4b6ff 0%, #6a4dff 55%, #3d22b0 100%); color: #fffdf8; }
+.gate.cup { background: linear-gradient(180deg, #ffb067 0%, #ff6a2a 55%, #d63a10 100%); color: #fffdf8; }
+.gate.modes { background: linear-gradient(180deg, #8ee08a 0%, #2ea84a 55%, #167a32 100%); color: #fffdf8; }
+
+.lobby.desk button.mode {
+  min-height: 92px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 3px solid #24160c;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -7px 0 rgba(0, 0, 0, .18), 0 5px 0 #24160c;
+}
+
+.lobby.desk button.mode::after { display: none; }
+
+.lobby.desk button.mode:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 2px 0 #24160c;
+}
+
+.cr-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.cr-top h2 {
+  margin: 0;
+  text-align: left;
+  color: #ffe98a;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+.cr-purse {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+
+.cr-purse span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 3px solid #1a120e;
+  background: #24160c;
+  color: #ffe98a;
+  font: 400 16px/1 Bungee, sans-serif;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .12), 0 3px 0 #1a120e;
+}
+
+.cr-purse .gem { color: #e4d4ff; }
+
+.cr-purse i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #1a120e;
+  background: #ffd23a;
+}
+
+.cr-purse .gem i { background: #b9a6ff; }
+
+.cr-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.cr-tabs button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 3px solid #1a120e;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), 0 4px 0 #1a120e;
+}
+
+.cr-tabs button strong { font: 400 13px/1 Bungee, sans-serif; }
+
+.cr-tabs button small {
+  font: 800 10px/1.15 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cr-tabs button.coins { background: linear-gradient(180deg, #ffe98a, #e39b00); color: #3a2500; }
+.cr-tabs button.gems { background: linear-gradient(180deg, #d7c4ff, #6a4dff); color: #fffdf8; }
+.cr-tabs button.gems small { color: #f3eaff; }
+.cr-tabs button.pass { background: linear-gradient(180deg, #ffd0ea, #ff4d8d); color: #1a120e; }
+
+.cr-tabs button.on {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), 0 2px 0 #1a120e;
+  outline: 3px solid #fffdf8;
+}
+
+.cr-tabs button.dot strong::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 0 0 2px #1a120e;
+  vertical-align: 1px;
+}
+
+.cr-shop h2 {
+  width: fit-content;
+  margin: 4px auto 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 3px solid #1a120e;
+  background: #ffd23a;
+  color: #1a120e;
+  text-shadow: none;
+  font-size: 14px;
+}
+
+.cr-shop .cr-top h2 {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #ffe98a;
+  text-shadow: 2px 2px 0 #1a120e;
+  font-size: 28px;
+}
+
+.cr-shop .shop-card {
+  padding: 8px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4a3424, #2a1c14);
+  color: #fff6e8;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .18), 0 5px 0 #1a120e;
+}
+
+.cr-shop .shop-card.on { outline: 3px solid #ffd23a; }
+
+.cr-shop .shop-card small { color: #e7d3bc; }
+
+.cr-shop .swatch,
+.cr-shop .shop-die {
+  width: 100%;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.cr-shop .shop-die { background: #140e0c; padding: 8px; }
+
+.cr-shop .shop-die { display: grid; place-items: center; }
+
+.cr-shop .shop-card button.price,
+.cr-shop .offer button.price {
+  background: linear-gradient(180deg, #b6f3c9, #2ea84a);
+  color: #06210f;
+  border-radius: 12px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), 0 3px 0 #145c28;
+}
+
+.cr-shop .shop-card button.price::before,
+.cr-shop .offer button.price::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 2px solid #1a120e;
+  background: #ffd23a;
+  vertical-align: -1px;
+}
+
+.cr-shop button.price.gems::before { background: #b9a6ff; }
+
+.offers { display: grid; gap: 8px; }
+
+.cr-shop .offer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 3px solid #1a120e;
+  background: linear-gradient(180deg, #3a2a6a, #241448);
+  color: #fffdf8;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .16), 0 5px 0 #1a120e;
+}
+
+.cr-shop .offer strong { display: block; font: 400 18px/1 Bungee, sans-serif; }
+
+.cr-shop .offer small { color: #e4d4ff; font: 700 12px/1.2 "IBM Plex Sans", sans-serif; }
+
+.cr-shop .offer button { min-width: 88px; }
+
+.cr-shop .pass-card {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffe56a 0%, #ff4d8d 55%, #6a4dff 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), 0 6px 0 #1a120e;
+}
+
+.cr-shop .pass-track li {
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 #1a120e;
+}
 
 .round-now {
   margin: 0;

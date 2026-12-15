@@ -972,6 +972,10 @@ function tutorialHtml(): string {
     </div>`;
 }
 
+function gate(tone: string, title: string, line: string): string {
+  return `<header class="gate ${tone}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(line)}</p></header>`;
+}
+
 function cupHtml(): string {
   return `
     <div class="cup-hero" aria-hidden="true">
@@ -989,12 +993,11 @@ function shopButton(item: ShopItem, kind: 'board' | 'die', worn: boolean, owned:
   }
   if (item.currency === 'pass') return `<button type="button" disabled>Pase</button>`;
   const purse = item.currency === 'gems' ? locker.gems : locker.coins;
-  const unit = item.currency === 'gems' ? 'gemas' : 'monedas';
   if (purse < item.price) {
     const missing = item.price - purse;
     return `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
   }
-  return `<button type="button" class="gold" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price} ${unit}</button>`;
+  return `<button type="button" class="gold price ${item.currency}" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price}</button>`;
 }
 
 function boardCard(item: ShopItem): string {
@@ -1030,12 +1033,13 @@ function keptCards(kind: 'board' | 'die', currency: 'coins' | 'gems'): string {
 
 function renderShop(): string {
   const menu = [
-    { tab: 'coins' as const, n: '01', title: 'Monedas', line: 'Épocas para empezar' },
-    { tab: 'premium' as const, n: '02', title: 'Premium', line: 'Las épocas de gala' },
-    { tab: 'pass' as const, n: '03', title: 'Pase', line: 'Temporada Fiesta' },
+    { tab: 'coins' as const, title: 'Monedas', line: 'Épocas para empezar' },
+    { tab: 'premium' as const, title: 'Premium', line: 'Las épocas de gala' },
+    { tab: 'pass' as const, title: 'Pase', line: 'Temporada Fiesta' },
   ].map((item) => {
     const dot = item.tab === 'pass' && passReady(locker) ? ' dot' : '';
-    return `<button type="button" class="${shopTab === item.tab ? 'on' : ''}${dot}" data-act="shop-tab" data-tab="${item.tab}"><em>${item.n}</em><span><strong>${item.title}</strong><small>${item.line}</small></span></button>`;
+    const tone = item.tab === 'coins' ? 'coins' : item.tab === 'premium' ? 'gems' : 'pass';
+    return `<button type="button" class="${tone}${shopTab === item.tab ? ' on' : ''}${dot}" data-act="shop-tab" data-tab="${item.tab}"><strong>${item.title}</strong><small>${item.line}</small></button>`;
   }).join('');
   let body = '';
   if (shopTab === 'coins') {
@@ -1048,9 +1052,15 @@ function renderShop(): string {
       ${keptCards('die', 'coins')}`;
   } else if (shopTab === 'premium') {
     body = `
-      <div class="gem-row">
-        <button type="button" class="gold" data-act="gem-buy" data-count="1">1 gema · ${GEM_RATE} monedas</button>
-        <button type="button" class="gold" data-act="gem-buy" data-count="3">3 gemas · ${GEM_RATE * 3} monedas</button>
+      <div class="offers">
+        <article class="offer">
+          <span><strong>1 gema</strong><small>Un dado de gala</small></span>
+          <button type="button" class="gold price coins" data-act="gem-buy" data-count="1">${GEM_RATE}</button>
+        </article>
+        <article class="offer">
+          <span><strong>3 gemas</strong><small>Un tablero de gala</small></span>
+          <button type="button" class="gold price coins" data-act="gem-buy" data-count="3">${GEM_RATE * 3}</button>
+        </article>
       </div>
       <p class="tip">Lo más vistoso está aquí: Egipto, Edo, Barroco, Art Déco y Futuro.</p>
       <h2>Tableros de gala</h2>
@@ -1092,13 +1102,16 @@ function renderShop(): string {
       <div class="shop-grid">${PASS_BOARDS.map(boardCard).join('')}${PASS_DICE.map(dieCard).join('')}</div>`;
   }
   return `
-    <section class="lobby shop">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <div class="purse-row">
-        <p class="purse"><span>Monedas</span><strong>${locker.coins}</strong></p>
-        <p class="purse gem"><span>Gemas</span><strong>${locker.gems}</strong></p>
+    <section class="lobby shop cr-shop">
+      <div class="cr-top">
+        <button type="button" class="back-party" data-act="back">← Inicio</button>
+        <h2>Tienda</h2>
+        <div class="cr-purse">
+          <span class="coin"><i aria-hidden="true"></i>${locker.coins}</span>
+          <span class="gem"><i aria-hidden="true"></i>${locker.gems}</span>
+        </div>
       </div>
-      <nav class="shop-menu" aria-label="Carta de la tienda">${menu}</nav>
+      <nav class="cr-tabs" aria-label="Carta de la tienda">${menu}</nav>
       ${body}
       <p class="tip">${escapeHtml(note)}</p>
     </section>
@@ -1249,13 +1262,9 @@ function renderPick(): string {
 
 function renderLocal(): string {
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <ul class="party-tags">
-        <li>1–6</li>
-        <li>Estrella</li>
-        <li>Calavera</li>
-      </ul>
+      ${gate('local', 'Local', 'Clásica, o con estrella y calavera.')}
       <div class="modes">
         <button type="button" class="mode machine" data-act="npc-classic">
           <span class="kicker">Dado normal</span>
@@ -1275,13 +1284,9 @@ function renderLocal(): string {
 
 function renderOnline(): string {
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <ul class="party-tags">
-        <li>Amigo</li>
-        <li>Azar</li>
-        <li>${intent === 'cup' ? 'Torneo' : intent === 'duo' ? '2 vs 2' : 'Clásica'}</li>
-      </ul>
+      ${gate('online', 'Online', intent === 'cup' ? 'Torneo. Si ganas, subes de ronda.' : intent === 'duo' ? '2 contra 2 con otra pareja.' : 'Amigo, cola o clasificación.')}
       <div class="modes">
         <button type="button" class="mode machine" data-act="friend">
           <span class="kicker">Sala</span>
@@ -1308,18 +1313,19 @@ function ladderHtml(mini = false, at = player.cupRound): string {
   const spot = Math.min(at, CUP_ROUNDS.length);
   const items = CUP_ROUNDS.map((round, index) => {
     const cls = index < spot ? 'done' : index === spot ? 'on' : '';
-    return `<li class="${cls}">${round.name}</li>`;
+    const prize = mini ? '' : `<em>+${round.prize}</em>`;
+    return `<li class="${cls}"><span>${round.name}</span>${prize}</li>`;
   }).join('');
-  return `<ol class="ladder${mini ? ' mini' : ''}" aria-label="Rondas del torneo">${items}</ol>`;
+  return `<ol class="ladder${mini ? ' mini' : ' road'}" aria-label="Rondas del torneo">${items}</ol>`;
 }
 
 function renderTournament(): string {
   const round = CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!;
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
+      ${gate('cup', 'Torneo', `Estás en ${round.name}.`)}
       ${ladderHtml()}
-      <p class="round-now">Estás en ${round.name}</p>
       <div class="modes">
         <button type="button" class="mode machine" data-act="cup-local">
           <span class="kicker">En este móvil</span>
@@ -1374,8 +1380,9 @@ function renderRanks(): string {
         </li>`).join('')}</ol>`
     : `<p class="tip">${rankTab === 'month' ? 'Este mes todavía no hay victorias.' : 'Todavía no hay victorias.'}</p>`;
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="online-back">← Online</button>
+      ${gate('online', 'Clasificación', 'Amigos, el mundo y este mes.')}
       <div class="rank-tabs" role="tablist">
         <button type="button" class="${rankTab === 'friends' ? 'on' : ''}" data-act="rank-tab" data-tab="friends">Amigos</button>
         <button type="button" class="${rankTab === 'life' ? 'on' : ''}" data-act="rank-tab" data-tab="life">General</button>
@@ -1403,13 +1410,9 @@ async function refreshRanks(): Promise<void> {
 
 function renderModes(): string {
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <ul class="party-tags">
-        <li>Estrella</li>
-        <li>1–6</li>
-        <li>Calavera</li>
-      </ul>
+      ${gate('modes', 'Modos', 'Estrella, calavera y 2 contra 2.')}
       <div class="modes">
         <button type="button" class="mode machine" data-act="mode-local">
           <span class="kicker">Un móvil</span>
@@ -1430,8 +1433,9 @@ function renderModes(): string {
 function renderDuoNames(): string {
   const online = intent === 'duo' && !duoLocal;
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="to-modes">← Modos</button>
+      ${gate('modes', '2 vs 2', online ? 'Tu pareja va en este móvil.' : 'Os pasáis el móvil.')}
       <p class="purse"><span>${online ? 'Tu equipo' : '2 vs 2'}</span><strong>${online ? 'Pareja' : 'Local'}</strong></p>
       <div class="name-grid">
         <label>Verde 1
@@ -1470,8 +1474,9 @@ function renderDuoNames(): string {
 
 function renderQueue(): string {
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="queue-stop">← Cancelar</button>
+      ${gate('online', 'Buscando', 'En cuanto haya rival, se abre la sala.')}
       <p class="purse"><span>Cola</span><strong>…</strong></p>
       <p class="tip">${escapeHtml(note)}</p>
     </section>
@@ -1484,13 +1489,9 @@ function renderFriend(): string {
       <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />
     </label>` : '';
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="to-online">${intent === 'duo' ? '← Modos' : '← Online'}</button>
-      <ul class="party-tags">
-        <li>Crea</li>
-        <li>Entra</li>
-        <li>Invita</li>
-      </ul>
+      ${gate(intent === 'duo' ? 'modes' : 'online', 'Sala', 'Crea el código o entra al de un amigo.')}
       ${partner}
       <div class="modes">
         <div class="mode-card machine">
@@ -1520,13 +1521,9 @@ function renderRoom(): string {
   if (!room) return renderFriend();
   const ready = room.bothHere && !busy;
   return `
-    <section class="lobby">
+    <section class="lobby desk">
       <button type="button" class="back-party" data-act="leave">← Salir</button>
-      <ul class="party-tags">
-        <li>Código</li>
-        <li>Enlace</li>
-        <li>WhatsApp</li>
-      </ul>
+      ${gate(room.kind === 'cup' ? 'cup' : room.kind === 'duo' ? 'modes' : 'online', 'Lobby', 'Comparte el código y elegid cómo jugar.')}
       <p class="code">${escapeHtml(room.code)}</p>
       ${room.kind === 'classic' ? (room.role === 'host' ? `
         <div class="rule-pick" role="group" aria-label="Modo de partida">
@@ -1791,6 +1788,7 @@ function shell(): string {
   const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
+  const showBrand = screen === 'pick' || retro;
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
@@ -1842,12 +1840,12 @@ function shell(): string {
                     ? renderRoom()
                     : renderMatch() || renderPick();
   return `
-    <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}">
+    <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}${showBrand ? '' : ' bare'}">
       <div class="corner">
         ${bellButton()}
         <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       </div>
-      <header class="brand">
+      ${showBrand ? `<header class="brand">
         ${retro
           ? ''
           : screen === 'shop'
@@ -1859,7 +1857,7 @@ function shell(): string {
         <h1>Nuck</h1>
         <p class="lead">${lead}</p>
         <p class="now-playing" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
-      </header>
+      </header>` : `<p class="now-playing sr" data-lobby-title>${escapeHtml(lobbyLabel())}</p>`}
       ${body}
     </div>
   `;
