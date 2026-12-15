@@ -4,6 +4,7 @@ export interface FriendCard {
   code: string;
   name: string;
   avatar: string;
+  title: string;
   played: number;
   won: number;
   lost: number;
@@ -28,8 +29,77 @@ export interface Player {
   won: number;
   lost: number;
   draws: number;
+  titles: string[];
+  title: string;
+  cupRound: number;
+  cups: number;
+  month: string;
+  monthWins: number;
   friends: FriendCard[];
   inbox: Invite[];
+}
+
+export interface RankRow {
+  code: string;
+  name: string;
+  avatar: string;
+  title: string;
+  wins: number;
+}
+
+export interface MonthReward {
+  coins: number;
+  gems: number;
+  title: string;
+  place: number;
+  month: string;
+}
+
+export const TITLES = [
+  { id: 'campeon', name: 'Campeón' },
+  { id: 'podio', name: 'Del podio' },
+] as const;
+
+export const CUP_ROUNDS = [
+  { name: 'Octavos', prize: 12 },
+  { name: 'Cuartos', prize: 20 },
+  { name: 'Semis', prize: 30 },
+  { name: 'Final', prize: 80 },
+] as const;
+
+export function titleName(id: string): string {
+  return TITLES.find((item) => item.id === id)?.name || '';
+}
+
+function lastSundayUTC(year: number, monthIndex: number): Date {
+  const last = new Date(Date.UTC(year, monthIndex + 1, 0));
+  last.setUTCDate(last.getUTCDate() - last.getUTCDay());
+  last.setUTCHours(1, 0, 0, 0);
+  return last;
+}
+
+/** Mes de juego en Europe/Madrid, con el horario de verano europeo. */
+export function monthKey(date = new Date()): string {
+  const start = lastSundayUTC(date.getUTCFullYear(), 2);
+  const end = lastSundayUTC(date.getUTCFullYear(), 9);
+  const hours = date >= start && date < end ? 2 : 1;
+  const shifted = new Date(date.getTime() + hours * 60 * 60 * 1000);
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function clipTitles(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const id of value) {
+    const clean = String(id || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (TITLES.some((item) => item.id === clean) && !out.includes(clean)) out.push(clean);
+  }
+  return out.slice(0, 8);
+}
+
+function clipTitle(value: unknown, titles: string[]): string {
+  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  return titles.includes(clean) ? clean : '';
 }
 
 export type Outcome = 'win' | 'loss' | 'draw';
@@ -62,6 +132,7 @@ function asFriend(value: unknown): FriendCard | null {
     code,
     name: clipName(card.name),
     avatar: dollId(String(card.avatar || '')),
+    title: clipTitle(card.title, clipTitles([card.title])),
     played: num(card.played),
     won: num(card.won),
     lost: num(card.lost),
@@ -102,6 +173,12 @@ function sanitize(data: Partial<Player>): Player {
     won: num(data.won),
     lost: num(data.lost),
     draws: num(data.draws),
+    titles: clipTitles(data.titles),
+    title: clipTitle(data.title, clipTitles(data.titles)),
+    cupRound: Math.min(CUP_ROUNDS.length - 1, num(data.cupRound)),
+    cups: num(data.cups),
+    month: /^\d{4}-\d{2}$/.test(String(data.month || '')) ? String(data.month) : monthKey(),
+    monthWins: num(data.monthWins),
     friends,
     inbox,
   };
@@ -134,13 +211,32 @@ export function savePlayer(player: Player): void {
 }
 
 export function rememberMatch(player: Player, outcome: Outcome): Player {
+  const month = monthKey();
+  const same = player.month === month;
   const next: Player = {
     ...player,
     played: player.played + 1,
     won: player.won + (outcome === 'win' ? 1 : 0),
     lost: player.lost + (outcome === 'loss' ? 1 : 0),
     draws: player.draws + (outcome === 'draw' ? 1 : 0),
+    month,
+    monthWins: (same ? player.monthWins : 0) + (outcome === 'win' ? 1 : 0),
   };
+  savePlayer(next);
+  return next;
+}
+
+export function earnTitle(player: Player, id: string): Player {
+  if (!TITLES.some((item) => item.id === id)) return player;
+  const titles = player.titles.includes(id) ? player.titles : [...player.titles, id];
+  const next: Player = { ...player, titles, title: player.title || id };
+  savePlayer(next);
+  return next;
+}
+
+export function equipTitle(player: Player, id: string): Player {
+  const title = id && player.titles.includes(id) ? id : '';
+  const next: Player = { ...player, title };
   savePlayer(next);
   return next;
 }
@@ -161,6 +257,8 @@ async function post(body: unknown): Promise<Record<string, unknown>> {
 function adopt(local: Player, data: Record<string, unknown>): Player {
   const friends = Array.isArray(data.friends) ? data.friends : local.friends;
   const inbox = Array.isArray(data.inbox) ? data.inbox : local.inbox;
+  const titles = clipTitles([...(local.titles || []), ...(Array.isArray(data.titles) ? data.titles : [])]);
+  const month = typeof data.month === 'string' && /^\d{4}-\d{2}$/.test(data.month) ? data.month : local.month;
   const next = sanitize({
     code: typeof data.code === 'string' ? data.code : local.code,
     token: typeof data.token === 'string' ? data.token : local.token,
@@ -170,6 +268,12 @@ function adopt(local: Player, data: Record<string, unknown>): Player {
     won: Math.max(local.won, num(data.won)),
     lost: Math.max(local.lost, num(data.lost)),
     draws: Math.max(local.draws, num(data.draws)),
+    titles,
+    title: typeof data.title === 'string' ? data.title : local.title,
+    cupRound: typeof data.cupRound === 'number' ? data.cupRound : local.cupRound,
+    cups: Math.max(local.cups, num(data.cups)),
+    month,
+    monthWins: month === local.month ? Math.max(local.monthWins, num(data.monthWins)) : num(data.monthWins),
     friends,
     inbox,
   });
@@ -188,16 +292,67 @@ function payload(player: Player, action: string, extra: Record<string, unknown> 
     won: player.won,
     lost: player.lost,
     draws: player.draws,
+    titles: player.titles,
+    title: player.title,
+    cupRound: player.cupRound,
+    cups: player.cups,
+    month: monthKey(),
+    monthWins: player.month === monthKey() ? player.monthWins : 0,
     ...extra,
+  };
+}
+
+let parked: MonthReward | null = null;
+
+export function pullReward(): MonthReward | null {
+  const reward = parked;
+  parked = null;
+  return reward;
+}
+
+function asReward(value: unknown): MonthReward | null {
+  if (!value || typeof value !== 'object') return null;
+  const card = value as Partial<MonthReward>;
+  const month = String(card.month || '');
+  if (!/^\d{4}-\d{2}$/.test(month) || !card.place) return null;
+  return {
+    coins: num(card.coins),
+    gems: num(card.gems),
+    title: String(card.title || ''),
+    place: num(card.place),
+    month,
+  };
+}
+
+function asRank(value: unknown): RankRow | null {
+  if (!value || typeof value !== 'object') return null;
+  const card = value as Partial<RankRow>;
+  const code = String(card.code || '').trim().toUpperCase();
+  if (!code) return null;
+  return {
+    code,
+    name: clipName(card.name),
+    avatar: dollId(String(card.avatar || '')),
+    title: clipTitle(card.title, clipTitles([card.title])),
+    wins: num(card.wins),
   };
 }
 
 export async function helloPlayer(player: Player): Promise<Player> {
   try {
-    return adopt(player, await post(payload(player, 'hello')));
+    const data = await post(payload(player, 'hello'));
+    parked = asReward(data.reward);
+    return adopt(player, data);
   } catch {
     return player;
   }
+}
+
+export async function loadRanks(player: Player): Promise<{ life: RankRow[]; month: RankRow[] }> {
+  const data = await post(payload(player, 'ranks'));
+  const life = Array.isArray(data.life) ? data.life.map(asRank).filter((row): row is RankRow => row !== null) : [];
+  const month = Array.isArray(data.month) ? data.month.map(asRank).filter((row): row is RankRow => row !== null) : [];
+  return { life, month };
 }
 
 export async function addFriend(player: Player, friendCode: string): Promise<{ player: Player; note: string }> {

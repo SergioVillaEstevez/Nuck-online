@@ -173,6 +173,18 @@ export function grantCoins(locker: Locker, amount: number): Locker {
   return next;
 }
 
+export function grantGems(locker: Locker, amount: number): Locker {
+  const next = { ...locker, gems: locker.gems + amount };
+  saveLocker(next);
+  return next;
+}
+
+export function ownedSkin(kind: 'board' | 'die', id: string): string {
+  const list = kind === 'board' ? ALL_BOARDS : ALL_DICE;
+  const fallback = kind === 'board' ? 'clasico' : 'hueso';
+  return list.some((item) => item.id === id) ? id : fallback;
+}
+
 export function advancePass(locker: Locker): Locker {
   const next = { ...locker, seasonGames: locker.seasonGames + 1 };
   saveLocker(next);

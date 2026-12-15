@@ -77,6 +77,38 @@ function count(value) {
   return Math.min(100000, Math.floor(n));
 }
 
+const TITLES = ['campeon', 'podio'];
+const PRIZES = [80, 60, 45, 30, 20];
+
+function lastSundayUTC(year, monthIndex) {
+  const last = new Date(Date.UTC(year, monthIndex + 1, 0));
+  last.setUTCDate(last.getUTCDate() - last.getUTCDay());
+  last.setUTCHours(1, 0, 0, 0);
+  return last;
+}
+
+function monthKey(date = new Date()) {
+  const start = lastSundayUTC(date.getUTCFullYear(), 2);
+  const end = lastSundayUTC(date.getUTCFullYear(), 9);
+  const hours = date >= start && date < end ? 2 : 1;
+  const shifted = new Date(date.getTime() + hours * 60 * 60 * 1000);
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function clipTitle(value) {
+  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  return TITLES.includes(clean) ? clean : '';
+}
+
+function clipTitles(list) {
+  const out = [];
+  for (const id of list || []) {
+    const clean = clipTitle(id);
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out.slice(0, 8);
+}
+
 function fresh(code, token, body) {
   return {
     code,
@@ -87,6 +119,13 @@ function fresh(code, token, body) {
     won: count(body?.won),
     lost: count(body?.lost),
     draws: count(body?.draws),
+    titles: clipTitles(body?.titles),
+    title: '',
+    cupRound: Math.min(3, count(body?.cupRound)),
+    cups: count(body?.cups),
+    month: monthKey(),
+    monthWins: 0,
+    claimed: '',
     friends: [],
     inbox: [],
     updatedAt: Date.now(),
@@ -126,6 +165,7 @@ async function hydrate(store, player) {
       won: other?.won || 0,
       lost: other?.lost || 0,
       draws: other?.draws || 0,
+      title: clipTitle(other?.title),
     });
   }
   return friends;
@@ -141,10 +181,89 @@ function reply(player, friends, note) {
     won: player.won || 0,
     lost: player.lost || 0,
     draws: player.draws || 0,
+    titles: clipTitles(player.titles),
+    title: clipTitle(player.title),
+    cupRound: Math.min(3, count(player.cupRound)),
+    cups: count(player.cups),
+    month: typeof player.month === 'string' ? player.month : monthKey(),
+    monthWins: count(player.monthWins),
     friends,
     inbox: sanitizeInbox(player.inbox),
     note: note || '',
   };
+}
+
+async function readBoard(store, key) {
+  const raw = await store.get(key, { type: 'json' });
+  return Array.isArray(raw) ? raw.filter((row) => row && row.code) : [];
+}
+
+function publicRank(row) {
+  return {
+    code: String(row.code || ''),
+    name: clipName(row.name),
+    avatar: clipAvatar(row.avatar),
+    title: clipTitle(row.title),
+    wins: count(row.wins),
+  };
+}
+
+async function upsertBoard(store, key, row) {
+  const board = (await readBoard(store, key)).filter((entry) => entry.code !== row.code);
+  board.push(row);
+  board.sort((a, b) => (b.wins || 0) - (a.wins || 0) || String(a.name).localeCompare(String(b.name), 'es'));
+  await store.setJSON(key, board.slice(0, 40));
+}
+
+async function touchBoards(store, player) {
+  const base = {
+    code: player.code,
+    name: player.name,
+    avatar: player.avatar || 'pipo',
+    title: clipTitle(player.title),
+  };
+  if ((player.won || 0) > 0) await upsertBoard(store, 'rank:life', { ...base, wins: player.won });
+  if ((player.monthWins || 0) > 0 && player.month) await upsertBoard(store, `rank:${player.month}`, { ...base, wins: player.monthWins });
+}
+
+async function settleMonth(store, player, body) {
+  const now = monthKey();
+  let reward = null;
+  const stored = typeof player.month === 'string' ? player.month : '';
+  if (stored && stored !== now && player.claimed !== stored) {
+    const board = await readBoard(store, `rank:${stored}`);
+    const place = board.findIndex((row) => row.code === player.code);
+    if (place >= 0 && place < 5) {
+      const titles = clipTitles([...(player.titles || []), 'podio']);
+      player.titles = titles;
+      if (!player.title) player.title = 'podio';
+      reward = {
+        coins: PRIZES[place],
+        gems: place < 3 ? 2 : 1,
+        title: 'podio',
+        place: place + 1,
+        month: stored,
+      };
+    }
+    player.claimed = stored;
+    player.monthWins = 0;
+  }
+  player.month = now;
+  if (String(body?.month || '') === now) player.monthWins = Math.max(player.monthWins || 0, count(body?.monthWins));
+  player.titles = clipTitles([...(player.titles || []), ...(Array.isArray(body?.titles) ? body.titles : [])]);
+  const wanted = clipTitle(body?.title);
+  player.title = !wanted || player.titles.includes(wanted) ? wanted : clipTitle(player.title);
+  player.cupRound = Math.min(3, count(body?.cupRound));
+  player.cups = Math.max(count(player.cups), count(body?.cups));
+  return reward;
+}
+
+async function finishHello(store, player, body) {
+  applyStats(player, body);
+  const reward = await settleMonth(store, player, body);
+  await touchBoards(store, player);
+  await writePlayer(store, player);
+  return { reward, friends: await hydrate(store, player) };
 }
 
 export async function handler(event) {
@@ -176,9 +295,8 @@ export async function handler(event) {
     if (action === 'hello') {
       const current = await own();
       if (current) {
-        applyStats(current, body);
-        await writePlayer(store, current);
-        return ok(200, reply(current, await hydrate(store, current)));
+        const done = await finishHello(store, current, body);
+        return ok(200, { ...reply(current, done.friends), reward: done.reward });
       }
       let nextCode = code && !(await readPlayer(store, code)) ? code : '';
       if (!nextCode) {
@@ -192,8 +310,8 @@ export async function handler(event) {
       }
       if (!nextCode) return ok(503, { error: 'No se pudo crear el perfil. Prueba otra vez.' });
       const created = fresh(nextCode, token && token.length >= 16 ? token : makeToken(), body);
-      await writePlayer(store, created);
-      return ok(200, reply(created, []));
+      const done = await finishHello(store, created, body);
+      return ok(200, { ...reply(created, done.friends), reward: done.reward });
     }
 
     const player = await own();
@@ -253,6 +371,13 @@ export async function handler(event) {
       friend.inbox = [invite, ...rest].slice(0, INBOX_CAP);
       await writePlayer(store, friend);
       return ok(200, reply(player, await hydrate(store, player), `Invitación enviada a ${friend.name}.`));
+    }
+
+    if (action === 'ranks') {
+      const now = monthKey();
+      const life = (await readBoard(store, 'rank:life')).map(publicRank);
+      const month = (await readBoard(store, `rank:${now}`)).map(publicRank);
+      return ok(200, { ...reply(player, await hydrate(store, player)), life, month });
     }
 
     if (action === 'drop-invite') {

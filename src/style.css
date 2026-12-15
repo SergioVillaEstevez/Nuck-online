@@ -381,6 +381,11 @@ button.mode.fx {
   color: #1a120e;
 }
 
+button.mode.ranks {
+  background: linear-gradient(135deg, #ffe07a, #ffd23a 46%, #ff8a1e);
+  color: #1a120e;
+}
+
 .name-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2803,3 +2808,186 @@ body:has(.shell.retro) {
 }
 
 .shell.retro .tip { color: #fff3c4; }
+
+.lobby.home .modes {
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+}
+
+.lobby.home .modes .shop { grid-column: 1 / -1; }
+
+.lobby.home button.mode {
+  min-height: 112px;
+  padding: 16px 12px 14px;
+  justify-items: center;
+  text-align: center;
+  border-radius: 18px;
+  border: 3px solid #24160c;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -8px 0 rgba(0, 0, 0, .18), 0 6px 0 #24160c;
+}
+
+.lobby.home button.mode::after { display: none; }
+
+.lobby.home button.mode strong { font-size: 22px; }
+
+.lobby.home button.mode:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), 0 2px 0 #24160c;
+}
+
+.lobby.home button.mode.machine {
+  background: linear-gradient(180deg, #7ecbff 0%, #2f7dff 55%, #1a56d6 100%);
+  color: #fffdf8;
+}
+
+.lobby.home button.mode.friends {
+  background: linear-gradient(180deg, #c4b6ff 0%, #6a4dff 55%, #3d22b0 100%);
+  color: #fffdf8;
+}
+
+.lobby.home button.mode.cup {
+  background: linear-gradient(180deg, #ffb067 0%, #ff6a2a 55%, #d63a10 100%);
+  color: #fffdf8;
+}
+
+.lobby.home button.mode.fx {
+  background: linear-gradient(180deg, #8ee08a 0%, #2ea84a 55%, #167a32 100%);
+  color: #fffdf8;
+}
+
+.lobby.home button.mode.machine small,
+.lobby.home button.mode.friends small,
+.lobby.home button.mode.cup small,
+.lobby.home button.mode.fx small { color: rgba(255, 253, 248, .9); }
+
+.lobby.home button.mode.shop {
+  min-height: 84px;
+  background: linear-gradient(180deg, #ffe98a 0%, #ffc107 45%, #e39b00 100%);
+  color: #3a2500;
+}
+
+.lobby.home button.mode.shop .kicker,
+.lobby.home button.mode.shop small { color: #6a4300; }
+
+.lobby.home .who-card {
+  border: 3px solid #1a120e;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #ffe7a8);
+  box-shadow: inset 0 2px 0 #fff, 0 5px 0 #1a120e;
+}
+
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ladder li {
+  margin: 0;
+  text-align: center;
+  font: 800 11px/1.2 "IBM Plex Sans", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 8px 2px;
+  border: 3px solid #1a120e;
+  background: #2a211c;
+  color: #c8b8a4;
+  border-radius: 10px;
+}
+
+.ladder li.on {
+  background: #ffd23a;
+  color: #1a120e;
+  box-shadow: 0 4px 0 #1a120e;
+}
+
+.ladder li.done {
+  background: #2ebd6a;
+  color: #06210f;
+}
+
+.ladder.mini { margin: 0 0 8px; }
+
+.round-now {
+  margin: 0;
+  text-align: center;
+  color: #ffd23a;
+  font: 800 13px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cup-rise {
+  margin: 0;
+  text-align: center;
+  color: #1a120e;
+  font: 800 14px/1.3 "IBM Plex Sans", sans-serif;
+}
+
+.player-title {
+  margin: 0;
+  color: #ffd23a;
+  font: 800 12px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.arcade .player-title { text-align: center; }
+
+.title-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.title-row button { background: #fff6e8; color: #1a120e; }
+
+.title-row button.on { background: #ffd23a; }
+
+.rank-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.rank-tabs button { background: #fff6e8; color: #1a120e; }
+
+.rank-tabs button.on { background: #ffd23a; }
+
+.rank-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-list li {
+  display: grid;
+  grid-template-columns: 28px 36px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 8px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+  border-radius: 12px;
+}
+
+.rank-list li.podium { box-shadow: 4px 4px 0 #ffd23a; }
+
+.rank-list li.me { outline: 3px solid #2ebd6a; }
+
+.rank-list b {
+  font: 400 16px/1 Bungee, sans-serif;
+  text-align: center;
+}
+
+.rank-list small {
+  display: block;
+  margin-top: 2px;
+  color: #5c4636;
+  font: 700 12px/1.2 "IBM Plex Sans", sans-serif;
+}
+
+.rank-doll .doll { width: 36px; height: 44px; }

@@ -11,16 +11,16 @@ import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSo
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
-  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, loadLocker, passReady, payout,
+  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, grantCoins, grantGems, loadLocker, ownedSkin, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
 import { DOLLS, dollById, dollSvg } from './game/avatars';
 import {
-  addFriend, dropFriend, dropInvite, helloPlayer, loadPlayer, rememberMatch, savePlayer, sendInvite,
-  type Player,
+  CUP_ROUNDS, addFriend, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
+  type Player, type RankRow,
 } from './game/player';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -107,6 +107,11 @@ let offerTutorial = localStorage.getItem('nuck-played') !== '1';
 let tutorialOpen = false;
 let locker: Locker = loadLocker();
 let player: Player = loadPlayer();
+let rankTab: 'friends' | 'life' | 'month' = 'friends';
+let rankLife: RankRow[] = [];
+let rankMonth: RankRow[] = [];
+let cupNote = '';
+let cupAt = 0;
 name = player.name;
 mates.a = player.name;
 let shopTab: ShopTab = 'coins';
@@ -145,13 +150,23 @@ function rawTable(): NuckTable | null {
   return nuckPerspective(room.table, room.side);
 }
 
+function greet(synced: Player): Player {
+  const reward = pullReward();
+  if (!reward) return synced;
+  locker = grantCoins(locker, reward.coins);
+  locker = grantGems(locker, reward.gems);
+  const line = `Top ${reward.place} de ${reward.month}: +${reward.coins} monedas, +${reward.gems} gemas y el título Del podio.`;
+  if (screen !== 'npc' && screen !== 'play') note = line;
+  return synced;
+}
+
 function saveName(): void {
   const next = name.trim() || 'Jugador';
   name = next;
   player = { ...player, name: next };
   savePlayer(player);
   void helloPlayer(player).then((synced) => {
-    player = synced;
+    player = greet(synced);
   });
 }
 
@@ -293,6 +308,8 @@ function revealAge(face: NuckFace): number {
 let paying = false;
 
 function onRoom(next: NuckRoom): void {
+  if (next.kind === 'cup') intent = 'cup';
+  else if (next.kind === 'duo') intent = 'duo';
   if (autoStart && next.role === 'host' && next.status === 'lobby' && next.bothHere) {
     autoStart = false;
     next.start(roomSetup(next));
@@ -320,6 +337,7 @@ function setRoom(next: NuckRoom | null): void {
     onRoom(next);
     render();
   }) ?? null;
+  next?.shareLook(locker.board, locker.die);
 }
 
 function clearInviteFromUrl(): void {
@@ -348,6 +366,8 @@ function goPick(): void {
 function beginMatch(): void {
   rewarded = false;
   purseNote = 0;
+  cupNote = '';
+  cupAt = Math.min(player.cupRound, CUP_ROUNDS.length - 1);
   youBag = [];
   foeBag = [];
   bagStamp = '';
@@ -390,6 +410,35 @@ function openOnline(): void {
   render();
 }
 
+function settleCup(table: NuckTable): void {
+  const index = Math.min(cupAt, CUP_ROUNDS.length - 1);
+  const round = CUP_ROUNDS[index]!;
+  if (table.draw) {
+    cupNote = `Empate en ${round.name}. Se repite la ronda.`;
+    return;
+  }
+  if (table.youWin) {
+    locker = grantCoins(locker, round.prize);
+    purseNote += round.prize;
+    if (index >= CUP_ROUNDS.length - 1) {
+      locker = grantGems(locker, 2);
+      player = earnTitle(player, 'campeon');
+      player = { ...player, cups: player.cups + 1, cupRound: 0 };
+      savePlayer(player);
+      cupNote = '¡Campeón del torneo! Título Campeón, 2 gemas y el premio de la final.';
+    } else {
+      const next = CUP_ROUNDS[index + 1]!;
+      player = { ...player, cupRound: index + 1 };
+      savePlayer(player);
+      cupNote = `Ganas ${round.name}. Subes a ${next.name}.`;
+    }
+    return;
+  }
+  player = { ...player, cupRound: 0 };
+  savePlayer(player);
+  cupNote = `Caes en ${round.name}. La próxima empiezas en octavos.`;
+}
+
 function playCupLocal(): void {
   duoLocal = false;
   intent = 'cup';
@@ -397,7 +446,7 @@ function playCupLocal(): void {
   resetVisuals();
   setRoom(null);
   mode = 'npc';
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]!, { series: { you: 0, foe: 0, need: 2 } });
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]!);
   screen = 'npc';
   note = '';
   render();
@@ -432,7 +481,7 @@ function roomSetup(found: NuckRoom): NuckSetup {
     };
     return { rules: 'fx', duo };
   }
-  if (found.kind === 'cup') return { series: { you: 0, foe: 0, need: 2 } };
+  if (found.kind === 'cup') return {};
   return found.rules === 'fx' ? { rules: 'fx' } : {};
 }
 
@@ -456,7 +505,7 @@ function beginQueue(): void {
 async function pollQueue(): Promise<void> {
   if (screen !== 'queue' || !queueTicket) return;
   try {
-    const hit = await seekMatch(mates.a.trim() || name, queueTicket, queueKind(), intent === 'duo' ? mates.b.trim() : '');
+    const hit = await seekMatch(mates.a.trim() || name, queueTicket, queueKind(), intent === 'duo' ? mates.b.trim() : '', { board: locker.board, die: locker.die });
     if (screen !== 'queue') return;
     if (hit.matched) {
       queueTicket = '';
@@ -491,7 +540,7 @@ async function createRoom(): Promise<void> {
     saveName();
     setRoom(null);
     const kind = intent === 'duo' ? 'duo' : intent === 'cup' ? 'cup' : 'classic';
-    setRoom(await NuckRoom.host(mates.a.trim() || name, { kind, partner: intent === 'duo' ? mates.b.trim() : '' }));
+    setRoom(await NuckRoom.host(mates.a.trim() || name, { kind, partner: intent === 'duo' ? mates.b.trim() : '', board: locker.board, die: locker.die }));
     screen = 'room';
     note = 'Comparte el código o mándalo por WhatsApp.';
   } catch (error) {
@@ -520,7 +569,7 @@ async function inviteFriend(code: string): Promise<void> {
     intent = 'classic';
     duoLocal = false;
     setRoom(null);
-    const hosted = await NuckRoom.host(player.name.trim() || 'Jugador');
+    const hosted = await NuckRoom.host(player.name.trim() || 'Jugador', { board: locker.board, die: locker.die });
     setRoom(hosted);
     screen = 'room';
     try {
@@ -567,7 +616,7 @@ async function joinRoom(raw = draft): Promise<void> {
     mode = 'online';
     duoLocal = false;
     setRoom(null);
-    setRoom(await NuckRoom.join(code, mates.a.trim() || name, { partner: intent === 'duo' ? mates.b.trim() : '' }));
+    setRoom(await NuckRoom.join(code, mates.a.trim() || name, { partner: intent === 'duo' ? mates.b.trim() : '', board: locker.board, die: locker.die }));
     screen = 'room';
     note = 'Dentro. Cuando estéis los dos, el anfitrión pulsa Jugar.';
     clearInviteFromUrl();
@@ -777,12 +826,24 @@ function headPop(side: NuckSide, stamp: Settle | null): string {
   return '';
 }
 
+function sideDie(side: NuckSide): string {
+  if (side === 'you') return locker.die;
+  if (mode === 'online' && room) return ownedSkin('die', room.role === 'host' ? room.guestDie : room.hostDie);
+  return '';
+}
+
+function sideBoard(side: NuckSide): string {
+  if (side === 'you') return locker.board;
+  if (mode === 'online' && room) return ownedSkin('board', room.role === 'host' ? room.guestBoard : room.hostBoard);
+  return '';
+}
+
 function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   clickable: boolean;
   open: number[];
   die: NuckFace | null;
   stamp: Settle | null;
-  skin: boolean;
+  skin: string | false;
 }): string {
   const cols = [0, 1, 2].map((col) => {
     const can = opts.clickable && opts.open.includes(col);
@@ -794,7 +855,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
         && (side === opts.stamp.actor || side === opts.stamp.victim);
       if (!face) {
         const ghost = can && opts.die !== null && nextSlot(board, col) === row;
-        return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin ? locker.die : false) : ''}</span>`;
+        return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin) : ''}</span>`;
       }
       const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
         .filter(Boolean)
@@ -802,7 +863,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       const lag = smash
         ? Math.max(0, impact?.dying.filter((hit) => hit.side === side && hit.col === col).findIndex((hit) => hit.row === row) ?? 0) * 90
         : 0;
-      return `<span class="slot filled">${dieHtml(face, fx, lag, opts.skin ? locker.die : false)}</span>`;
+      return `<span class="slot filled">${dieHtml(face, fx, lag, opts.skin)}</span>`;
     }).join('');
     const blast = !!impact?.cleared && impact.col === col && impact.dying.some((hit) => hit.side === side);
     const glow = !!impact && impact.bornSide === side && impact.bornCol === col;
@@ -835,15 +896,15 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   return `<div class="board">${cols}</div><div class="colscores">${scores}</div>`;
 }
 
-function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false): string {
+function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false, look = ''): string {
   const label = spinning ? 'Dado girando' : face === 'star' ? 'Estrella' : face === 'skull' ? 'Calavera' : face ? `Dado ${face}` : 'Dado en espera';
   if (toss) return '<div class="cube-scene quiet" aria-hidden="true"></div>';
-  const skin = dieSkinClass(locker.die);
+  const skin = look ? dieSkinClass(look) : '';
   const flat = face === 'star' || face === 'skull' || (fx && face !== null) || ((fx || reduceMotion.matches) && spinning) || (reduceMotion.matches && face !== null);
   if (flat) {
     const body = spinning || face === null
       ? '<span class="die tumble" aria-hidden="true">?</span>'
-      : dieHtml(face);
+      : dieHtml(face, '', 0, look || false);
     return `<div class="cube-scene flat ${skin}" role="img" aria-label="${label}">${body}</div>`;
   }
   const pip = isPip(face) ? face : null;
@@ -1061,6 +1122,7 @@ function renderProfile(): string {
         <p class="retro-kicker">★ Player 1 ★</p>
         <div class="arcade-frame">${dollSvg(mine.id)}</div>
         <p class="arcade-name">${escapeHtml(player.name.trim() || 'Jugador')}</p>
+        <p class="player-title">${player.title ? escapeHtml(titleName(player.title)) : 'Sin título'}</p>
         <p class="profile-code">${escapeHtml(player.code)}</p>
       </div>
       <label class="profile-name">Nombre
@@ -1074,6 +1136,11 @@ function renderProfile(): string {
         <li><strong>${player.lost}</strong><span>Derrotas</span></li>
         <li><strong>${player.draws}</strong><span>Empates</span></li>
       </ul>
+      <h2>Títulos</h2>
+      ${player.titles.length
+        ? `<div class="title-row">${player.titles.map((id) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}">${escapeHtml(titleName(id))}</button>`).join('')}<button type="button" class="${player.title ? '' : 'on'}" data-act="title" data-id="">Sin título</button></div>`
+        : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
+      <p class="tip">Torneos ganados: ${player.cups}</p>
       <h2>Tu muñeco</h2>
       <div class="doll-grid">${dolls}</div>
       <p class="tip">${escapeHtml(note)}</p>
@@ -1088,6 +1155,7 @@ function renderBuddies(): string {
         <div class="teach-card friend-sheet" data-act="friend-card" role="dialog" aria-label="${escapeAttr(open.name)}">
           <div class="arcade-frame">${dollSvg(open.avatar)}</div>
           <h2>${escapeHtml(open.name)}</h2>
+          ${open.title ? `<p class="player-title">${escapeHtml(titleName(open.title))}</p>` : ''}
           <p class="profile-code">${escapeHtml(open.code)}</p>
           <ul class="stats">
             <li><strong>${open.played}</strong><span>Partidas</span></li>
@@ -1107,7 +1175,7 @@ function renderBuddies(): string {
             <span class="friend-doll">${dollSvg(card.avatar)}</span>
             <span>
               <strong>${escapeHtml(card.name)}</strong>
-              <small>${escapeHtml(card.code)} · ${card.won} victorias · ${card.lost} derrotas</small>
+              <small>${card.title ? `${escapeHtml(titleName(card.title))} · ` : ''}${escapeHtml(card.code)} · ${card.won} ${card.won === 1 ? 'victoria' : 'victorias'} · ${card.lost} ${card.lost === 1 ? 'derrota' : 'derrotas'}</small>
             </span>
           </button>
           <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
@@ -1132,12 +1200,12 @@ function renderBuddies(): string {
 
 function renderPick(): string {
   return `
-    <section class="lobby">
+    <section class="lobby home">
       <button type="button" class="who-card" data-act="profile">
         <span class="who-doll">${dollSvg(player.avatar)}</span>
         <span>
           <strong>${escapeHtml(player.name)}</strong>
-          <small>${player.played} partidas · ${player.won} ganadas</small>
+          <small>${player.title ? `${escapeHtml(titleName(player.title))} · ` : ''}${player.played} partidas · ${player.won} ganadas</small>
         </span>
         <em>${escapeHtml(player.code)}</em>
       </button>
@@ -1158,7 +1226,7 @@ function renderPick(): string {
           <small>Jugar con amigo o buscar partida</small>
         </button>
         <button type="button" class="mode cup" data-act="tournament">
-          <span class="kicker">Al mejor de 3</span>
+          <span class="kicker">Octavos a la final</span>
           <strong>Torneo</strong>
           <small>Local u online</small>
         </button>
@@ -1225,26 +1293,38 @@ function renderOnline(): string {
           <strong>Buscar partida</strong>
           <small>${intent === 'duo' ? 'Otra pareja al azar' : 'Un rival al azar'}</small>
         </button>
+        <button type="button" class="mode ranks" data-act="ranks">
+          <span class="kicker">Victorias</span>
+          <strong>Clasificación</strong>
+          <small>Amigos, el mundo y el mes</small>
+        </button>
       </div>
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
 }
 
+function ladderHtml(mini = false, at = player.cupRound): string {
+  const spot = Math.min(at, CUP_ROUNDS.length);
+  const items = CUP_ROUNDS.map((round, index) => {
+    const cls = index < spot ? 'done' : index === spot ? 'on' : '';
+    return `<li class="${cls}">${round.name}</li>`;
+  }).join('');
+  return `<ol class="ladder${mini ? ' mini' : ''}" aria-label="Rondas del torneo">${items}</ol>`;
+}
+
 function renderTournament(): string {
+  const round = CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!;
   return `
     <section class="lobby">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <ul class="party-tags">
-        <li>Mejor de 3</li>
-        <li>Punto</li>
-        <li>Copa</li>
-      </ul>
+      ${ladderHtml()}
+      <p class="round-now">Estás en ${round.name}</p>
       <div class="modes">
         <button type="button" class="mode machine" data-act="cup-local">
           <span class="kicker">En este móvil</span>
           <strong>Local</strong>
-          <small>Enfréntate a la IA</small>
+          <small>Una partida contra la IA</small>
         </button>
         <button type="button" class="mode friends" data-act="cup-online">
           <span class="kicker">Contra alguien</span>
@@ -1252,9 +1332,73 @@ function renderTournament(): string {
           <small>Amigo o partida al azar</small>
         </button>
       </div>
-      <p class="tip">Gana quien se lleve 2 partidas. Un empate se repite.</p>
+      <p class="tip">Si ganas, subes a la siguiente ronda. La final da el título Campeón, 2 gemas y 80 monedas. Un empate se repite. Torneos ganados: ${player.cups}.</p>
     </section>
   `;
+}
+
+function friendBoard(): RankRow[] {
+  const rows: RankRow[] = [
+    { code: player.code, name: player.name || 'Tú', avatar: player.avatar, title: player.title, wins: player.won },
+    ...player.friends.map((card) => ({
+      code: card.code,
+      name: card.name,
+      avatar: card.avatar,
+      title: card.title || '',
+      wins: card.won,
+    })),
+  ];
+  rows.sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name, 'es'));
+  return rows;
+}
+
+function withMe(rows: RankRow[], wins: number): RankRow[] {
+  if (wins <= 0 || rows.some((row) => row.code === player.code)) return rows;
+  const next = [...rows, { code: player.code, name: player.name || 'Tú', avatar: player.avatar, title: player.title, wins }];
+  next.sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name, 'es'));
+  return next.slice(0, 40);
+}
+
+function renderRanks(): string {
+  const monthWins = player.month === monthKey() ? player.monthWins : 0;
+  const rows = rankTab === 'friends' ? friendBoard() : rankTab === 'life' ? withMe(rankLife, player.won) : withMe(rankMonth, monthWins);
+  const list = rows.length
+    ? `<ol class="rank-list">${rows.map((row, index) => `
+        <li class="${index < 5 ? 'podium' : ''}${row.code === player.code ? ' me' : ''}">
+          <b>${index + 1}</b>
+          <span class="rank-doll">${dollSvg(row.avatar || 'pipo')}</span>
+          <span>
+            <strong>${escapeHtml(row.name)}</strong>
+            <small>${row.title ? `${escapeHtml(titleName(row.title))} · ` : ''}${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}</small>
+          </span>
+        </li>`).join('')}</ol>`
+    : `<p class="tip">${rankTab === 'month' ? 'Este mes todavía no hay victorias.' : 'Todavía no hay victorias.'}</p>`;
+  return `
+    <section class="lobby">
+      <button type="button" class="back-party" data-act="online-back">← Online</button>
+      <div class="rank-tabs" role="tablist">
+        <button type="button" class="${rankTab === 'friends' ? 'on' : ''}" data-act="rank-tab" data-tab="friends">Amigos</button>
+        <button type="button" class="${rankTab === 'life' ? 'on' : ''}" data-act="rank-tab" data-tab="life">General</button>
+        <button type="button" class="${rankTab === 'month' ? 'on' : ''}" data-act="rank-tab" data-tab="month">Mes</button>
+      </div>
+      ${list}
+      <p class="tip">A final de mes los 5 con más victorias cobran monedas, gemas y el título Del podio.</p>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+async function refreshRanks(): Promise<void> {
+  try {
+    player = greet(await helloPlayer(player));
+    const boards = await loadRanks(player);
+    rankLife = boards.life;
+    rankMonth = boards.month;
+    if (note.startsWith('La clasificación')) note = '';
+  } catch (error) {
+    note = error instanceof Error ? error.message : 'La clasificación general necesita conexión.';
+  }
+  if (screen === 'ranks') render();
 }
 
 function renderModes(): string {
@@ -1447,7 +1591,21 @@ function renderMatch(): string {
   const champ = table.series ? seriesWinner(table) : null;
   let endAction = 'leave';
   let endLabel = 'Menú';
-  if (table.series && !champ) {
+  const rise = intent === 'cup' && table.over && !impact
+    ? (table.draw ? 'draw' : table.youWin ? (cupAt >= CUP_ROUNDS.length - 1 ? 'champ' : 'up') : 'out')
+    : '';
+  if (rise) {
+    if (mode === 'npc' && (rise === 'up' || rise === 'draw')) {
+      endAction = 'next-cup';
+      endLabel = rise === 'draw' ? 'Repetir ronda' : 'Siguiente ronda';
+    } else if (mode === 'online') {
+      endAction = 'cup-home';
+      endLabel = rise === 'champ' ? 'Al podio' : rise === 'out' ? 'Al torneo' : 'Volver al torneo';
+    } else {
+      endAction = 'cup-home';
+      endLabel = rise === 'champ' ? 'Al podio' : 'Al torneo';
+    }
+  } else if (table.series && !champ) {
     if (mode === 'online' && room?.role !== 'host') {
       endAction = '';
       endLabel = 'Esperando la siguiente…';
@@ -1472,13 +1630,16 @@ function renderMatch(): string {
       locker = advancePass(locker);
       const outcome = table.draw ? 'draw' : table.youWin ? 'win' : 'loss';
       player = rememberMatch(player, outcome);
+      if (intent === 'cup') settleCup(table);
       void helloPlayer(player).then((synced) => {
-        player = synced;
+        player = greet(synced);
       });
     }
   }
   const named = activeName(table);
-  const phase = table.series
+  const phase = intent === 'cup' && !table.over
+    ? (CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]?.name || 'Torneo')
+    : table.series
     ? `${table.series.you}–${table.series.foe}`
     : table.over && !impact
       ? 'Fin'
@@ -1512,13 +1673,13 @@ function renderMatch(): string {
           <p class="who">${live ? '<i class="now" aria-hidden="true"></i>' : ''}<span>${escapeHtml(title)}</span></p>
           <strong class="score ${headPop(side, stamp)}">${score}</strong>
         </header>
-        <div class="felt ${side === 'you' ? boardSkinClass(locker.board) : ''}">
+        <div class="felt ${boardSkinClass(sideBoard(side))}">
           ${boardHtml(side, boards[side], {
             clickable: (duoLocal ? side === table.turn : side === 'you') && canPlace,
             open: openColumns(table[side]),
             die: canPlace && isPip(table.die) ? table.die : null,
             stamp,
-            skin: side === 'you',
+            skin: sideDie(side) || false,
           })}
           ${flash}
         </div>
@@ -1539,6 +1700,7 @@ function renderMatch(): string {
         <strong>${title}</strong>
         <span>${boardScore(table.you)} — ${boardScore(table.foe)}</span>
         ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
+        ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
         ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
         ${endAction ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>` : `<p class="hint">${endLabel}</p>`}
       </div>`;
@@ -1552,7 +1714,7 @@ function renderMatch(): string {
       ? `<div class="faces">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" data-act="choose" data-face="${n}">${n}</button>`).join('')}</div>`
       : '';
     well = `
-      ${heroHtml(spinning, heroFace, toss, table.rules === 'fx')}
+      ${heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
       <p class="hint">${escapeHtml(hint)}</p>
       ${picker}
       <div class="action">${rollButton}</div>`;
@@ -1574,6 +1736,7 @@ function renderMatch(): string {
       </header>
       <p class="ticker" aria-live="polite">${escapeHtml(table.line)}</p>
       <p class="soft">${escapeHtml(table.tip)}</p>
+      ${intent === 'cup' ? ladderHtml(true, cupNote.startsWith('¡Campeón') ? CUP_ROUNDS.length : player.cupRound) : ''}
       <div class="table">
         ${lane('foe', foeLabel, foeScore, foeLive)}
         <div class="well">${well}</div>
@@ -1625,7 +1788,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
   const lead = screen === 'room'
@@ -1642,8 +1805,10 @@ function shell(): string {
         ? 'Elige un muñeco. Ese es tu retrato.'
       : screen === 'modes' || screen === 'duo-names'
         ? '2 contra 2. Estrella o calavera.'
+        : screen === 'ranks'
+          ? 'Quién lleva más victorias.'
         : screen === 'tournament'
-          ? 'Al mejor de 3.'
+          ? 'De octavos a la final.'
           : screen === 'local'
             ? 'Clásica, o con estrella y calavera.'
             : screen === 'online' || screen === 'friend' || screen === 'queue'
@@ -1657,6 +1822,8 @@ function shell(): string {
         ? renderProfile()
       : screen === 'buddies'
         ? renderBuddies()
+      : screen === 'ranks'
+        ? renderRanks()
       : screen === 'local'
         ? renderLocal()
         : screen === 'online'
@@ -1869,8 +2036,9 @@ app.addEventListener('click', (event) => {
     note = `${doll.name} es tu muñeco.`;
     render();
     void helloPlayer(player).then((synced) => {
+      const next = greet(synced);
       if (player.avatar !== doll.id) return;
-      player = { ...synced, avatar: doll.id, name: player.name };
+      player = { ...next, avatar: doll.id, name: player.name };
       savePlayer(player);
     });
     return;
@@ -1882,7 +2050,7 @@ app.addEventListener('click', (event) => {
     note = 'Agrega con el código de 6 letras, o abre a un amigo para invitarle.';
     render();
     void helloPlayer(player).then((synced) => {
-      player = synced;
+      player = greet(synced);
       if (screen === 'buddies') render();
     });
     return;
@@ -1907,7 +2075,8 @@ app.addEventListener('click', (event) => {
     render();
     if (noticesOpen) {
       void helloPlayer(player).then((synced) => {
-        player = screen === 'profile' ? { ...synced, name: player.name, avatar: player.avatar } : synced;
+        const next = greet(synced);
+        player = screen === 'profile' ? { ...next, name: player.name, avatar: player.avatar } : next;
         if (noticesOpen) render();
       });
     }
@@ -1940,8 +2109,9 @@ app.addEventListener('click', (event) => {
     render();
     const typed = player.name;
     void helloPlayer(player).then((synced) => {
-      player = { ...synced, name: typed };
-      name = typed.trim() || synced.name;
+      const next = greet(synced);
+      player = { ...next, name: typed };
+      name = typed.trim() || next.name;
       if (screen === 'profile' || screen === 'pick') render();
     });
     return;
@@ -1955,7 +2125,7 @@ app.addEventListener('click', (event) => {
     note = 'Nombre guardado.';
     render();
     void helloPlayer(player).then((synced) => {
-      player = synced;
+      player = greet(synced);
     });
     return;
   }
@@ -2012,7 +2182,7 @@ app.addEventListener('click', (event) => {
   if (act === 'online') openOnline();
   if (act === 'tournament') {
     screen = 'tournament';
-    note = 'Gana quien se lleve 2 partidas.';
+    note = 'Una partida por ronda. La final corona al campeón.';
     render();
     return;
   }
@@ -2026,7 +2196,8 @@ app.addEventListener('click', (event) => {
   if (act === 'cup-online') {
     intent = 'cup';
     screen = 'online';
-    note = 'Torneo al mejor de 3.';
+    const round = CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!;
+    note = `Torneo · ${round.name}. Si ganas, subes de ronda.`;
     render();
     return;
   }
@@ -2076,7 +2247,47 @@ app.addEventListener('click', (event) => {
     if (face >= 1 && face <= 6) chooseFace(face as NuckFace);
     return;
   }
+  if (act === 'title') {
+    player = equipTitle(player, button.getAttribute('data-id') || '');
+    note = player.title ? `Llevas ${titleName(player.title)}.` : 'Sin título equipado.';
+    render();
+    void helloPlayer(player).then((synced) => {
+      player = greet(synced);
+    });
+    return;
+  }
+  if (act === 'ranks') {
+    screen = 'ranks';
+    note = '';
+    render();
+    void refreshRanks();
+    return;
+  }
+  if (act === 'rank-tab') {
+    const tab = button.getAttribute('data-tab');
+    if (tab === 'friends' || tab === 'life' || tab === 'month') rankTab = tab;
+    render();
+    return;
+  }
+  if (act === 'online-back') {
+    screen = 'online';
+    note = intent === 'cup' ? `Torneo · ${CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!.name}.` : 'Juega con un amigo o busca un rival.';
+    render();
+    return;
+  }
+  if (act === 'cup-home') {
+    setRoom(null);
+    mode = null;
+    screen = 'tournament';
+    note = cupNote || 'Cada ronda es una partida. Si ganas, subes.';
+    render();
+    return;
+  }
   if (act === 'next-cup') {
+    if (intent === 'cup' && mode === 'npc') {
+      playCupLocal();
+      return;
+    }
     if (localPlay()) {
       if (!local?.series || seriesWinner(local)) {
         goPick();
@@ -2128,7 +2339,7 @@ app.addEventListener('click', (event) => {
 render();
 warmOffline();
 void helloPlayer(player).then((synced) => {
-  player = synced;
+  player = greet(synced);
   name = player.name;
   mates.a = player.name;
   if ((screen === 'pick' || screen === 'profile' || screen === 'buddies') && intro !== 'on') render();
@@ -2138,7 +2349,8 @@ window.setInterval(() => {
   if (document.hidden || intro === 'on' || screen === 'npc' || screen === 'play') return;
   void helloPlayer(player).then((synced) => {
     const before = player.inbox.map((invite) => invite.id).join();
-    player = screen === 'profile' ? { ...synced, name: player.name, avatar: player.avatar } : synced;
+    const next = greet(synced);
+    player = screen === 'profile' ? { ...next, name: player.name, avatar: player.avatar } : next;
     if (screen !== 'profile') {
       name = player.name;
       mates.a = player.name;

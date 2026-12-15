@@ -1,6 +1,7 @@
 import {
   applyNuckMove, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
+import { ownedSkin } from './shop';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
 
@@ -33,6 +34,10 @@ interface Snapshot {
   guestPartner?: string;
   kind?: 'classic' | 'duo' | 'cup';
   rules?: 'classic' | 'fx';
+  hostBoard?: string;
+  hostDie?: string;
+  guestBoard?: string;
+  guestDie?: string;
   status: RoomStatus;
   revision: number;
   seed: number | null;
@@ -68,6 +73,10 @@ export class NuckRoom {
   guestPartner = '';
   kind: 'classic' | 'duo' | 'cup' = 'classic';
   rules: 'classic' | 'fx' = 'classic';
+  hostBoard = 'clasico';
+  hostDie = 'hueso';
+  guestBoard = 'clasico';
+  guestDie = 'hueso';
   status: RoomStatus = 'lobby';
   notice = '';
   table: NuckTable | null = null;
@@ -88,8 +97,8 @@ export class NuckRoom {
     return !!this.hostName && this.guestName !== null && this.status === 'lobby';
   }
 
-  static async host(name: string, extra: { kind?: 'classic' | 'duo' | 'cup'; partner?: string } = {}): Promise<NuckRoom> {
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name, kind: extra.kind, partner: extra.partner }) });
+  static async host(name: string, extra: { kind?: 'classic' | 'duo' | 'cup'; partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name, kind: extra.kind, partner: extra.partner, board: extra.board, die: extra.die }) });
     if (!data.token || !data.code) throw new Error('No se pudo crear la sala.');
     const room = new NuckRoom('host', data.code);
     room.token = data.token;
@@ -99,10 +108,10 @@ export class NuckRoom {
     return room;
   }
 
-  static async join(raw: string, name: string, extra: { partner?: string } = {}): Promise<NuckRoom> {
+  static async join(raw: string, name: string, extra: { partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
     const code = normalizeRoomCode(raw);
     if (!code) throw new Error('El código de sala debe tener 5 letras o números.');
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', code, name, partner: extra.partner }) });
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', code, name, partner: extra.partner, board: extra.board, die: extra.die }) });
     if (!data.token) throw new Error('No se pudo entrar en la sala.');
     const room = new NuckRoom('guest', code);
     room.token = data.token;
@@ -159,7 +168,7 @@ export class NuckRoom {
     this.emit();
     void api<Snapshot>({
       method: 'POST',
-      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table, rules: this.rules }),
+      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table, rules: this.rules, board: this.hostBoard, die: this.hostDie }),
     }).then((data) => this.apply(data)).catch((error) => {
       if (this.closed) return;
       this.status = 'lobby';
@@ -192,6 +201,23 @@ export class NuckRoom {
       }
     });
     return true;
+  }
+
+  shareLook(board: string, die: string): void {
+    if (this.closed || !this.token) return;
+    const safeBoard = ownedSkin('board', board);
+    const safeDie = ownedSkin('die', die);
+    if (this.role === 'host') {
+      this.hostBoard = safeBoard;
+      this.hostDie = safeDie;
+    } else {
+      this.guestBoard = safeBoard;
+      this.guestDie = safeDie;
+    }
+    void api<Snapshot>({
+      method: 'POST',
+      body: JSON.stringify({ action: 'look', code: this.code, token: this.token, board: safeBoard, die: safeDie }),
+    }).then((data) => this.apply(data)).catch(() => undefined);
   }
 
   close(): void {
@@ -232,6 +258,10 @@ export class NuckRoom {
     this.guestName = data.guestName;
     this.guestPartner = data.guestPartner || '';
     this.kind = data.kind || 'classic';
+    this.hostBoard = ownedSkin('board', data.hostBoard || 'clasico');
+    this.hostDie = ownedSkin('die', data.hostDie || 'hueso');
+    this.guestBoard = ownedSkin('board', data.guestBoard || 'clasico');
+    this.guestDie = ownedSkin('die', data.guestDie || 'hueso');
     if (data.rules === 'fx' || data.rules === 'classic') {
       if (!(this.role === 'host' && this.rulesHold && this.rulesHold !== data.rules)) this.rules = data.rules;
     }
@@ -304,10 +334,10 @@ export interface QueueHit {
   role?: 'host' | 'guest';
 }
 
-export async function seekMatch(name: string, ticket: string, kind: 'classic' | 'duo' | 'cup', partner = ''): Promise<QueueHit> {
+export async function seekMatch(name: string, ticket: string, kind: 'classic' | 'duo' | 'cup', partner = '', look: { board?: string; die?: string } = {}): Promise<QueueHit> {
   return api<QueueHit>({
     method: 'POST',
-    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner }),
+    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner, board: look.board, die: look.die }),
   });
 }
 

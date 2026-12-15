@@ -33,6 +33,11 @@ function normalizeCode(raw) {
   return clean;
 }
 
+function clipSkin(value, fallback) {
+  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16);
+  return clean || fallback;
+}
+
 function clipName(name, fallback) {
   const clean = String(name || '').trim().slice(0, 24);
   return clean || fallback;
@@ -47,6 +52,10 @@ function publicRoom(room) {
     guestPartner: room.guestPartner || '',
     kind: room.kind || 'classic',
     rules: room.rules === 'fx' ? 'fx' : 'classic',
+    hostBoard: clipSkin(room.hostBoard, 'clasico'),
+    hostDie: clipSkin(room.hostDie, 'hueso'),
+    guestBoard: clipSkin(room.guestBoard, 'clasico'),
+    guestDie: clipSkin(room.guestDie, 'hueso'),
     status: room.status,
     revision: room.revision,
     seed: room.seed,
@@ -144,6 +153,10 @@ export async function handler(event) {
           guestToken: null,
           status: 'lobby',
           rules: 'classic',
+          hostBoard: clipSkin(body.board, 'clasico'),
+          hostDie: clipSkin(body.die, 'hueso'),
+          guestBoard: 'clasico',
+          guestDie: 'hueso',
           revision: 0,
           seed: null,
           table: null,
@@ -169,6 +182,8 @@ export async function handler(event) {
         if (room.guestToken) return { done: true, error: 409, body: { error: 'La sala ya tiene invitado.' } };
         room.guestName = clipName(body.name, 'Invitado');
         room.guestPartner = clipName(body.partner, '');
+        room.guestBoard = clipSkin(body.board, 'clasico');
+        room.guestDie = clipSkin(body.die, 'hueso');
         room.guestToken = guestToken;
         room.guestSeen = Date.now();
         room.notice = '';
@@ -212,6 +227,10 @@ export async function handler(event) {
           guestToken,
           status: 'lobby',
           rules: 'classic',
+          hostBoard: clipSkin(other.board, 'clasico'),
+          hostDie: clipSkin(other.die, 'hueso'),
+          guestBoard: clipSkin(body.board, 'clasico'),
+          guestDie: clipSkin(body.die, 'hueso'),
           revision: 0,
           seed: null,
           table: null,
@@ -234,6 +253,8 @@ export async function handler(event) {
           ticket,
           name: clipName(body.name, 'Jugador'),
           partner: clipName(body.partner, ''),
+          board: clipSkin(body.board, 'clasico'),
+          die: clipSkin(body.die, 'hueso'),
           token: makeToken(),
           at: Date.now(),
         }]);
@@ -263,6 +284,27 @@ export async function handler(event) {
       return ok(200, publicRoom(result.room));
     }
 
+    if (action === 'look') {
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (side === 'you') {
+          room.hostBoard = clipSkin(body.board, 'clasico');
+          room.hostDie = clipSkin(body.die, 'hueso');
+          room.hostSeen = Date.now();
+        } else {
+          room.guestBoard = clipSkin(body.board, 'clasico');
+          room.guestDie = clipSkin(body.die, 'hueso');
+          room.guestSeen = Date.now();
+        }
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, publicRoom(result.room));
+    }
+
     if (action === 'leave') {
       const result = await updateRoom(store, code, (room) => {
         const side = sideFor(room, token);
@@ -271,6 +313,8 @@ export async function handler(event) {
         room.guestName = null;
         room.guestToken = null;
         room.guestPartner = '';
+        room.guestBoard = 'clasico';
+        room.guestDie = 'hueso';
         room.guestSeen = 0;
         if (room.status === 'playing') {
           room.status = 'ended';
@@ -303,6 +347,8 @@ export async function handler(event) {
         if (!room.guestToken || !room.guestName) return { done: true, error: 409, body: { error: 'Falta el invitado.' } };
         const picked = body.rules === 'fx' ? 'fx' : body.rules === 'classic' ? 'classic' : (room.rules === 'fx' ? 'fx' : 'classic');
         room.hostSeen = Date.now();
+        room.hostBoard = clipSkin(body.board, room.hostBoard || 'clasico');
+        room.hostDie = clipSkin(body.die, room.hostDie || 'hueso');
         room.seed = seed;
         room.status = 'playing';
         room.revision = 0;
