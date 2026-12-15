@@ -9,6 +9,7 @@ export interface FriendCard {
   won: number;
   lost: number;
   draws: number;
+  trophies: number;
 }
 
 export interface Invite {
@@ -35,6 +36,7 @@ export interface Player {
   cups: number;
   month: string;
   monthWins: number;
+  trophies: number;
   friends: FriendCard[];
   inbox: Invite[];
 }
@@ -45,6 +47,7 @@ export interface RankRow {
   avatar: string;
   title: string;
   wins: number;
+  trophies: number;
 }
 
 export interface MonthReward {
@@ -137,6 +140,7 @@ function asFriend(value: unknown): FriendCard | null {
     won: num(card.won),
     lost: num(card.lost),
     draws: num(card.draws),
+    trophies: num(card.trophies),
   };
 }
 
@@ -179,6 +183,7 @@ function sanitize(data: Partial<Player>): Player {
     cups: num(data.cups),
     month: /^\d{4}-\d{2}$/.test(String(data.month || '')) ? String(data.month) : monthKey(),
     monthWins: num(data.monthWins),
+    trophies: num(data.trophies),
     friends,
     inbox,
   };
@@ -222,6 +227,14 @@ export function rememberMatch(player: Player, outcome: Outcome): Player {
     month,
     monthWins: (same ? player.monthWins : 0) + (outcome === 'win' ? 1 : 0),
   };
+  savePlayer(next);
+  return next;
+}
+
+/** Victoria +3, derrota −1, empate 0. Nunca baja de 0. */
+export function applyTrophies(player: Player, outcome: Outcome): Player {
+  const delta = outcome === 'win' ? 3 : outcome === 'loss' ? -1 : 0;
+  const next: Player = { ...player, trophies: Math.max(0, player.trophies + delta) };
   savePlayer(next);
   return next;
 }
@@ -274,6 +287,7 @@ function adopt(local: Player, data: Record<string, unknown>): Player {
     cups: Math.max(local.cups, num(data.cups)),
     month,
     monthWins: month === local.month ? Math.max(local.monthWins, num(data.monthWins)) : num(data.monthWins),
+    trophies: typeof data.trophies === 'number' ? num(data.trophies) : local.trophies,
     friends,
     inbox,
   });
@@ -298,6 +312,7 @@ function payload(player: Player, action: string, extra: Record<string, unknown> 
     cups: player.cups,
     month: monthKey(),
     monthWins: player.month === monthKey() ? player.monthWins : 0,
+    trophies: player.trophies,
     ...extra,
   };
 }
@@ -335,6 +350,7 @@ function asRank(value: unknown): RankRow | null {
     avatar: dollId(String(card.avatar || '')),
     title: clipTitle(card.title, clipTitles([card.title])),
     wins: num(card.wins),
+    trophies: num(card.trophies),
   };
 }
 
@@ -348,11 +364,12 @@ export async function helloPlayer(player: Player): Promise<Player> {
   }
 }
 
-export async function loadRanks(player: Player): Promise<{ life: RankRow[]; month: RankRow[] }> {
+export async function loadRanks(player: Player): Promise<{ life: RankRow[]; month: RankRow[]; trophies: RankRow[] }> {
   const data = await post(payload(player, 'ranks'));
   const life = Array.isArray(data.life) ? data.life.map(asRank).filter((row): row is RankRow => row !== null) : [];
   const month = Array.isArray(data.month) ? data.month.map(asRank).filter((row): row is RankRow => row !== null) : [];
-  return { life, month };
+  const trophies = Array.isArray(data.trophies) ? data.trophies.map(asRank).filter((row): row is RankRow => row !== null) : [];
+  return { life, month, trophies };
 }
 
 export async function addFriend(player: Player, friendCode: string): Promise<{ player: Player; note: string }> {

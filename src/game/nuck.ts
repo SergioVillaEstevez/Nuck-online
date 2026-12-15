@@ -31,6 +31,9 @@ export function rulesFace(rules: NuckRules): NuckFace {
   const index = MODE_POOL.indexOf(rules);
   return ((index < 0 ? 0 : index) + 1) as NuckFace;
 }
+/** soft = muy fácil, easy = fácil, hard = difícil, brutal = muy difícil. */
+export type CpuLevel = 'soft' | 'easy' | 'hard' | 'brutal';
+
 export type NuckSide = 'you' | 'foe';
 export type NuckColumn = [NuckFace | null, NuckFace | null, NuckFace | null];
 export type NuckBoard = [NuckColumn, NuckColumn, NuckColumn];
@@ -358,9 +361,25 @@ export function keepDie(table: NuckTable, index: 0 | 1): NuckTable {
   return setNuckDie({ ...table, offer: null }, face);
 }
 
-/** Qué dado se queda el rival en el modo mano. */
-export function foeKeepIndex(table: NuckTable): 0 | 1 {
+function sway(seed: number, salt: number): number {
+  let x = (seed ^ salt) >>> 0;
+  x ^= x << 13;
+  x >>>= 0;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  return x >>> 0;
+}
+
+function filledDice(table: NuckTable): number {
+  return table.you.flat().filter(Boolean).length + table.foe.flat().filter(Boolean).length;
+}
+
+/** Qué dado se queda el rival en el modo mano. El dado ya salió al azar. */
+export function foeKeepIndex(table: NuckTable, level: CpuLevel = 'hard'): 0 | 1 {
   if (!table.offer) return 0;
+  const roll = sway(table.rng, filledDice(table) * 19 + 3);
+  if (level === 'soft') return (roll % 2) as 0 | 1;
+  if (level === 'easy' && roll % 2 === 0) return ((roll >>> 3) % 2) as 0 | 1;
   let best: 0 | 1 = 0;
   let bestScore = -Infinity;
   for (const index of [0, 1] as const) {
@@ -447,18 +466,24 @@ export function finish(table: NuckTable): NuckTable {
   };
 }
 
-export function foeNuckPick(table: NuckTable): number {
+export function foeNuckPick(table: NuckTable, level: CpuLevel = 'hard', legend = false): number {
   const die = table.die;
   if (!isPip(die)) return 0;
   const options = openColumns(table.foe, table.rules);
   if (!options.length) return 0;
-  let best = options[0];
+  const roll = sway(table.rng, filledDice(table) * 131 + die * 17);
+  if (level === 'soft' && roll % 5 < 3) return options[roll % options.length]!;
+  if (level === 'easy' && roll % 4 === 0) return options[roll % options.length]!;
+  const clearW = legend ? 18 : level === 'brutal' ? 12 : level === 'hard' ? 8 : 4;
+  const oppW = legend ? 6 : level === 'brutal' ? 4 : level === 'hard' ? 2 : 1;
+  let best = options[0]!;
   let bestScore = -Infinity;
   for (const col of options) {
     const trial = placeNuck(table, col);
     const cleared = trial.last?.cleared ?? 0;
     const scored = scoreBoards(trial.rules, trial.gold, trial.you, trial.foe);
-    const score = scored.foe * 3 + cleared * die * 8 - scored.you * 2 + ((table.rng + col * 17) % 5);
+    const wobble = level === 'hard' && !legend ? (table.rng + col * 17) % 5 : 0;
+    const score = scored.foe * 3 + cleared * die * clearW - scored.you * oppW + wobble;
     if (score > bestScore) {
       bestScore = score;
       best = col;
@@ -467,10 +492,12 @@ export function foeNuckPick(table: NuckTable): number {
   return best;
 }
 
-/** Cara que más le conviene al rival cuando saca estrella. */
-export function foeBestFace(table: NuckTable): NuckFace {
+/** Cara que más le conviene al rival cuando saca estrella. El dado sigue saliendo al azar. */
+export function foeBestFace(table: NuckTable, level: CpuLevel = 'hard'): NuckFace {
   const options = openColumns(table.foe, table.rules);
   if (!options.length) return 1;
+  const roll = sway(table.rng, filledDice(table) * 41 + 7);
+  if (level === 'soft' || (level === 'easy' && roll % 2 === 0)) return ((roll % 6) + 1) as NuckFace;
   let best: NuckFace = 1;
   let bestScore = -Infinity;
   for (const face of [1, 2, 3, 4, 5, 6] as NuckFace[]) {

@@ -123,6 +123,7 @@ function fresh(code, token, body) {
     title: '',
     cupRound: Math.min(3, count(body?.cupRound)),
     cups: count(body?.cups),
+    trophies: count(body?.trophies),
     month: monthKey(),
     monthWins: 0,
     claimed: '',
@@ -139,6 +140,7 @@ function applyStats(player, body) {
   player.won = Math.max(player.won || 0, count(body?.won));
   player.lost = Math.max(player.lost || 0, count(body?.lost));
   player.draws = Math.max(player.draws || 0, count(body?.draws));
+  if (body && Object.prototype.hasOwnProperty.call(body, 'trophies')) player.trophies = count(body.trophies);
   player.updatedAt = Date.now();
 }
 
@@ -165,6 +167,7 @@ async function hydrate(store, player) {
       won: other?.won || 0,
       lost: other?.lost || 0,
       draws: other?.draws || 0,
+      trophies: count(other?.trophies),
       title: clipTitle(other?.title),
     });
   }
@@ -187,6 +190,7 @@ function reply(player, friends, note) {
     cups: count(player.cups),
     month: typeof player.month === 'string' ? player.month : monthKey(),
     monthWins: count(player.monthWins),
+    trophies: count(player.trophies),
     friends,
     inbox: sanitizeInbox(player.inbox),
     note: note || '',
@@ -205,13 +209,17 @@ function publicRank(row) {
     avatar: clipAvatar(row.avatar),
     title: clipTitle(row.title),
     wins: count(row.wins),
+    trophies: count(row.trophies),
   };
 }
 
-async function upsertBoard(store, key, row) {
+async function upsertBoard(store, key, row, byTrophies = false) {
   const board = (await readBoard(store, key)).filter((entry) => entry.code !== row.code);
   board.push(row);
-  board.sort((a, b) => (b.wins || 0) - (a.wins || 0) || String(a.name).localeCompare(String(b.name), 'es'));
+  board.sort((a, b) => {
+    const score = byTrophies ? (b.trophies || 0) - (a.trophies || 0) : (b.wins || 0) - (a.wins || 0);
+    return score || String(a.name).localeCompare(String(b.name), 'es');
+  });
   await store.setJSON(key, board.slice(0, 40));
 }
 
@@ -222,8 +230,10 @@ async function touchBoards(store, player) {
     avatar: player.avatar || 'pipo',
     title: clipTitle(player.title),
   };
-  if ((player.won || 0) > 0) await upsertBoard(store, 'rank:life', { ...base, wins: player.won });
-  if ((player.monthWins || 0) > 0 && player.month) await upsertBoard(store, `rank:${player.month}`, { ...base, wins: player.monthWins });
+  const row = { ...base, wins: player.won || 0, trophies: count(player.trophies) };
+  if ((player.won || 0) > 0) await upsertBoard(store, 'rank:life', row);
+  if ((player.monthWins || 0) > 0 && player.month) await upsertBoard(store, `rank:${player.month}`, { ...base, wins: player.monthWins, trophies: count(player.trophies) });
+  if ((player.played || 0) > 0 || (player.trophies || 0) > 0) await upsertBoard(store, 'rank:trophies', row, true);
 }
 
 async function settleMonth(store, player, body) {
@@ -377,7 +387,8 @@ export async function handler(event) {
       const now = monthKey();
       const life = (await readBoard(store, 'rank:life')).map(publicRank);
       const month = (await readBoard(store, `rank:${now}`)).map(publicRank);
-      return ok(200, { ...reply(player, await hydrate(store, player)), life, month });
+      const trophies = (await readBoard(store, 'rank:trophies')).map(publicRank);
+      return ok(200, { ...reply(player, await hydrate(store, player)), life, month, trophies });
     }
 
     if (action === 'drop-invite') {

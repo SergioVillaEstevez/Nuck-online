@@ -49,6 +49,22 @@ function clipRules(value) {
   return RULES.includes(value) ? value : 'classic';
 }
 
+function clipKind(value) {
+  if (value === 'duo' || value === 'cup' || value === 'wild' || value === 'rank') return value;
+  return 'classic';
+}
+
+/** Misma tabla que src/game/ranks.ts. De 0 a 50 Plástico, de 50 en 50 hasta Plata, luego de 100 en 100. */
+const RANK_MIN = [0, 50, 100, 150, 200, 300, 400, 500, 600, 700];
+
+function rankBand(trophies) {
+  const raw = Number(trophies);
+  const n = Number.isFinite(raw) && raw > 0 ? Math.min(100000, Math.floor(raw)) : 0;
+  let index = 0;
+  for (let i = 0; i < RANK_MIN.length; i += 1) if (n >= RANK_MIN[i]) index = i;
+  return index;
+}
+
 function publicRoom(room) {
   return {
     code: room.code,
@@ -150,7 +166,7 @@ export async function handler(event) {
         if (existing) continue;
         const room = {
           code,
-          kind: body.kind === 'duo' ? 'duo' : body.kind === 'cup' ? 'cup' : 'classic',
+          kind: clipKind(body.kind),
           hostName: clipName(body.name, 'Anfitrión'),
           hostPartner: clipName(body.partner, ''),
           hostToken: makeToken(),
@@ -202,7 +218,7 @@ export async function handler(event) {
     }
 
     if (action === 'queue' || action === 'queue-cancel') {
-      const kind = body.kind === 'duo' ? 'duo' : body.kind === 'cup' ? 'cup' : 'classic';
+      const kind = clipKind(body.kind);
       const key = `queue:${kind}`;
       const ticket = String(body.ticket || '').slice(0, 80);
       if (!ticket) return ok(400, { error: 'Falta el turno de la cola.' });
@@ -217,7 +233,23 @@ export async function handler(event) {
         await store.setJSON(key, { waiters: fresh.filter((waiter) => waiter.ticket !== ticket), stamp: (current.stamp || 0) + 1 });
         return ok(200, { matched: true, ...mine.room });
       }
-      const other = fresh.find((waiter) => waiter.ticket !== ticket && !waiter.room);
+      let other = null;
+      if (kind === 'rank') {
+        const mineBand = rankBand(body.trophies);
+        let gap = 99;
+        for (const waiter of fresh) {
+          if (waiter.ticket === ticket || waiter.room) continue;
+          const band = rankBand(waiter.trophies);
+          if (band > mineBand) continue;
+          const distance = mineBand - band;
+          if (distance < gap) {
+            gap = distance;
+            other = waiter;
+          }
+        }
+      } else {
+        other = fresh.find((waiter) => waiter.ticket !== ticket && !waiter.room) || null;
+      }
       if (other) {
         const code = makeCode();
         const hostToken = other.token;
@@ -253,6 +285,10 @@ export async function handler(event) {
         await store.setJSON(key, { waiters: rest, stamp: (current.stamp || 0) + 1 });
         return ok(200, { matched: true, code, token: guestToken, role: 'guest' });
       }
+      if (mine && !mine.room) {
+        mine.trophies = Math.max(0, Math.min(100000, Math.floor(Number(body.trophies) || 0)));
+        mine.at = Date.now();
+      }
       const waiters = mine
         ? fresh
         : fresh.concat([{
@@ -262,6 +298,7 @@ export async function handler(event) {
           board: clipSkin(body.board, 'clasico'),
           die: clipSkin(body.die, 'hueso'),
           token: makeToken(),
+          trophies: Math.max(0, Math.min(100000, Math.floor(Number(body.trophies) || 0))),
           at: Date.now(),
         }]);
       await store.setJSON(key, { waiters, stamp: (current.stamp || 0) + 1 });
@@ -360,7 +397,7 @@ export async function handler(event) {
         room.revision = 0;
         room.table = body.table ?? null;
         const kind = room.kind || 'classic';
-        if (kind === 'classic' || kind === 'cup') {
+        if (kind === 'classic' || kind === 'cup' || kind === 'wild' || kind === 'rank') {
           room.rules = picked;
           if (room.table && typeof room.table === 'object') room.table = { ...room.table, rules: picked };
         }

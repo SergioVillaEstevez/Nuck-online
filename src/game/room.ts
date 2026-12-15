@@ -4,6 +4,7 @@ import {
 import { ownedSkin } from './shop';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
+export type RoomKind = 'classic' | 'duo' | 'cup' | 'wild' | 'rank';
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
@@ -32,7 +33,7 @@ interface Snapshot {
   hostPartner?: string;
   guestName: string | null;
   guestPartner?: string;
-  kind?: 'classic' | 'duo' | 'cup';
+  kind?: RoomKind;
   rules?: NuckRules;
   hostBoard?: string;
   hostDie?: string;
@@ -71,7 +72,7 @@ export class NuckRoom {
   hostPartner = '';
   guestName: string | null = null;
   guestPartner = '';
-  kind: 'classic' | 'duo' | 'cup' = 'classic';
+  kind: RoomKind = 'classic';
   rules: NuckRules = 'classic';
   hostBoard = 'clasico';
   hostDie = 'hueso';
@@ -97,7 +98,7 @@ export class NuckRoom {
     return !!this.hostName && this.guestName !== null && this.status === 'lobby';
   }
 
-  static async host(name: string, extra: { kind?: 'classic' | 'duo' | 'cup'; partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
+  static async host(name: string, extra: { kind?: RoomKind; partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
     const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name, kind: extra.kind, partner: extra.partner, board: extra.board, die: extra.die }) });
     if (!data.token || !data.code) throw new Error('No se pudo crear la sala.');
     const room = new NuckRoom('host', data.code);
@@ -160,8 +161,9 @@ export class NuckRoom {
   start(setup: NuckSetup = {}): boolean {
     if (this.role !== 'host' || this.status !== 'lobby' || !this.bothHere || this.closed) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const rules = this.kind === 'cup' ? rulesFromSeed(seed) : (setup.rules ?? this.rules);
-    if (this.kind === 'cup') this.rules = rules;
+    const rolled = this.kind === 'cup' || this.kind === 'wild';
+    const rules = rolled ? rulesFromSeed(seed) : this.kind === 'rank' ? 'classic' : (setup.rules ?? this.rules);
+    if (rolled || this.kind === 'rank') this.rules = rules;
     const table = newNuck(seed, { ...setup, rules });
     this.revision = 0;
     this.table = table;
@@ -259,7 +261,7 @@ export class NuckRoom {
     this.hostPartner = data.hostPartner || '';
     this.guestName = data.guestName;
     this.guestPartner = data.guestPartner || '';
-    this.kind = data.kind || 'classic';
+    this.kind = data.kind === 'duo' || data.kind === 'cup' || data.kind === 'wild' || data.kind === 'rank' ? data.kind : 'classic';
     this.hostBoard = ownedSkin('board', data.hostBoard || 'clasico');
     this.hostDie = ownedSkin('die', data.hostDie || 'hueso');
     this.guestBoard = ownedSkin('board', data.guestBoard || 'clasico');
@@ -344,14 +346,14 @@ export interface QueueHit {
   role?: 'host' | 'guest';
 }
 
-export async function seekMatch(name: string, ticket: string, kind: 'classic' | 'duo' | 'cup', partner = '', look: { board?: string; die?: string } = {}): Promise<QueueHit> {
+export async function seekMatch(name: string, ticket: string, kind: RoomKind, partner = '', look: { board?: string; die?: string; trophies?: number } = {}): Promise<QueueHit> {
   return api<QueueHit>({
     method: 'POST',
-    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner, board: look.board, die: look.die }),
+    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner, board: look.board, die: look.die, trophies: look.trophies || 0 }),
   });
 }
 
-export async function cancelSeek(ticket: string, kind: 'classic' | 'duo' | 'cup'): Promise<void> {
+export async function cancelSeek(ticket: string, kind: RoomKind): Promise<void> {
   await api({ method: 'POST', body: JSON.stringify({ action: 'queue-cancel', ticket, kind }) }).catch(() => undefined);
 }
 
