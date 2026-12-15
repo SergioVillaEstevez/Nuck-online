@@ -98,7 +98,9 @@ button.cup-count .trophy-ico {
 
 .shell > .corner > button.sound,
 .shell > .corner > button.bell,
-.stage button.bell {
+.shell > .corner > button.eye,
+.stage button.bell,
+.stage button.eye {
   position: relative;
   min-height: 32px;
   padding: 0 8px;
@@ -108,7 +110,8 @@ button.cup-count .trophy-ico {
   background: #ffd23a;
 }
 
-button.bell svg {
+button.bell svg,
+button.eye svg {
   display: block;
   width: 16px;
   height: 16px;
@@ -1206,8 +1209,43 @@ button.id-open:active {
   gap: 8px;
 }
 
-.stage button.bell {
+.stage button.bell,
+.stage button.eye {
   box-shadow: 2px 2px 0 #1a120e;
+}
+
+.meter {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teach-card .meter li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  align-items: start;
+  padding: 10px 12px;
+  background: #fff6e8;
+  color: #1a120e;
+  border: 3px solid #1a120e;
+}
+
+.meter span {
+  font: 800 11px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.meter b {
+  font: 400 28px/1 Bungee, sans-serif;
+}
+
+.meter small {
+  color: #7a5a48;
+  font: 700 12px/1.3 "IBM Plex Sans", sans-serif;
 }
 
 .party .seats li {

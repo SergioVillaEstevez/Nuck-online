@@ -354,6 +354,20 @@ function asRank(value: unknown): RankRow | null {
   };
 }
 
+export type Gate = { cards: number; visits: number };
+
+function asGate(data: Record<string, unknown>): Gate {
+  return { cards: num(data.cards), visits: num(data.visits) };
+}
+
+export async function countVisit(player: Player): Promise<Gate> {
+  return asGate(await post(payload(player, 'visit')));
+}
+
+export async function loadGate(player: Player): Promise<Gate> {
+  return asGate(await post(payload(player, 'metrics')));
+}
+
 export async function helloPlayer(player: Player): Promise<Player> {
   try {
     const data = await post(payload(player, 'hello'));

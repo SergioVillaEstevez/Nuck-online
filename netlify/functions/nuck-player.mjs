@@ -268,6 +268,29 @@ async function settleMonth(store, player, body) {
   return reward;
 }
 
+const GATE_KEY = 'stats:gate';
+
+function readGate(raw) {
+  return { visits: count(raw?.visits), cards: count(raw?.cards) };
+}
+
+/** Una visita por apertura. La ficha solo suma la primera vez de ese código. */
+async function bumpVisit(store, code) {
+  const created = await store.setJSON(`seen:${code}`, { at: Date.now() }, { onlyIfNew: true });
+  const extraCard = created?.modified ? 1 : 0;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const got = await store.getWithMetadata(GATE_KEY, { type: 'json' });
+    const next = readGate(got?.data);
+    next.visits += 1;
+    next.cards += extraCard;
+    const saved = got?.etag
+      ? await store.setJSON(GATE_KEY, next, { onlyIfMatch: got.etag })
+      : await store.setJSON(GATE_KEY, next, { onlyIfNew: true });
+    if (saved?.modified) return next;
+  }
+  return readGate(await store.get(GATE_KEY, { type: 'json' }));
+}
+
 async function finishHello(store, player, body) {
   applyStats(player, body);
   const reward = await settleMonth(store, player, body);
@@ -322,6 +345,18 @@ export async function handler(event) {
       const created = fresh(nextCode, token && token.length >= 16 ? token : makeToken(), body);
       const done = await finishHello(store, created, body);
       return ok(200, { ...reply(created, done.friends), reward: done.reward });
+    }
+
+    if (action === 'metrics') {
+      const reader = await own();
+      if (!reader) return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
+      return ok(200, readGate(await store.get(GATE_KEY, { type: 'json' })));
+    }
+
+    if (action === 'visit') {
+      const visitor = await own();
+      if (!visitor) return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
+      return ok(200, await bumpVisit(store, visitor.code));
     }
 
     const player = await own();

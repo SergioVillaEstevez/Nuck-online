@@ -18,7 +18,8 @@ import {
 } from './game/shop';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
-  CUP_ROUNDS, addFriend, applyTrophies, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
+  CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
+  type Gate,
   type Outcome, type Player, type RankRow,
 } from './game/player';
 import { RANKS, nextRank, rankFor } from './game/ranks';
@@ -140,6 +141,9 @@ let friendDraft = '';
 let friendOpen = '';
 let friendBack: 'pick' | 'profile' = 'profile';
 let noticesOpen = false;
+let metricsOpen = false;
+let meter: Gate | null = null;
+let meterNote = '';
 let rewarded = false;
 let purseNote = 0;
 const SHOT_MS = 10000;
@@ -2363,6 +2367,7 @@ function renderMatch(): string {
         <p class="logo">Nuck</p>
         <div class="top-status">
           ${bellButton()}
+          ${eyeButton()}
           <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar ritmo' : 'Activar ritmo'}">♪</button>
           <p class="phase ${phaseClass}${seconds ? ' clock' : ''}">${seconds ? `${seconds} s` : phase}</p>
         </div>
@@ -2384,6 +2389,32 @@ function bellButton(): string {
   const badge = count ? `<i>${count > 9 ? '9+' : String(count)}</i>` : '';
   const label = count ? `Avisos, ${count}` : 'Avisos';
   return `<button type="button" class="ghost tiny bell" data-act="bell" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a6 6 0 0 0-6 6v3.2L4.2 16h15.6L18 12.2V9a6 6 0 0 0-6-6zm-1.6 15a1.8 1.8 0 0 0 3.2 0h-3.2z"/></svg>${badge}</button>`;
+}
+
+function eyeButton(): string {
+  return `<button type="button" class="ghost tiny eye" data-act="metrics" aria-label="Ver las visitas"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C7 5 2.7 8.2 1 12c1.7 3.8 6 7 11 7s9.3-3.2 11-7c-1.7-3.8-6-7-11-7zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4z"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg></button>`;
+}
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat('es-ES').format(value);
+}
+
+function metricsHtml(): string {
+  if (!metricsOpen) return '';
+  const body = meter
+    ? `<ul class="meter">
+        <li><span>Fichas</span><b>${formatCount(meter.cards)}</b><small>Móviles que han abierto Nuck</small></li>
+        <li><span>Visitas</span><b>${formatCount(meter.visits)}</b><small>Veces que se ha abierto</small></li>
+      </ul>`
+    : `<p class="tip">${escapeHtml(meterNote || 'Contando…')}</p>`;
+  return `
+    <div class="teach" data-act="gate-close">
+      <div class="teach-card" data-act="gate-card" role="dialog" aria-label="La app">
+        <h2>La app</h2>
+        ${body}
+        <button type="button" class="gold" data-act="gate-close">Cerrar</button>
+      </div>
+    </div>`;
 }
 
 function noticesHtml(): string {
@@ -2485,6 +2516,7 @@ function shell(): string {
     <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}${showBrand ? '' : ' bare'}">
       <div class="corner">
         ${bellButton()}
+        ${eyeButton()}
         <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       </div>
       ${showBrand ? `<header class="brand">
@@ -2553,7 +2585,7 @@ function armIntro(): void {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + tutorialHtml() + rankMapHtml() + introHtml();
+  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + introHtml();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
@@ -2755,7 +2787,33 @@ app.addEventListener('click', (event) => {
     void inviteFriend(button.getAttribute('data-code') || '');
     return;
   }
+  if (act === 'metrics') {
+    noticesOpen = false;
+    metricsOpen = !metricsOpen;
+    if (!metricsOpen) {
+      render();
+      return;
+    }
+    meterNote = meter ? '' : 'Contando…';
+    render();
+    void loadGate(player).then((next) => {
+      meter = next;
+      meterNote = '';
+      if (metricsOpen) render();
+    }).catch(() => {
+      meterNote = 'Ahora no se puede leer. Prueba en un momento.';
+      if (metricsOpen) render();
+    });
+    return;
+  }
+  if (act === 'gate-close' || act === 'gate-card') {
+    if (act === 'gate-card') return;
+    metricsOpen = false;
+    render();
+    return;
+  }
   if (act === 'bell') {
+    metricsOpen = false;
     noticesOpen = !noticesOpen;
     render();
     if (noticesOpen) {
@@ -3081,6 +3139,12 @@ void helloPlayer(player).then((synced) => {
   name = player.name;
   mates.a = player.name;
   if ((screen === 'pick' || screen === 'profile' || screen === 'buddies') && intro !== 'on') render();
+  if (sessionStorage.getItem('nuck-visit') === '1') return;
+  void countVisit(player).then((next) => {
+    sessionStorage.setItem('nuck-visit', '1');
+    meter = next;
+    if (metricsOpen) render();
+  }).catch(() => undefined);
 });
 
 window.setInterval(() => {
