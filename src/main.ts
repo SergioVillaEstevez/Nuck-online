@@ -19,8 +19,9 @@ import {
   CUP_ROUNDS, addFriend, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Player, type RankRow,
 } from './game/player';
+import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -423,6 +424,7 @@ function settleCup(table: NuckTable): void {
     if (index >= CUP_ROUNDS.length - 1) {
       locker = grantGems(locker, 2);
       player = earnTitle(player, 'campeon');
+      if (mode === 'npc') markChamp();
       player = { ...player, cups: player.cups + 1, cupRound: 0 };
       savePlayer(player);
       cupNote = '¡Campeón del torneo! Título Campeón, 2 gemas y el premio de la final.';
@@ -434,9 +436,24 @@ function settleCup(table: NuckTable): void {
     }
     return;
   }
+  if (mode === 'npc') markFell(index);
   player = { ...player, cupRound: 0 };
   savePlayer(player);
   cupNote = `Caes en ${round.name}. La próxima empiezas en octavos.`;
+}
+
+function openBracket(keepNote = false): void {
+  if (!keepNote) cupNote = '';
+  intent = 'cup';
+  duoLocal = false;
+  resetVisuals();
+  setRoom(null);
+  mode = null;
+  local = null;
+  ensureBracket(player.cups);
+  screen = 'bracket';
+  note = cupNote;
+  render();
 }
 
 function playCupLocal(): void {
@@ -629,6 +646,10 @@ async function joinRoom(raw = draft): Promise<void> {
 }
 
 function leave(): void {
+  if (intent === 'cup' && mode === 'npc') {
+    openBracket(true);
+    return;
+  }
   goPick();
 }
 
@@ -1319,6 +1340,41 @@ function ladderHtml(mini = false, at = player.cupRound): string {
   return `<ol class="ladder${mini ? ' mini' : ' road'}" aria-label="Rondas del torneo">${items}</ol>`;
 }
 
+function bracketColumn(matches: MatchView[]): string {
+  return `<div class="bracket-col">${matches.map((match) => `
+    <div class="bracket-match${match.live ? ' live' : ''}">
+      <div class="bracket-pair">
+        ${match.pills.map((pill) => `<span class="pill ${pill.tone}">${escapeHtml(pill.name)}</span>`).join('')}
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+function renderBracket(): string {
+  const card = ensureBracket(player.cups);
+  const view = viewBracket(card, player.name, player.cupRound);
+  const act = view.action === 'play' ? 'bracket-play' : 'bracket-reset';
+  return `
+    <section class="lobby bracket-screen">
+      <button type="button" class="back-party" data-act="bracket-back">← Torneo</button>
+      <p class="bracket-title">Cuadro</p>
+      <p class="bracket-now">${escapeHtml(view.line)}</p>
+      <div class="bracket-scroll">
+        <div class="bracket">
+          <div class="bracket-tree">
+            <div class="bracket-half">${view.left.map(bracketColumn).join('')}</div>
+            <div class="bracket-final">
+              <span class="pill final${view.champ ? ' you champ' : ' wait'}">${view.champ ? escapeHtml(view.finalName) : 'Final'}</span>
+            </div>
+            <div class="bracket-half mirror">${view.right.map(bracketColumn).join('')}</div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="gold" data-act="${act}">${escapeHtml(view.actionLabel)}</button>
+      ${cupNote ? `<p class="tip">${escapeHtml(cupNote)}</p>` : ''}
+    </section>
+  `;
+}
+
 function renderTournament(): string {
   const round = CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!;
   return `
@@ -1330,7 +1386,7 @@ function renderTournament(): string {
         <button type="button" class="mode machine" data-act="cup-local">
           <span class="kicker">En este móvil</span>
           <strong>Local</strong>
-          <small>Una partida contra la IA</small>
+          <small>Abre el cuadro y juega ronda a ronda</small>
         </button>
         <button type="button" class="mode friends" data-act="cup-online">
           <span class="kicker">Contra alguien</span>
@@ -1592,9 +1648,9 @@ function renderMatch(): string {
     ? (table.draw ? 'draw' : table.youWin ? (cupAt >= CUP_ROUNDS.length - 1 ? 'champ' : 'up') : 'out')
     : '';
   if (rise) {
-    if (mode === 'npc' && (rise === 'up' || rise === 'draw')) {
-      endAction = 'next-cup';
-      endLabel = rise === 'draw' ? 'Repetir ronda' : 'Siguiente ronda';
+    if (mode === 'npc') {
+      endAction = 'bracket-open';
+      endLabel = 'Ver cuadro';
     } else if (mode === 'online') {
       endAction = 'cup-home';
       endLabel = rise === 'champ' ? 'Al podio' : rise === 'out' ? 'Al torneo' : 'Volver al torneo';
@@ -1785,7 +1841,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
   const showBrand = screen === 'pick' || retro;
@@ -1832,6 +1888,8 @@ function shell(): string {
             ? renderQueue()
             : screen === 'tournament'
               ? renderTournament()
+              : screen === 'bracket'
+                ? renderBracket()
               : screen === 'modes'
                 ? renderModes()
                 : screen === 'duo-names'
@@ -1917,6 +1975,13 @@ function render(): void {
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();
   else document.body.classList.remove('booting');
+  const scroller = app.querySelector('.bracket-scroll');
+  const focus = app.querySelector('.bracket-match.live') || app.querySelector('.pill.champ');
+  if (scroller instanceof HTMLElement && focus instanceof HTMLElement) {
+    const board = scroller.getBoundingClientRect();
+    const spot = focus.getBoundingClientRect();
+    scroller.scrollLeft += spot.left - board.left - board.width / 2 + spot.width / 2;
+  }
 }
 
 app.addEventListener('input', (event) => {
@@ -2190,7 +2255,25 @@ app.addEventListener('click', (event) => {
     render();
     return;
   }
-  if (act === 'cup-local') playCupLocal();
+  if (act === 'cup-local') openBracket();
+  if (act === 'bracket-back') {
+    screen = 'tournament';
+    note = 'Una partida por ronda. La final corona al campeón.';
+    render();
+    return;
+  }
+  if (act === 'bracket-play') playCupLocal();
+  if (act === 'bracket-reset') {
+    resetBracket(player.cups);
+    cupNote = '';
+    note = '';
+    render();
+    return;
+  }
+  if (act === 'bracket-open') {
+    openBracket(true);
+    return;
+  }
   if (act === 'cup-online') {
     intent = 'cup';
     screen = 'online';
