@@ -69,11 +69,11 @@ button:focus-visible,
   gap: 6px;
 }
 
-button.cup-count {
+.id-card button.cup-count {
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 5;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -82,7 +82,7 @@ button.cup-count {
   border-width: 2px;
   background: #ffd23a;
   color: #1a120e;
-  box-shadow: none;
+  box-shadow: 2px 2px 0 #1a120e;
   font: 400 16px/1 Bungee, sans-serif;
 }
 
@@ -971,7 +971,7 @@ button.id-open:active {
   align-content: center;
   gap: 4px;
   min-width: 0;
-  padding-right: 8px;
+  padding-right: 78px;
 }
 
 .id-kicker {

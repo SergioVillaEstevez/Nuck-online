@@ -1647,6 +1647,7 @@ function renderPick(): string {
           </ul>
         </button>
         ${crestButton(player.trophies, player.name || 'Tú')}
+        <button type="button" class="cup-count" data-act="rank-map" data-cups="${player.trophies}" data-who="${escapeAttr(player.name || 'Tú')}" aria-label="${player.trophies} trofeos"><b>${player.trophies}</b>${trophySvg()}</button>
       </article>
       <ul class="party-tags">
         <li>×2 iguales</li>
@@ -2451,7 +2452,6 @@ function shell(): string {
                     : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}${showBrand ? '' : ' bare'}">
-      ${screen === 'pick' ? `<button type="button" class="cup-count" data-act="rank-map" data-cups="${player.trophies}" data-who="${escapeAttr(player.name || 'Tú')}" aria-label="${player.trophies} trofeos"><b>${player.trophies}</b>${trophySvg()}</button>` : ''}
       <div class="corner">
         ${bellButton()}
         <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
