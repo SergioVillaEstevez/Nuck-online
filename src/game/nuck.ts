@@ -20,6 +20,17 @@ export function isRules(value: unknown): value is NuckRules {
 export function ruleName(rules: NuckRules): string {
   return RULES.find((item) => item.id === rules)?.name || 'Clásico';
 }
+
+export const MODE_POOL: NuckRules[] = ['classic', 'fx', 'gold', 'king', 'hand', 'flash'];
+
+export function rulesFromSeed(seed: number): NuckRules {
+  return MODE_POOL[(seed >>> 0) % MODE_POOL.length]!;
+}
+
+export function rulesFace(rules: NuckRules): NuckFace {
+  const index = MODE_POOL.indexOf(rules);
+  return ((index < 0 ? 0 : index) + 1) as NuckFace;
+}
 export type NuckSide = 'you' | 'foe';
 export type NuckColumn = [NuckFace | null, NuckFace | null, NuckFace | null];
 export type NuckBoard = [NuckColumn, NuckColumn, NuckColumn];

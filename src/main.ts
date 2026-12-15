@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, ruleName, RULES, scoreBoards,
+  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, isRules, ruleName, RULES, rulesFace, rulesFromSeed, scoreBoards,
   isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner, setNuckDie,
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
@@ -191,6 +191,76 @@ function resetVisuals(): void {
   rollSerial += 1;
   revealMark = { key: '', at: 0 };
   skullKey = '';
+  forgetReveal();
+}
+
+const FACE_LABEL: Record<NuckRules, string> = {
+  classic: 'Clásico',
+  fx: 'Efectos',
+  gold: '<span>Columna</span> <span>de oro</span>',
+  king: '<span>Rey de</span> <span>columna</span>',
+  hand: 'Mano',
+  flash: 'Relámpago',
+};
+
+const MODE_SHOUT: Record<NuckRules, string> = {
+  classic: '¡Hoy se juega limpio!',
+  fx: '¡Ojo, que hay trucos!',
+  gold: '¡Una columna vale oro!',
+  king: '¡Manda quien más suma!',
+  hand: '¡Dos dados, te quedas uno!',
+  flash: '¡Esto va a toda pastilla!',
+};
+
+let revealKey = '';
+let revealTimer = 0;
+
+function forgetReveal(): void {
+  if (revealTimer) window.clearTimeout(revealTimer);
+  revealTimer = 0;
+  revealKey = '';
+  document.body.classList.remove('mode-throwing');
+  document.querySelector('.mode-reveal')?.remove();
+}
+
+function boardsClear(table: NuckTable): boolean {
+  const blank = (board: NuckBoard) => board.every((column) => column.every((cell) => cell === null));
+  return blank(table.you) && blank(table.foe) && table.die === null && !table.offer && !table.over;
+}
+
+function armReveal(rules: NuckRules, key: string): void {
+  if (revealKey === key) return;
+  if (revealTimer) window.clearTimeout(revealTimer);
+  document.querySelector('.mode-reveal')?.remove();
+  revealKey = key;
+  const card = RULES.find((item) => item.id === rules) ?? RULES[0]!;
+  const face = rulesFace(rules);
+  const calm = reduceMotion.matches;
+  const faces = RULES.map((item, index) => (
+    `<div class="cube-face f${index + 1} tone-${item.id}"><b>${FACE_LABEL[item.id]}</b></div>`
+  )).join('');
+  const node = document.createElement('div');
+  node.className = calm ? 'mode-reveal calm' : 'mode-reveal';
+  node.setAttribute('role', 'dialog');
+  node.setAttribute('aria-label', card.name);
+  node.innerHTML = `
+    <div class="mode-stage">
+      <p class="mode-banner">
+        <span>${escapeHtml(MODE_SHOUT[rules])}</span>
+        <strong>${escapeHtml(card.name)}</strong>
+        <small>${escapeHtml(card.line)}</small>
+      </p>
+      <div class="cube-scene" aria-hidden="true">
+        <div class="cube mode-die ${calm ? '' : 'fresh'} show-${face}">${faces}</div>
+      </div>
+    </div>`;
+  document.body.classList.add('mode-throwing');
+  document.body.appendChild(node);
+  revealTimer = window.setTimeout(() => {
+    revealTimer = 0;
+    document.body.classList.remove('mode-throwing');
+    node.remove();
+  }, calm ? 1700 : 3400);
 }
 
 function cloneBoard(board: NuckBoard): NuckBoard {
@@ -319,11 +389,17 @@ function onRoom(next: NuckRoom): void {
     if (!paying) beginMatch();
     paying = true;
     screen = 'play';
+    if (next.kind === 'cup' && next.table && isRules(next.table.rules)) {
+      const key = `${next.code}:${next.table.rng}`;
+      if (boardsClear(next.table) || revealKey === key) armReveal(next.table.rules, key);
+    }
   } else if (screen === 'play' && next.status === 'lobby') {
     paying = false;
     screen = 'room';
+    if (next.kind === 'cup') forgetReveal();
     if (next.notice) note = next.notice;
   } else {
+    if (next.kind === 'cup' && next.status === 'lobby') forgetReveal();
     paying = false;
   }
   if (next.status === 'ended' && screen === 'play') note = next.notice || 'La partida terminó.';
@@ -463,10 +539,14 @@ function playCupLocal(): void {
   resetVisuals();
   setRoom(null);
   mode = 'npc';
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0]!);
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const rules = rulesFromSeed(seed);
+  localRules = rules;
+  local = newNuck(seed, { rules });
   screen = 'npc';
   note = '';
   render();
+  armReveal(rules, `cup:${seed}`);
 }
 
 function playDuoLocal(): void {
@@ -1331,7 +1411,7 @@ function renderLocal(): string {
   return `
     <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('local', 'Local', 'Clásica, o con estrella y calavera.')}
+      ${gate('local', 'Local', 'Clásica, con efectos, o un dado que elige.')}
       <div class="modes">
         <button type="button" class="mode machine" data-act="npc-classic">
           <span class="kicker">Dado normal</span>
@@ -1343,8 +1423,13 @@ function renderLocal(): string {
           <strong>Partida con efectos</strong>
           <small>Estrella o calavera, contra la IA</small>
         </button>
+        <button type="button" class="mode cup" data-act="npc-random">
+          <span class="kicker">Tira el dado</span>
+          <strong>Partida aleatoria</strong>
+          <small>Clásico, efectos, oro, rey, mano o relámpago</small>
+        </button>
       </div>
-      <p class="tip">La estrella te deja elegir el número. La calavera quita el dado que más puntos te da.</p>
+      <p class="tip">En la aleatoria sale un dado en 3D. La cara que queda arriba es el modo de la partida.</p>
     </section>
   `;
 }
@@ -1440,7 +1525,7 @@ function renderTournament(): string {
           <small>Amigo o partida al azar</small>
         </button>
       </div>
-      <p class="tip">Si ganas, subes a la siguiente ronda. La final da el título Campeón, 2 gemas y 80 monedas. Un empate se repite. Torneos ganados: ${player.cups}.</p>
+      <p class="tip">Cada partida tira un dado y el modo sale al azar. Si ganas, subes de ronda. La final da el título Campeón, 2 gemas y 80 monedas. Un empate se repite. Torneos ganados: ${player.cups}.</p>
     </section>
   `;
 }
@@ -1632,9 +1717,9 @@ function renderRoom(): string {
   return `
     <section class="lobby desk">
       <button type="button" class="back-party" data-act="leave">← Salir</button>
-      ${gate(room.kind === 'cup' ? 'cup' : room.kind === 'duo' ? 'modes' : 'online', 'Lobby', 'Comparte el código y elegid cómo jugar.')}
+      ${gate(room.kind === 'cup' ? 'cup' : room.kind === 'duo' ? 'modes' : 'online', 'Lobby', room.kind === 'cup' ? 'Al pulsar Jugar, un dado elige el modo.' : 'Comparte el código y elegid cómo jugar.')}
       <p class="code">${escapeHtml(room.code)}</p>
-      ${room.kind === 'classic' ? (room.role === 'host' ? `
+      ${room.kind === 'cup' ? `<p class="note">El modo se tira al empezar. Puede salir clásico, efectos, oro, rey, mano o relámpago.</p>` : room.kind === 'classic' ? (room.role === 'host' ? `
         <div class="rule-pick" role="group" aria-label="Modo de partida">
           ${RULES.map((item) => `<button type="button" class="${room.rules === item.id ? 'on' : ''}" data-act="rules" data-rules="${item.id}">${item.name}</button>`).join('')}
         </div>` : `<p class="note">${escapeHtml(ruleName(room.rules))}. ${escapeHtml(RULES.find((item) => item.id === room.rules)?.line || '')}</p>`) : ''}
@@ -2295,12 +2380,17 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'local') {
     screen = 'local';
-    note = 'Clásica, o con estrella y calavera.';
+    note = 'Clásica, con efectos, o un dado que elige.';
     render();
     return;
   }
   if (act === 'npc-classic') playNpc('classic');
   if (act === 'npc-fx') playNpc('fx');
+  if (act === 'npc-random') {
+    const rules = rulesFromSeed(crypto.getRandomValues(new Uint32Array(1))[0]!);
+    playNpc(rules);
+    if (local) armReveal(rules, `local:${local.rng}`);
+  }
   if (act === 'npc') playNpc('classic');
   if (act === 'online') openOnline();
   if (act === 'tournament') {

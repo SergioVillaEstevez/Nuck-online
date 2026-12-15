@@ -1,5 +1,5 @@
 import {
-  applyNuckMove, isRules, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
+  applyNuckMove, isRules, newNuck, rulesFromSeed, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
 import { ownedSkin } from './shop';
 
@@ -160,7 +160,9 @@ export class NuckRoom {
   start(setup: NuckSetup = {}): boolean {
     if (this.role !== 'host' || this.status !== 'lobby' || !this.bothHere || this.closed) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const table = newNuck(seed, setup);
+    const rules = this.kind === 'cup' ? rulesFromSeed(seed) : (setup.rules ?? this.rules);
+    if (this.kind === 'cup') this.rules = rules;
+    const table = newNuck(seed, { ...setup, rules });
     this.revision = 0;
     this.table = table;
     this.status = 'playing';

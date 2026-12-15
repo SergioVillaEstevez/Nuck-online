@@ -359,7 +359,8 @@ export async function handler(event) {
         room.status = 'playing';
         room.revision = 0;
         room.table = body.table ?? null;
-        if ((room.kind || 'classic') === 'classic') {
+        const kind = room.kind || 'classic';
+        if (kind === 'classic' || kind === 'cup') {
           room.rules = picked;
           if (room.table && typeof room.table === 'object') room.table = { ...room.table, rules: picked };
         }
