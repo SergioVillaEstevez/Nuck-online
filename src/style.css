@@ -900,56 +900,134 @@ button.mode:active {
   font-weight: 800;
 }
 
-.who-card {
+.id-card {
+  position: relative;
+}
+
+button.id-open {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: 112px 1fr;
+  grid-template-rows: auto auto;
+  gap: 8px 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 8px 12px;
-  text-align: left;
-  background: #fff6e8;
-  color: #1a120e;
-  box-shadow: 4px 4px 0 #ffd23a;
-}
-
-.who-open {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 10px;
   min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  box-shadow: none;
+  padding: 12px;
   text-align: left;
+  color: #1a120e;
+  background:
+    radial-gradient(circle at 18% 30%, #ffe08a 0 18%, transparent 19%),
+    linear-gradient(160deg, #fffaf0 0%, #ffe7a8 55%, #f0b429 100%);
+  border: 4px solid #1a120e;
+  border-radius: 22px;
+  box-shadow: inset 0 2px 0 #fff, 0 7px 0 #1a120e;
 }
 
-.who-open em { display: block; margin-top: 2px; }
-
-.who-card .die,
-.who-card .doll { width: 40px; height: 50px; }
-
-.who-card strong {
-  display: block;
-  font: 400 18px/1 Bungee, sans-serif;
+button.id-open:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 2px 0 #fff, 0 3px 0 #1a120e;
 }
 
-.who-card small {
-  display: block;
-  margin-top: 3px;
+.id-portrait {
+  grid-row: 1;
+  display: grid;
+  place-items: end center;
+  width: 112px;
+  height: 132px;
+  padding: 8px 8px 0;
+  background:
+    linear-gradient(#3a1860, #14082a);
+  border: 4px solid #1a120e;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 3px #ffd23a;
+}
+
+.id-portrait .doll { width: 84px; height: 108px; }
+
+.id-copy {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.id-kicker {
+  justify-self: start;
+  padding: 3px 8px;
+  background: #1a120e;
+  color: #ffd23a;
+  border-radius: 999px;
+  font: 800 10px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.id-copy strong {
+  overflow: hidden;
+  font: 400 26px/1.05 Bungee, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.id-copy small {
   color: #5c4636;
-  font: 700 12px/1.2 "IBM Plex Sans", sans-serif;
+  font: 800 13px/1.2 "IBM Plex Sans", sans-serif;
 }
 
-.who-card em {
-  font: 400 14px/1 Bungee, sans-serif;
+.id-copy small .cups { color: #1a120e; }
+
+.id-copy em {
+  font: 400 16px/1 Bungee, sans-serif;
   font-style: normal;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
 }
+
+.id-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.id-stats li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 2px;
+  background: #fffaf0;
+  border: 3px solid #1a120e;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #1a120e;
+}
+
+.id-stats b {
+  font: 400 20px/1 Bungee, sans-serif;
+}
+
+.id-stats span {
+  font: 800 9px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.id-card .crest-hit {
+  position: absolute;
+  z-index: 2;
+  top: 108px;
+  left: 78px;
+  width: 48px;
+  height: 48px;
+  background: #fffaf0;
+  border: 3px solid #1a120e;
+  border-radius: 50%;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.id-card .crest-hit .crest { width: 40px; height: 40px; margin: auto; }
 
 .stats {
   display: grid;
@@ -2957,13 +3035,6 @@ body:has(.shell.retro) {
 
 .lobby.home button.mode.shop .kicker,
 .lobby.home button.mode.shop small { color: #6a4300; }
-
-.lobby.home .who-card {
-  border: 3px solid #1a120e;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffaf0, #ffe7a8);
-  box-shadow: inset 0 2px 0 #fff, 0 5px 0 #1a120e;
-}
 
 .ladder {
   display: grid;

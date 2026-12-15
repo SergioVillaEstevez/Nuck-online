@@ -1630,17 +1630,24 @@ function renderBuddies(): string {
 function renderPick(): string {
   return `
     <section class="lobby home">
-      <div class="who-card">
-        <button type="button" class="who-open" data-act="profile">
-          <span class="who-doll">${dollSvg(player.avatar)}</span>
-          <span>
-            <strong>${escapeHtml(player.name)}</strong>
+      <article class="id-card">
+        <button type="button" class="id-open" data-act="profile">
+          <span class="id-portrait">${dollSvg(player.avatar)}</span>
+          <span class="id-copy">
+            <span class="id-kicker">${escapeHtml(player.title ? titleName(player.title) : 'Tu ficha')}</span>
+            <strong>${escapeHtml(player.name.trim() || 'Jugador')}</strong>
             <small>${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
             <em>${escapeHtml(player.code)}</em>
           </span>
+          <ul class="id-stats">
+            <li><b>${player.played}</b><span>Partidas</span></li>
+            <li><b>${player.won}</b><span>Ganadas</span></li>
+            <li><b>${player.lost}</b><span>Derrotas</span></li>
+            <li><b>${player.draws}</b><span>Empates</span></li>
+          </ul>
         </button>
         ${crestButton(player.trophies, player.name || 'Tú')}
-      </div>
+      </article>
       <ul class="party-tags">
         <li>×2 iguales</li>
         <li>×3 triple</li>
@@ -2389,7 +2396,7 @@ function shell(): string {
   const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
-  const showBrand = screen === 'pick' || retro;
+  const showBrand = retro;
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
