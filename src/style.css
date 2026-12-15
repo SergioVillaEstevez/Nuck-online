@@ -2745,7 +2745,10 @@ body.booting {
   justify-items: center;
   gap: 28px;
   padding: 24px;
-  background: #000;
+  background:
+    radial-gradient(ellipse at 50% -12%, #f0b42938, transparent 46%),
+    radial-gradient(ellipse at 110% 80%, #6a204855, transparent 40%),
+    linear-gradient(180deg, #2c1a34 0%, #1a1022 52%, #120c16 100%);
   color: #fff;
 }
 
