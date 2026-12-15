@@ -1289,7 +1289,8 @@ function armSkull(table: NuckTable): void {
   if (!raw || raw.die !== 'skull') return;
   const key = `${rollSerial}:${raw.turn}:skull`;
   if (skullKey === key) return;
-  const mine = duoLocal || (mode === 'online' ? raw.turn === room?.side : raw.turn === 'you');
+  // La mesa en pantalla ya está girada: tu turno es 'you' aunque en la sala seas el invitado.
+  const mine = duoLocal || raw.turn === 'you';
   if (!mine) return;
   skullKey = key;
   timers.push(window.setTimeout(() => {
@@ -1299,7 +1300,7 @@ function armSkull(table: NuckTable): void {
       scheduleFoe();
       return;
     }
-    room?.act({ kind: 'skull' });
+    if (!room?.act({ kind: 'skull' })) skullKey = '';
   }, reduceMotion.matches ? 80 : 720));
 }
 

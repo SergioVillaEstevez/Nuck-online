@@ -85,6 +85,7 @@ export class NuckRoom {
   private revision = 0;
   private rulesHold: NuckRules | '' = '';
   private closed = false;
+  private syncTail: Promise<void> = Promise.resolve();
   private timer?: number;
   private listeners = new Set<Listener>();
 
@@ -192,10 +193,12 @@ export class NuckRoom {
     this.table = next;
     this.revision = revision + 1;
     this.emit();
-    void api<Snapshot>({
+    const send = this.syncTail.then(() => api<Snapshot>({
       method: 'POST',
       body: JSON.stringify({ action: 'sync', code: this.code, token: this.token, revision, table: next }),
-    }).then((data) => this.apply(data)).catch(async () => {
+    })).then((data) => {
+      this.apply(data);
+    }).catch(async () => {
       try {
         const fresh = await api<Snapshot>({ method: 'GET', query: { code: this.code, token: this.token } });
         this.apply(fresh);
@@ -204,6 +207,7 @@ export class NuckRoom {
         this.emit();
       }
     });
+    this.syncTail = send.then(() => undefined, () => undefined);
     return true;
   }
 
