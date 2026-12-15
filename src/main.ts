@@ -25,7 +25,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -1533,8 +1533,11 @@ function dollPick(id: string, name: string, owned: boolean, level = 0): string {
     </button>`;
 }
 
-function renderProfile(): string {
-  const mine = dollById(player.avatar);
+function pencilHtml(): string {
+  return `<span class="edit-pen" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#1a120e" d="M3 17.2V21h3.8L20.1 7.7l-3.8-3.8L3 17.2zm15.8-9.3 1.1-1.1a1.2 1.2 0 0 0 0-1.7l-2-2a1.2 1.2 0 0 0-1.7 0l-1.1 1.1 3.7 3.7z"/></svg></span>`;
+}
+
+function renderFigures(): string {
   const dolls = STARTER_DOLLS.map((doll) => dollPick(doll.id, doll.name, true)).join('');
   const earned = PASS_DOLLS.map((doll) => dollPick(doll.id, doll.name, dollOwned(locker, doll.id), doll.level)).join('');
   const pets = STARTER_PETS.map((pet) => dollPick(pet.id, pet.name, true)).join('');
@@ -1542,12 +1545,33 @@ function renderProfile(): string {
   return `
     <section class="lobby shop retro-screen">
       <div class="profile-bar">
+        <button type="button" class="back-party" data-act="profile">← Perfil</button>
+      </div>
+      <h2>Muñecos</h2>
+      <div class="doll-grid">${dolls}</div>
+      <h2>Muñecos del pase</h2>
+      <div class="doll-grid">${earned}</div>
+      <h2>Mascotas</h2>
+      <div class="doll-grid">${pets}</div>
+      <h2>Mascotas del pase</h2>
+      <div class="doll-grid">${earnedPets}</div>
+      <p class="tip">Los de serie se eligen ya. Los del pase salen al subir de nivel.</p>
+      <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderProfile(): string {
+  const mine = dollById(player.avatar);
+  return `
+    <section class="lobby shop retro-screen profile-fit">
+      <div class="profile-bar">
         <button type="button" class="back-party" data-act="back">← Inicio</button>
         <button type="button" class="back-party friends-go" data-act="buddies">Amigos</button>
       </div>
       <div class="arcade">
         <p class="retro-kicker">★ Player 1 ★</p>
-        <div class="arcade-frame">${dollSvg(mine.id)}</div>
+        <button type="button" class="arcade-frame" data-act="figures" aria-label="Cambiar muñeco o mascota">${dollSvg(mine.id)}${pencilHtml()}</button>
         <p class="arcade-name">${escapeHtml(player.name.trim() || 'Jugador')}</p>
         <p class="player-title">${player.title ? escapeHtml(titleName(player.title)) : 'Sin título'}</p>
         ${rankBadge(player.trophies, player.name || 'Tú')}
@@ -1569,16 +1593,6 @@ function renderProfile(): string {
         ? `<div class="title-row">${player.titles.map((id) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}">${escapeHtml(titleName(id))}</button>`).join('')}<button type="button" class="${player.title ? '' : 'on'}" data-act="title" data-id="">Sin título</button></div>`
         : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
       <p class="tip">Torneos ganados: ${player.cups}</p>
-      <h2>Tu muñeco</h2>
-      <div class="doll-grid">${dolls}</div>
-      <h2>Del pase</h2>
-      <div class="doll-grid">${earned}</div>
-      <p class="tip">Estos muñecos no vienen de serie. Salen en el pase, del nivel 7 al 70.</p>
-      <h2>Mascotas</h2>
-      <div class="doll-grid">${pets}</div>
-      <h2>Mascotas del pase</h2>
-      <div class="doll-grid">${earnedPets}</div>
-      <p class="tip">Michi, Chucho y el resto se eligen ya. Las otras salen en el pase, del nivel 4 al 68.</p>
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
@@ -2407,10 +2421,10 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
-  const retro = screen === 'profile' || screen === 'buddies';
-  const showBrand = retro;
+  const retro = screen === 'profile' || screen === 'figures' || screen === 'buddies';
+  const showBrand = screen === 'buddies';
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
     : screen === 'shop'
@@ -2421,8 +2435,10 @@ function shell(): string {
           : 'Tableros y dados de cada época.')
       : screen === 'buddies'
         ? 'Tus amigos, y a quién invitas.'
+      : screen === 'figures'
+        ? 'Elige un muñeco o una mascota.'
       : screen === 'profile'
-        ? 'Elige un muñeco. Ese es tu retrato.'
+        ? 'Tu ficha.'
       : screen === 'modes' || screen === 'duo-names'
         ? '2 contra 2. Estrella o calavera.'
         : screen === 'ranks'
@@ -2440,6 +2456,8 @@ function shell(): string {
       ? renderShop()
       : screen === 'profile'
         ? renderProfile()
+      : screen === 'figures'
+        ? renderFigures()
       : screen === 'buddies'
         ? renderBuddies()
       : screen === 'ranks'
@@ -2686,6 +2704,12 @@ app.addEventListener('click', (event) => {
       player = { ...next, avatar: doll.id, name: player.name };
       savePlayer(player);
     });
+    return;
+  }
+  if (act === 'figures') {
+    screen = 'figures';
+    note = 'Toca uno para ponerlo en tu ficha.';
+    render();
     return;
   }
   if (act === 'buddies') {
