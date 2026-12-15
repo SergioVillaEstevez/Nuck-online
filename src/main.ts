@@ -138,6 +138,7 @@ mates.a = player.name;
 let shopTab: ShopTab = 'coins';
 let friendDraft = '';
 let friendOpen = '';
+let friendBack: 'pick' | 'profile' = 'profile';
 let noticesOpen = false;
 let rewarded = false;
 let purseNote = 0;
@@ -1613,7 +1614,7 @@ function renderBuddies(): string {
   return `
     <section class="lobby shop retro-screen">
       <div class="profile-bar">
-        <button type="button" class="back-party" data-act="profile">← Perfil</button>
+        <button type="button" class="back-party" data-act="${friendBack === 'pick' ? 'back' : 'profile'}">← ${friendBack === 'pick' ? 'Inicio' : 'Perfil'}</button>
       </div>
       <h2>Amigos</h2>
       <div class="friend-add">
@@ -1679,6 +1680,11 @@ function renderPick(): string {
           <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
           <strong>Tienda</strong>
           <small>Épocas, gala y pase</small>
+        </button>
+        <button type="button" class="mode shop" data-act="buddies">
+          <span class="kicker">${player.friends.length} ${player.friends.length === 1 ? 'amigo' : 'amigos'}</span>
+          <strong>Amigos</strong>
+          <small>Códigos e invitaciones</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -2676,6 +2682,7 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (act === 'buddies') {
+    friendBack = screen === 'profile' ? 'profile' : 'pick';
     screen = 'buddies';
     friendOpen = '';
     noticesOpen = false;
