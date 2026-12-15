@@ -216,13 +216,31 @@ function nextRng(rng: number): number {
 
 const FX_BAG: EffectFace[] = [1, 2, 3, 4, 5, 6, 'star', 'skull'];
 
+function faceFromRng(rng: number, rules: NuckRules): EffectFace {
+  const mixed = Math.imul(rng ^ (rng >>> 16), 0x7feb352d) >>> 0;
+  if (rules === 'fx') return FX_BAG[mixed % FX_BAG.length]!;
+  return ((mixed % 6) + 1) as NuckFace;
+}
+
 export function rollNuck(table: NuckTable): NuckTable {
   if (table.over || table.die !== null) return table;
   const rng = nextRng(table.rng);
   // The low bits of this generator flip every step, so `rng % 6` alternates odd and even.
-  const mixed = Math.imul(rng ^ (rng >>> 16), 0x7feb352d) >>> 0;
-  const face: EffectFace = table.rules === 'fx' ? FX_BAG[mixed % FX_BAG.length]! : ((mixed % 6) + 1) as NuckFace;
-  return setNuckDie({ ...table, rng }, face);
+  return setNuckDie({ ...table, rng }, faceFromRng(rng, table.rules));
+}
+
+/** La tirada online sale aquí. El móvil no elige la cara. En mano salen dos dados. */
+export function serverRoll(table: NuckTable): NuckTable {
+  if (table.over || table.die !== null || table.offer) return table;
+  if (table.rules === 'hand') {
+    const rng1 = nextRng(table.rng);
+    const rng2 = nextRng(rng1);
+    const a = faceFromRng(rng1, 'classic');
+    const b = faceFromRng(rng2, 'classic');
+    if (!isPip(a) || !isPip(b)) return table;
+    return offerHand({ ...table, rng: rng2 }, a, b);
+  }
+  return rollNuck(table);
 }
 
 /** Aplica una cara ya conocida (online o animación). */

@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { randomBytes } from 'node:crypto';
+import { applyNuckMove, newNuck, rulesFromSeed, serverRoll } from '../../src/game/nuck.ts';
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
@@ -56,6 +57,43 @@ function clipKind(value) {
 
 /** Misma tabla que src/game/ranks.ts. De 0 a 50 Plástico, de 50 en 50 hasta Plata, luego de 100 en 100. */
 const RANK_MIN = [0, 50, 100, 150, 200, 300, 400, 500, 600, 700];
+
+function clipMove(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.kind === 'roll') return { kind: 'roll' };
+  if (raw.kind === 'skull') return { kind: 'skull' };
+  if (raw.kind === 'restart') return { kind: 'restart' };
+  if (raw.kind === 'keep') return { kind: 'keep', index: raw.index === 1 ? 1 : 0 };
+  if (raw.kind === 'place') {
+    const col = Number(raw.col);
+    if (!Number.isInteger(col) || col < 0 || col > 2) return null;
+    return { kind: 'place', col };
+  }
+  if (raw.kind === 'choose') {
+    const face = Number(raw.face);
+    if (!Number.isInteger(face) || face < 1 || face > 6) return null;
+    return { kind: 'choose', face };
+  }
+  return null;
+}
+
+function tableForStart(room, seed, requested) {
+  const kind = room.kind || 'classic';
+  let rules = clipRules(requested);
+  if (kind === 'cup' || kind === 'wild') rules = rulesFromSeed(seed >>> 0);
+  if (kind === 'rank') rules = 'classic';
+  if (kind === 'duo') rules = 'fx';
+  const setup = { rules };
+  if (kind === 'duo') {
+    setup.duo = {
+      you: [room.hostName || 'Anfitrión', room.hostPartner || 'Pareja'],
+      foe: [room.guestName || 'Rival', room.guestPartner || 'Pareja'],
+      youAt: 0,
+      foeAt: 0,
+    };
+  }
+  return { rules, table: newNuck(seed >>> 0, setup) };
+}
 
 function rankBand(trophies) {
   const raw = Number(trophies);
@@ -395,12 +433,9 @@ export async function handler(event) {
         room.seed = seed;
         room.status = 'playing';
         room.revision = 0;
-        room.table = body.table ?? null;
-        const kind = room.kind || 'classic';
-        if (kind === 'classic' || kind === 'cup' || kind === 'wild' || kind === 'rank') {
-          room.rules = picked;
-          if (room.table && typeof room.table === 'object') room.table = { ...room.table, rules: picked };
-        }
+        const opened = tableForStart(room, seed, picked);
+        room.rules = opened.rules;
+        room.table = opened.table;
         room.notice = '';
         return { room };
       });
@@ -410,20 +445,33 @@ export async function handler(event) {
       return ok(200, publicRoom(result.room));
     }
 
-    if (action === 'sync') {
+    if (action === 'move') {
       const revision = Number(body.revision);
-      if (!Number.isInteger(revision)) return ok(400, { error: 'Jugada inválida.' });
-      if (!body.table || typeof body.table !== 'object') return ok(400, { error: 'Tablero inválido.' });
+      const move = clipMove(body.move);
+      if (!Number.isInteger(revision) || !move) return ok(400, { error: 'Jugada inválida.' });
       const result = await updateRoom(store, code, (room) => {
         const side = sideFor(room, token);
         if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
-        if (room.status !== 'playing') return { done: true, error: 409, body: { error: 'La partida no está en juego.', room: publicRoom(room) } };
+        if (room.status !== 'playing' || !room.table) {
+          return { done: true, error: 409, body: { error: 'La partida no está en juego.', room: publicRoom(room) } };
+        }
         if (revision !== room.revision) {
           return { done: true, error: 409, body: { error: 'Jugada desfasada.', room: publicRoom(room) } };
         }
+        if (move.kind === 'restart' && side !== 'you') {
+          return { done: true, error: 403, body: { error: 'Solo el anfitrión pasa de ronda.' } };
+        }
+        const next = move.kind === 'roll'
+          ? (room.table.turn === side ? serverRoll(room.table) : room.table)
+          : move.kind === 'restart'
+            ? applyNuckMove(room.table, 'you', { kind: 'restart', seed: randomBytes(4).readUInt32BE(0) || 1 })
+            : applyNuckMove(room.table, side, move);
+        if (next === room.table) {
+          return { done: true, error: 409, body: { error: 'Esa jugada no vale.', room: publicRoom(room) } };
+        }
         if (side === 'you') room.hostSeen = Date.now();
         else room.guestSeen = Date.now();
-        room.table = body.table;
+        room.table = next;
         room.revision = revision + 1;
         room.notice = '';
         return { room };

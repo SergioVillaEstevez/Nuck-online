@@ -10,6 +10,35 @@ const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
 const API = '/api/nuck-room';
 const POLL_MS = 900;
+const SEAT_KEY = 'nuck-seat';
+
+export function savedSeat(): { code: string; token: string; role: 'host' | 'guest' } | null {
+  try {
+    const raw = localStorage.getItem(SEAT_KEY);
+    if (!raw) return null;
+    const seat = JSON.parse(raw) as { code?: string; token?: string; role?: string };
+    if (!seat.code || !seat.token || (seat.role !== 'host' && seat.role !== 'guest')) return null;
+    return { code: seat.code, token: seat.token, role: seat.role };
+  } catch {
+    return null;
+  }
+}
+
+export function forgetSeat(): void {
+  try {
+    localStorage.removeItem(SEAT_KEY);
+  } catch {
+    /* el navegador puede negar el almacén */
+  }
+}
+
+function rememberSeat(code: string, token: string, role: 'host' | 'guest'): void {
+  try {
+    localStorage.setItem(SEAT_KEY, JSON.stringify({ code, token, role }));
+  } catch {
+    /* seguir sin poder reabrir la sala */
+  }
+}
 
 export function normalizeRoomCode(raw: string): string | null {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -106,6 +135,7 @@ export class NuckRoom {
     room.token = data.token;
     room.apply(data);
     room.notice = 'Sala lista. Comparte el código o mándalo por WhatsApp.';
+    rememberSeat(room.code, room.token, room.role);
     room.loop();
     return room;
   }
@@ -119,6 +149,7 @@ export class NuckRoom {
     room.token = data.token;
     room.apply(data);
     room.notice = 'Dentro. Espera a que el anfitrión pulse Jugar.';
+    rememberSeat(room.code, room.token, room.role);
     room.loop();
     return room;
   }
@@ -126,6 +157,7 @@ export class NuckRoom {
   static claim(code: string, token: string, role: 'host' | 'guest'): NuckRoom {
     const room = new NuckRoom(role, code);
     room.token = token;
+    rememberSeat(room.code, room.token, room.role);
     room.loop();
     void room.poll();
     return room;
@@ -187,15 +219,23 @@ export class NuckRoom {
 
   act(move: NuckMove): boolean {
     if (!this.table || this.status !== 'playing' || this.closed) return false;
-    const next = applyNuckMove(this.table, this.side, move);
-    if (next === this.table) return false;
+    const serverDeals = move.kind === 'roll';
+    const next = serverDeals ? this.table : applyNuckMove(this.table, this.side, move);
+    if (!serverDeals && next === this.table) return false;
     const revision = this.revision;
-    this.table = next;
-    this.revision = revision + 1;
-    this.emit();
+    if (!serverDeals) {
+      this.table = next;
+      this.revision = revision + 1;
+      this.emit();
+    }
+    const wire = move.kind === 'roll'
+      ? { kind: 'roll' }
+      : move.kind === 'restart'
+        ? { kind: 'restart' }
+        : move;
     const send = this.syncTail.then(() => api<Snapshot>({
       method: 'POST',
-      body: JSON.stringify({ action: 'sync', code: this.code, token: this.token, revision, table: next }),
+      body: JSON.stringify({ action: 'move', code: this.code, token: this.token, revision, move: wire }),
     })).then((data) => {
       this.apply(data);
     }).catch(async () => {
@@ -252,8 +292,12 @@ export class NuckRoom {
       const data = await api<Snapshot>({ method: 'GET', query: { code: this.code, token: this.token } });
       this.apply(data);
     } catch (error) {
-      this.notice = error instanceof Error ? error.message : 'Se perdió la sala.';
-      if (this.status === 'playing') this.status = 'ended';
+      const line = error instanceof Error ? error.message : 'Se perdió la sala.';
+      this.notice = line;
+      if (line.includes('no existe') || line.includes('caducó')) {
+        this.status = 'ended';
+        this.table = null;
+      }
       this.emit();
     }
   }

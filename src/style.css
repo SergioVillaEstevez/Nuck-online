@@ -2903,6 +2903,18 @@ body:has(.shell.retro) {
   gap: 14px 12px;
 }
 
+.lobby.home .modes.home-play {
+  grid-template-columns: 1fr;
+}
+
+.lobby.home button.mode.hero {
+  min-height: 156px;
+}
+
+.lobby.home button.mode.hero strong {
+  font-size: 28px;
+}
+
 .lobby.home .modes .shop { grid-column: 1 / -1; }
 
 .lobby.home button.mode {

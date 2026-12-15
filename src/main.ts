@@ -6,7 +6,7 @@ import {
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
 import {
-  NuckRoom, cancelSeek, claimRoom, drawFace, inviteUrl, normalizeRoomCode, seekMatch, whatsAppUrl,
+  NuckRoom, cancelSeek, claimRoom, drawFace, forgetSeat, inviteUrl, normalizeRoomCode, savedSeat, seekMatch, whatsAppUrl,
   type RoomKind,
 } from './game/room';
 import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
@@ -25,7 +25,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'more' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -74,12 +74,14 @@ const PIPS: Record<NuckFace, number[]> = {
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const params = new URLSearchParams(location.search);
 const invite = normalizeRoomCode(params.get('nuck') || '');
+const seat = savedSeat();
+const resume = Boolean(seat && (!invite || invite === seat.code));
 
-let screen: Screen = invite ? 'friend' : 'pick';
-let intro: 'on' | 'off' = 'on';
+let screen: Screen = resume ? 'room' : invite ? 'friend' : 'pick';
+let intro: 'on' | 'off' = resume ? 'off' : 'on';
 let introTimer = 0;
 let introLeaving = false;
-let mode: Mode = invite ? 'online' : null;
+let mode: Mode = resume || invite ? 'online' : null;
 let intent: Intent = 'classic';
 let duoLocal = false;
 let localRules: NuckRules = 'classic';
@@ -93,13 +95,16 @@ let skullKey = '';
 let mates = { a: localStorage.getItem('nuck-name') || 'Jugador', b: 'Pareja', c: 'Rival 1', d: 'Rival 2' };
 let name = localStorage.getItem('nuck-name') || 'Jugador';
 let draft = invite || '';
-let note = invite
-  ? `Sala ${invite} lista. Escribe tu nombre y pulsa Entrar.`
-  : '¡Elige tu mesa!';
+let note = resume
+  ? 'Volviendo a la mesa…'
+  : invite
+    ? `Sala ${invite} lista. Escribe tu nombre y pulsa Entrar.`
+    : 'Toca y juegas. El resto está en Otras mesas.';
 let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
 let rolling = false;
+let awaitingRoll = false;
 let timers: number[] = [];
 let unsub: (() => void) | null = null;
 let impact: Impact | null = null;
@@ -474,6 +479,22 @@ function revealAge(face: NuckFace): number {
 let paying = false;
 
 function onRoom(next: NuckRoom): void {
+  if (awaitingRoll && next.table) {
+    const view = nuckPerspective(next.table, next.side);
+    if (view.die || view.offer || view.over || next.notice) {
+      awaitingRoll = false;
+      rolling = false;
+    }
+  }
+  if (next.status === 'ended' && !next.table && (screen === 'room' || screen === 'play')) {
+    const line = next.notice || 'La sala ya no está.';
+    forgetSeat();
+    setRoom(null);
+    screen = 'pick';
+    mode = null;
+    note = line;
+    return;
+  }
   if (next.kind === 'cup') intent = 'cup';
   else if (next.kind === 'duo') intent = 'duo';
   else if (next.kind === 'rank') ranked = true;
@@ -542,13 +563,14 @@ function goPick(): void {
   intent = 'classic';
   dropTutorialOffer();
   resetVisuals();
+  forgetSeat();
   setRoom(null);
   local = null;
   mode = null;
   screen = 'pick';
   friendOpen = '';
   noticesOpen = false;
-  note = '¡Elige tu mesa!';
+  note = 'Toca y juegas. El resto está en Otras mesas.';
   render();
 }
 
@@ -1044,11 +1066,11 @@ function roll(): void {
   const table = viewTable();
   if (impact || !table || rolling || table.over || table.die !== null) return;
   if (!duoLocal && table.turn !== 'you') return;
-  const face = pullDie(table.turn, table.rules === 'fx');
-  const drawn = table.rules === 'hand' ? pullDie(table.turn, false) : undefined;
-  const mate = drawn && isPip(drawn) ? drawn : undefined;
-  const move = mate && isPip(face) ? { kind: 'roll' as const, face, mate } : { kind: 'roll' as const, face };
   if (localPlay()) {
+    const face = pullDie(table.turn, table.rules === 'fx');
+    const drawn = table.rules === 'hand' ? pullDie(table.turn, false) : undefined;
+    const mate = drawn && isPip(drawn) ? drawn : undefined;
+    const move = mate && isPip(face) ? { kind: 'roll' as const, face, mate } : { kind: 'roll' as const, face };
     playRoll(() => {
       if (!local || local.turn === undefined) return;
       local = applyNuckMove(local, local.turn, move);
@@ -1056,9 +1078,14 @@ function roll(): void {
     return;
   }
   if (!room) return;
-  playRoll(() => {
-    room?.act(move);
-  });
+  awaitingRoll = true;
+  rolling = true;
+  render();
+  if (!room.act({ kind: 'roll', face: 1 })) {
+    awaitingRoll = false;
+    rolling = false;
+    render();
+  }
 }
 
 function keepFace(index: 0 | 1): void {
@@ -1619,31 +1646,16 @@ function renderPick(): string {
         <li>×3 triple</li>
         <li>¡Ruina!</li>
       </ul>
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="local">
+      <div class="modes home-play">
+        <button type="button" class="mode machine hero" data-act="npc-classic">
           <span class="kicker">Contra la IA</span>
-          <strong>Partida local</strong>
-          <small>Enfréntate a la IA</small>
+          <strong>Partida clásica</strong>
+          <small>Del 1 al 6. Toca y juegas.</small>
         </button>
-        <button type="button" class="mode friends" data-act="online">
-          <span class="kicker">Con otros</span>
-          <strong>Online</strong>
-          <small>Jugar con amigo o buscar partida</small>
-        </button>
-        <button type="button" class="mode cup" data-act="tournament">
-          <span class="kicker">Octavos a la final</span>
-          <strong>Torneo</strong>
-          <small>Local u online</small>
-        </button>
-        <button type="button" class="mode fx" data-act="modes">
-          <span class="kicker">Dados especiales</span>
-          <strong>Modos</strong>
-          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
-        </button>
-        <button type="button" class="mode shop" data-act="shop">
-          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
-          <strong>Tienda</strong>
-          <small>Épocas, gala y pase</small>
+        <button type="button" class="mode friends" data-act="more">
+          <span class="kicker">El resto</span>
+          <strong>Otras mesas</strong>
+          <small>Online, torneo, modos y tienda</small>
         </button>
       </div>
       ${tutorialButton('panel')}
@@ -1720,6 +1732,42 @@ function localRankTip(): string {
   const band = rankFor(player.trophies);
   const clock = band.clock ? 'Tras tirar, 10 segundos.' : 'Plástico coloca sin límite de tiempo.';
   return `Victoria +3 trofeos, derrota −1. ${band.name}: CPU ${band.blurb}. ${clock} En la aleatoria sale un dado en 3D.`;
+}
+
+function renderMore(): string {
+  return `
+    <section class="lobby desk">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      ${gate('online', 'Otras mesas', 'Online, torneo, modos y tienda.')}
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="local">
+          <span class="kicker">Contra la IA</span>
+          <strong>Partida local</strong>
+          <small>Clásica, efectos, aleatoria o copas</small>
+        </button>
+        <button type="button" class="mode friends" data-act="online">
+          <span class="kicker">Con otros</span>
+          <strong>Online</strong>
+          <small>Jugar con amigo o buscar partida</small>
+        </button>
+        <button type="button" class="mode cup" data-act="tournament">
+          <span class="kicker">Octavos a la final</span>
+          <strong>Torneo</strong>
+          <small>Local u online</small>
+        </button>
+        <button type="button" class="mode fx" data-act="modes">
+          <span class="kicker">Dados especiales</span>
+          <strong>Modos</strong>
+          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
+        </button>
+        <button type="button" class="mode shop" data-act="shop">
+          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
+          <strong>Tienda</strong>
+          <small>Épocas, gala y pase</small>
+        </button>
+      </div>
+    </section>
+  `;
 }
 
 function renderLocal(): string {
@@ -2359,7 +2407,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'more' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
   const retro = screen === 'profile' || screen === 'buddies';
   const showBrand = screen === 'pick' || retro;
@@ -2381,6 +2429,8 @@ function shell(): string {
           ? 'Quién lleva más victorias.'
         : screen === 'tournament'
           ? 'De octavos a la final.'
+          : screen === 'more'
+            ? 'Online, torneo, modos y tienda.'
           : screen === 'local'
             ? 'Clásica, o con estrella y calavera.'
             : screen === 'online' || screen === 'friend' || screen === 'queue'
@@ -2388,6 +2438,8 @@ function shell(): string {
             : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
+    : screen === 'more'
+      ? renderMore()
     : screen === 'shop'
       ? renderShop()
       : screen === 'profile'
@@ -2959,6 +3011,12 @@ app.addEventListener('click', (event) => {
     }
     return;
   }
+  if (act === 'more') {
+    screen = 'more';
+    note = 'Elige mesa.';
+    render();
+    return;
+  }
   if (act === 'back') goPick();
   if (act === 'create') void createRoom();
   if (act === 'join') void joinRoom();
@@ -3000,6 +3058,7 @@ app.addEventListener('click', (event) => {
   }
 });
 
+if (resume && seat) setRoom(NuckRoom.claim(seat.code, seat.token, seat.role));
 render();
 warmOffline();
 void helloPlayer(player).then((synced) => {
