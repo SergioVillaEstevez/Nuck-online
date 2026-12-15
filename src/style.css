@@ -69,6 +69,29 @@ button:focus-visible,
   gap: 6px;
 }
 
+button.cup-count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 10px;
+  border-width: 2px;
+  background: #ffd23a;
+  color: #1a120e;
+  box-shadow: none;
+  font: 400 16px/1 Bungee, sans-serif;
+}
+
+button.cup-count .trophy-ico {
+  width: 18px;
+  height: 18px;
+  vertical-align: 0;
+}
+
 .shell > .corner > button.sound,
 .shell > .corner > button.bell,
 .stage button.bell {
@@ -1003,6 +1026,11 @@ button.id-open:active {
   border-radius: 12px;
   box-shadow: 0 3px 0 #1a120e;
 }
+
+.id-stats li.played { background: #7ecbff; }
+.id-stats li.won { background: #2ebd6a; }
+.id-stats li.lost { background: #ff4d8d; }
+.id-stats li.draw { background: #ffd23a; }
 
 .id-stats b {
   font: 400 20px/1 Bungee, sans-serif;

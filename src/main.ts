@@ -1636,14 +1636,14 @@ function renderPick(): string {
           <span class="id-copy">
             <span class="id-kicker">${escapeHtml(player.title ? titleName(player.title) : 'Tu ficha')}</span>
             <strong>${escapeHtml(player.name.trim() || 'Jugador')}</strong>
-            <small>${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
+            <small>${escapeHtml(rankFor(player.trophies).name)}</small>
             <em>${escapeHtml(player.code)}</em>
           </span>
           <ul class="id-stats">
-            <li><b>${player.played}</b><span>Partidas</span></li>
-            <li><b>${player.won}</b><span>Ganadas</span></li>
-            <li><b>${player.lost}</b><span>Derrotas</span></li>
-            <li><b>${player.draws}</b><span>Empates</span></li>
+            <li class="played"><b>${player.played}</b><span>Partidas</span></li>
+            <li class="won"><b>${player.won}</b><span>Ganadas</span></li>
+            <li class="lost"><b>${player.lost}</b><span>Derrotas</span></li>
+            <li class="draw"><b>${player.draws}</b><span>Empates</span></li>
           </ul>
         </button>
         ${crestButton(player.trophies, player.name || 'Tú')}
@@ -2451,6 +2451,7 @@ function shell(): string {
                     : renderMatch() || renderPick();
   return `
     <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}${showBrand ? '' : ' bare'}">
+      ${screen === 'pick' ? `<button type="button" class="cup-count" data-act="rank-map" data-cups="${player.trophies}" data-who="${escapeAttr(player.name || 'Tú')}" aria-label="${player.trophies} trofeos"><b>${player.trophies}</b>${trophySvg()}</button>` : ''}
       <div class="corner">
         ${bellButton()}
         <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
