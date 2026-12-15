@@ -2523,7 +2523,7 @@ function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
   app.innerHTML = (match || shell()) + noticesHtml() + tutorialHtml() + rankMapHtml() + introHtml();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#000000');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();

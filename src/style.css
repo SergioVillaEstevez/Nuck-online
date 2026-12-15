@@ -12,6 +12,10 @@
   --pip: #2a160f;
   --muted: #d7c2a8;
   --wood: #5c3a22;
+  --lobby-bg:
+    radial-gradient(ellipse at 50% -12%, #f0b42938, transparent 46%),
+    radial-gradient(ellipse at 110% 80%, #6a204855, transparent 40%),
+    linear-gradient(180deg, #2c1a34 0%, #1a1022 52%, #120c16 100%);
   color: var(--paper);
   background: var(--ink);
   color-scheme: dark;
@@ -180,10 +184,7 @@ button.bell i {
 .showcase .die:nth-child(3) { transform: translateY(-4px) rotate(-2deg); }
 
 body:has(.party) {
-  background:
-    radial-gradient(ellipse at 50% -12%, #f0b42938, transparent 46%),
-    radial-gradient(ellipse at 110% 80%, #6a204855, transparent 40%),
-    linear-gradient(180deg, #2c1a34 0%, #1a1022 52%, #120c16 100%);
+  background: var(--lobby-bg);
 }
 
 body:has(.stage) {
@@ -2725,7 +2726,7 @@ button.sound.off::after {
 }
 
 body.booting {
-  background: #000;
+  background: var(--lobby-bg);
 }
 
 #dice-throw {
@@ -2745,10 +2746,7 @@ body.booting {
   justify-items: center;
   gap: 28px;
   padding: 24px;
-  background:
-    radial-gradient(ellipse at 50% -12%, #f0b42938, transparent 46%),
-    radial-gradient(ellipse at 110% 80%, #6a204855, transparent 40%),
-    linear-gradient(180deg, #2c1a34 0%, #1a1022 52%, #120c16 100%);
+  background: var(--lobby-bg);
   color: #fff;
 }
 
