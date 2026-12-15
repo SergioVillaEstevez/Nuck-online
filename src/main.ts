@@ -1,8 +1,8 @@
 import './style.css';
 import {
-  activeName, applyNuckMove, applySkull, boardScore, chooseNumber, columnScore, continueMatch, foeBestFace, foeNuckPick,
+  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, ruleName, RULES, scoreBoards,
   isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner, setNuckDie,
-  type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckSetup, type NuckSide, type NuckTable,
+  type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
 import {
   NuckRoom, cancelSeek, claimRoom, drawFace, inviteUrl, normalizeRoomCode, seekMatch, whatsAppUrl,
@@ -78,7 +78,7 @@ let introLeaving = false;
 let mode: Mode = invite ? 'online' : null;
 let intent: Intent = 'classic';
 let duoLocal = false;
-let localRules: 'classic' | 'fx' = 'classic';
+let localRules: NuckRules = 'classic';
 let youBag: EffectFace[] = [];
 let foeBag: EffectFace[] = [];
 let bagStamp = '';
@@ -389,7 +389,7 @@ function pullDie(side: 'you' | 'foe', fx: boolean): EffectFace {
   return drawn.face;
 }
 
-function playNpc(rules: 'classic' | 'fx' = 'classic'): void {
+function playNpc(rules: NuckRules = 'classic'): void {
   duoLocal = false;
   intent = 'classic';
   localRules = rules;
@@ -397,7 +397,7 @@ function playNpc(rules: 'classic' | 'fx' = 'classic'): void {
   resetVisuals();
   setRoom(null);
   mode = 'npc';
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], rules === 'fx' ? { rules: 'fx' } : {});
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], { rules });
   screen = 'npc';
   note = '';
   render();
@@ -499,7 +499,7 @@ function roomSetup(found: NuckRoom): NuckSetup {
     return { rules: 'fx', duo };
   }
   if (found.kind === 'cup') return {};
-  return found.rules === 'fx' ? { rules: 'fx' } : {};
+  return { rules: found.rules };
 }
 
 function queueKind(): 'classic' | 'cup' | 'duo' {
@@ -657,7 +657,7 @@ function restartNpc(): void {
   beginMatch();
   dropTutorialOffer();
   resetVisuals();
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], localRules === 'fx' ? { rules: 'fx' } : {});
+  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], { rules: localRules });
   render();
 }
 
@@ -694,12 +694,28 @@ function scheduleFoe(): void {
 }
 
 function foeAct(): void {
-  if (!local || local.over || local.turn !== 'foe' || local.die !== null) return;
+  if (!local || local.over || local.turn !== 'foe' || local.die !== null || local.offer) return;
   playRoll(() => {
     if (!local || local.over || local.turn !== 'foe') return;
+    if (local.rules === 'hand') {
+      const face = pullDie('foe', false);
+      const mate = pullDie('foe', false);
+      if (!isPip(face) || !isPip(mate)) return;
+      local = applyNuckMove(local, 'foe', { kind: 'roll', face, mate });
+      render();
+      timers.push(window.setTimeout(() => foeKeep(), reduceMotion.matches ? 80 : 700));
+      return;
+    }
     local = setNuckDie(local, pullDie('foe', local.rules === 'fx'));
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 640));
   });
+}
+
+function foeKeep(): void {
+  if (!local || local.over || local.turn !== 'foe' || !local.offer) return;
+  local = applyNuckMove(local, 'foe', { kind: 'keep', index: foeKeepIndex(local) });
+  render();
+  timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
 }
 
 function foePlace(): void {
@@ -733,17 +749,34 @@ function roll(): void {
   if (impact || !table || rolling || table.over || table.die !== null) return;
   if (!duoLocal && table.turn !== 'you') return;
   const face = pullDie(table.turn, table.rules === 'fx');
+  const drawn = table.rules === 'hand' ? pullDie(table.turn, false) : undefined;
+  const mate = drawn && isPip(drawn) ? drawn : undefined;
+  const move = mate && isPip(face) ? { kind: 'roll' as const, face, mate } : { kind: 'roll' as const, face };
   if (localPlay()) {
     playRoll(() => {
       if (!local || local.turn === undefined) return;
-      local = applyNuckMove(local, local.turn, { kind: 'roll', face });
+      local = applyNuckMove(local, local.turn, move);
     });
     return;
   }
   if (!room) return;
   playRoll(() => {
-    room?.act({ kind: 'roll', face });
+    room?.act(move);
   });
+}
+
+function keepFace(index: 0 | 1): void {
+  const table = viewTable();
+  if (impact || !table || rolling || !table.offer) return;
+  if (!duoLocal && table.turn !== 'you') return;
+  if (localPlay()) {
+    if (!local) return;
+    local = applyNuckMove(local, local.turn, { kind: 'keep', index });
+    render();
+    scheduleFoe();
+    return;
+  }
+  room?.act({ kind: 'keep', index });
 }
 
 function chooseFace(face: NuckFace): void {
@@ -764,7 +797,7 @@ function place(col: number): void {
   if (impact || !table || rolling || table.over || !isPip(table.die)) return;
   if (!duoLocal && table.turn !== 'you') return;
   const board = table.turn === 'you' ? table.you : table.foe;
-  if (!openColumns(board).includes(col)) return;
+  if (!openColumns(board, table.rules).includes(col)) return;
   const fx = planImpact(table, col);
   if (localPlay()) {
     if (!local) return;
@@ -781,8 +814,9 @@ function place(col: number): void {
   }
 }
 
-function nextSlot(board: NuckBoard, col: number): number {
-  return board[col].findIndex((face) => face === null);
+function nextSlot(board: NuckBoard, col: number, cap = 3): number {
+  for (let row = 0; row < cap; row += 1) if (board[col][row] === null) return row;
+  return -1;
 }
 
 function pipsHtml(face: NuckFace): string {
@@ -865,17 +899,26 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   die: NuckFace | null;
   stamp: Settle | null;
   skin: string | false;
+  rules: NuckRules;
+  gold: 0 | 1 | 2;
+  rival: NuckBoard;
 }): string {
+  const cap = columnCap(opts.rules);
   const cols = [0, 1, 2].map((col) => {
     const can = opts.clickable && opts.open.includes(col);
+    const mine = columnScore(board[col]);
+    const theirs = columnScore(opts.rival[col]);
+    const ore = opts.rules === 'gold' && opts.gold === col;
+    const crown = opts.rules === 'king' && mine > theirs && mine > 0;
     const cells = [2, 1, 0].map((row) => {
+      if (row >= cap) return `<span class="slot shut"></span>`;
       const face = board[col][row];
       const smash = impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false;
       const born = !!impact && impact.bornSide === side && impact.bornCol === col && impact.bornRow === row;
       const dropped = !!face && !!opts.stamp && opts.stamp.col === col
         && (side === opts.stamp.actor || side === opts.stamp.victim);
       if (!face) {
-        const ghost = can && opts.die !== null && nextSlot(board, col) === row;
+        const ghost = can && opts.die !== null && nextSlot(board, col, cap) === row;
         return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin) : ''}</span>`;
       }
       const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
@@ -890,6 +933,8 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
     const glow = !!impact && impact.bornSide === side && impact.bornCol === col;
     const cls = [
       'column',
+      ore ? 'ore' : '',
+      crown ? 'crown' : '',
       can ? 'open' : '',
       blast ? (impact?.actor === 'you' ? 'blast blast-gold' : 'blast blast-red') : '',
       glow ? 'glow' : '',
@@ -911,7 +956,8 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       if (side === opts.stamp.actor) pop = 'pop up';
       else if (side === opts.stamp.victim && opts.stamp.cleared) pop = 'pop down';
     }
-    return `<small class="${[pop, columnHot(column)].filter(Boolean).join(' ')}">${columnScore(column)}</small>`;
+    const shown = opts.rules === 'gold' && opts.gold === col ? columnScore(column) * 2 : columnScore(column);
+    return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}">${shown}</small>`;
   }).join('');
 
   return `<div class="board">${cols}</div><div class="colscores">${scores}</div>`;
@@ -1267,7 +1313,7 @@ function renderPick(): string {
         <button type="button" class="mode fx" data-act="modes">
           <span class="kicker">Dados especiales</span>
           <strong>Modos</strong>
-          <small>2 vs 2, estrella y calavera</small>
+          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
         </button>
         <button type="button" class="mode shop" data-act="shop">
           <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
@@ -1465,23 +1511,30 @@ async function refreshRanks(): Promise<void> {
 }
 
 function renderModes(): string {
+  const extras = RULES.filter((item) => item.id !== 'classic' && item.id !== 'fx').map((item) => `
+    <button type="button" class="mode ${item.id === 'gold' || item.id === 'king' ? 'machine' : 'friends'}" data-act="rule-local" data-rules="${item.id}">
+      <span class="kicker">Contra la IA</span>
+      <strong>${item.name}</strong>
+      <small>${item.line}</small>
+    </button>`).join('');
   return `
     <section class="lobby desk">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('modes', 'Modos', 'Estrella, calavera y 2 contra 2.')}
+      ${gate('modes', 'Modos', 'Reglas nuevas, y 2 contra 2.')}
       <div class="modes">
+        ${extras}
         <button type="button" class="mode machine" data-act="mode-local">
           <span class="kicker">Un móvil</span>
-          <strong>Local</strong>
+          <strong>2 vs 2</strong>
           <small>Los cuatro os pasáis el turno</small>
         </button>
         <button type="button" class="mode friends" data-act="mode-online">
           <span class="kicker">Dos móviles</span>
-          <strong>Online</strong>
+          <strong>2 vs 2 online</strong>
           <small>Tu pareja y tú contra otra pareja</small>
         </button>
       </div>
-      <p class="tip">Estrella: eliges el número. Calavera: quita el dado que más puntos te da.</p>
+      <p class="tip">En una sala online el anfitrión también puede elegir estas reglas antes de jugar. Estrella: eliges el número. Calavera: quita el dado que más puntos te da.</p>
     </section>
   `;
 }
@@ -1583,9 +1636,8 @@ function renderRoom(): string {
       <p class="code">${escapeHtml(room.code)}</p>
       ${room.kind === 'classic' ? (room.role === 'host' ? `
         <div class="rule-pick" role="group" aria-label="Modo de partida">
-          <button type="button" class="${room.rules === 'classic' ? 'on' : ''}" data-act="rules" data-rules="classic">Clásico</button>
-          <button type="button" class="${room.rules === 'fx' ? 'on' : ''}" data-act="rules" data-rules="fx">Efectos</button>
-        </div>` : `<p class="note">${room.rules === 'fx' ? 'Partida con efectos. Estrella o calavera.' : 'Partida clásica. Del 1 al 6.'}</p>`) : ''}
+          ${RULES.map((item) => `<button type="button" class="${room.rules === item.id ? 'on' : ''}" data-act="rules" data-rules="${item.id}">${item.name}</button>`).join('')}
+        </div>` : `<p class="note">${escapeHtml(ruleName(room.rules))}. ${escapeHtml(RULES.find((item) => item.id === room.rules)?.line || '')}</p>`) : ''}
       <div class="modes">
         <button type="button" class="mode machine" data-act="copy-code">
           <span class="kicker">Para decirlo</span>
@@ -1627,11 +1679,12 @@ function renderMatch(): string {
   if (!impact) settle = null;
 
   const boards = impact ? { you: impact.you, foe: impact.foe } : { you: table.you, foe: table.foe };
-  const youScore = boardScore(boards.you);
-  const foeScore = boardScore(boards.foe);
+  const scored = scoreBoards(table.rules, table.gold, boards.you, boards.foe);
+  const youScore = scored.you;
+  const foeScore = scored.foe;
   const spinning = (rolling || table.rolling) && !impact;
   const acting = duoLocal || table.turn === 'you';
-  const canRoll = !impact && !table.over && acting && table.die === null && !rolling;
+  const canRoll = !impact && !table.over && acting && table.die === null && !table.offer && !rolling;
   const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
@@ -1708,7 +1761,8 @@ function renderMatch(): string {
     hint = impact.cleared
       ? (impact.actor === 'you' ? 'Le rompes la columna' : 'Te rompe un dado')
       : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
-  } else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
+  } else if (table.offer && acting) hint = 'Elige un dado. El otro se descarta.';
+  else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
   else if (table.die === 'skull') hint = 'La calavera elige un dado';
   else if (canRoll) hint = named ? `Tira, ${named}` : 'Tira y elige columna';
   else if (canPlace) hint = 'Toca una columna libre';
@@ -1729,7 +1783,10 @@ function renderMatch(): string {
         <div class="felt ${boardSkinClass(sideBoard(side))}">
           ${boardHtml(side, boards[side], {
             clickable: (duoLocal ? side === table.turn : side === 'you') && canPlace,
-            open: openColumns(table[side]),
+            open: openColumns(table[side], table.rules),
+            rules: table.rules,
+            gold: table.gold,
+            rival: side === 'you' ? boards.foe : boards.you,
             die: canPlace && isPip(table.die) ? table.die : null,
             stamp,
             skin: sideDie(side) || false,
@@ -1751,7 +1808,7 @@ function renderMatch(): string {
       <div class="verdict ${mood}">
         ${bits}
         <strong>${title}</strong>
-        <span>${boardScore(table.you)} — ${boardScore(table.foe)}</span>
+        <span>${scoreBoards(table.rules, table.gold, table.you, table.foe).you} — ${scoreBoards(table.rules, table.gold, table.you, table.foe).foe}</span>
         ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
         ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
         ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
@@ -1766,8 +1823,11 @@ function renderMatch(): string {
     const picker = table.die === 'star' && acting && !impact
       ? `<div class="faces">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" data-act="choose" data-face="${n}">${n}</button>`).join('')}</div>`
       : '';
+    const hand = table.offer && !impact
+      ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
+      : '';
     well = `
-      ${heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
+      ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
       <p class="hint">${escapeHtml(hint)}</p>
       ${picker}
       <div class="action">${rollButton}</div>`;
@@ -2395,7 +2455,19 @@ app.addEventListener('click', (event) => {
   if (act === 'restart-npc') restartNpc();
   if (act === 'rules') {
     const picked = button.getAttribute('data-rules');
-    if ((picked === 'classic' || picked === 'fx') && room) room.pickRules(picked);
+    if (picked && room && (picked === 'classic' || picked === 'fx' || picked === 'gold' || picked === 'king' || picked === 'hand' || picked === 'flash')) {
+      room.pickRules(picked);
+    }
+    return;
+  }
+  if (act === 'rule-local') {
+    const picked = button.getAttribute('data-rules');
+    if (picked === 'gold' || picked === 'king' || picked === 'hand' || picked === 'flash') playNpc(picked);
+    return;
+  }
+  if (act === 'keep') {
+    const index = Number(button.getAttribute('data-index'));
+    if (index === 0 || index === 1) keepFace(index);
     return;
   }
   if (act === 'start') startMatch();

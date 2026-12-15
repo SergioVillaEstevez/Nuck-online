@@ -1,5 +1,5 @@
 import {
-  applyNuckMove, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckSetup, type NuckSide, type NuckTable,
+  applyNuckMove, isRules, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
 import { ownedSkin } from './shop';
 
@@ -33,7 +33,7 @@ interface Snapshot {
   guestName: string | null;
   guestPartner?: string;
   kind?: 'classic' | 'duo' | 'cup';
-  rules?: 'classic' | 'fx';
+  rules?: NuckRules;
   hostBoard?: string;
   hostDie?: string;
   guestBoard?: string;
@@ -72,7 +72,7 @@ export class NuckRoom {
   guestName: string | null = null;
   guestPartner = '';
   kind: 'classic' | 'duo' | 'cup' = 'classic';
-  rules: 'classic' | 'fx' = 'classic';
+  rules: NuckRules = 'classic';
   hostBoard = 'clasico';
   hostDie = 'hueso';
   guestBoard = 'clasico';
@@ -82,7 +82,7 @@ export class NuckRoom {
   table: NuckTable | null = null;
   private token = '';
   private revision = 0;
-  private rulesHold: 'classic' | 'fx' | '' = '';
+  private rulesHold: NuckRules | '' = '';
   private closed = false;
   private timer?: number;
   private listeners = new Set<Listener>();
@@ -138,7 +138,7 @@ export class NuckRoom {
     this.listeners.forEach((listener) => listener());
   }
 
-  pickRules(next: 'classic' | 'fx'): void {
+  pickRules(next: NuckRules): void {
     if (this.role !== 'host' || this.kind !== 'classic' || this.status !== 'lobby' || this.closed) return;
     if (this.rules === next) return;
     this.rules = next;
@@ -262,7 +262,7 @@ export class NuckRoom {
     this.hostDie = ownedSkin('die', data.hostDie || 'hueso');
     this.guestBoard = ownedSkin('board', data.guestBoard || 'clasico');
     this.guestDie = ownedSkin('die', data.guestDie || 'hueso');
-    if (data.rules === 'fx' || data.rules === 'classic') {
+    if (isRules(data.rules)) {
       if (!(this.role === 'host' && this.rulesHold && this.rulesHold !== data.rules)) this.rules = data.rules;
     }
     if (data.notice) this.notice = data.notice;
@@ -283,7 +283,15 @@ export class NuckRoom {
       if (!older) {
         this.revision = revision;
         if (data.table) {
-          this.table = { rules: 'classic', series: null, duo: null, ...data.table };
+          const raw = data.table;
+          this.table = {
+            series: null,
+            duo: null,
+            gold: 1,
+            offer: null,
+            ...raw,
+            rules: isRules(raw.rules) ? raw.rules : 'classic',
+          };
         } else if (typeof data.seed === 'number' && !this.table) this.table = newNuck(data.seed);
       }
     }

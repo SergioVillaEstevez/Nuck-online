@@ -43,6 +43,12 @@ function clipName(name, fallback) {
   return clean || fallback;
 }
 
+const RULES = ['classic', 'fx', 'gold', 'king', 'hand', 'flash'];
+
+function clipRules(value) {
+  return RULES.includes(value) ? value : 'classic';
+}
+
 function publicRoom(room) {
   return {
     code: room.code,
@@ -51,7 +57,7 @@ function publicRoom(room) {
     guestName: room.guestName,
     guestPartner: room.guestPartner || '',
     kind: room.kind || 'classic',
-    rules: room.rules === 'fx' ? 'fx' : 'classic',
+    rules: clipRules(room.rules),
     hostBoard: clipSkin(room.hostBoard, 'clasico'),
     hostDie: clipSkin(room.hostDie, 'hueso'),
     guestBoard: clipSkin(room.guestBoard, 'clasico'),
@@ -267,7 +273,7 @@ export async function handler(event) {
     if (!code) return ok(400, { error: 'Código inválido.' });
 
     if (action === 'rules') {
-      const rules = body.rules === 'fx' ? 'fx' : body.rules === 'classic' ? 'classic' : '';
+      const rules = clipRules(body.rules) === body.rules ? body.rules : '';
       if (!rules) return ok(400, { error: 'Modo inválido.' });
       const result = await updateRoom(store, code, (room) => {
         const side = sideFor(room, token);
@@ -345,7 +351,7 @@ export async function handler(event) {
         if (side !== 'you') return { done: true, error: 403, body: { error: 'Solo el anfitrión puede pulsar Jugar.' } };
         if (room.status !== 'lobby') return { done: true, error: 409, body: { error: 'La partida ya no está en la sala.' } };
         if (!room.guestToken || !room.guestName) return { done: true, error: 409, body: { error: 'Falta el invitado.' } };
-        const picked = body.rules === 'fx' ? 'fx' : body.rules === 'classic' ? 'classic' : (room.rules === 'fx' ? 'fx' : 'classic');
+        const picked = clipRules(body.rules === 'fx' || RULES.includes(body.rules) ? body.rules : room.rules);
         room.hostSeen = Date.now();
         room.hostBoard = clipSkin(body.board, room.hostBoard || 'clasico');
         room.hostDie = clipSkin(body.die, room.hostDie || 'hueso');
