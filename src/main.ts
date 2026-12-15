@@ -21,7 +21,8 @@ import {
   CUP_ROUNDS, addFriend, applyTrophies, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Outcome, type Player, type RankRow,
 } from './game/player';
-import { nextRank, rankFor } from './game/ranks';
+import { RANKS, nextRank, rankFor } from './game/ranks';
+import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
 type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
@@ -115,6 +116,7 @@ let rankTab: 'friends' | 'life' | 'month' | 'trophies' = 'trophies';
 let rankLife: RankRow[] = [];
 let rankMonth: RankRow[] = [];
 let rankTrophies: RankRow[] = [];
+let rankMap: { cups: number; who: string } | null = null;
 let ranked = false;
 let cpuLevel: CpuLevel = 'hard';
 let cpuLegend = false;
@@ -1517,7 +1519,7 @@ function renderProfile(): string {
         <div class="arcade-frame">${dollSvg(mine.id)}</div>
         <p class="arcade-name">${escapeHtml(player.name.trim() || 'Jugador')}</p>
         <p class="player-title">${player.title ? escapeHtml(titleName(player.title)) : 'Sin título'}</p>
-        ${rankBadge(player.trophies)}
+        ${rankBadge(player.trophies, player.name || 'Tú')}
         <p class="profile-code">${escapeHtml(player.code)}</p>
       </div>
       <label class="profile-name">Nombre
@@ -1554,7 +1556,7 @@ function renderBuddies(): string {
           <div class="arcade-frame">${dollSvg(open.avatar)}</div>
           <h2>${escapeHtml(open.name)}</h2>
           ${open.title ? `<p class="player-title">${escapeHtml(titleName(open.title))}</p>` : ''}
-          ${rankBadge(open.trophies)}
+          ${rankBadge(open.trophies, open.name)}
           <p class="profile-code">${escapeHtml(open.code)}</p>
           <ul class="stats">
             <li><strong>${open.played}</strong><span>Partidas</span></li>
@@ -1574,7 +1576,7 @@ function renderBuddies(): string {
             <span class="friend-doll">${dollSvg(card.avatar)}</span>
             <span>
               <strong>${escapeHtml(card.name)}</strong>
-              <small>${card.title ? `${escapeHtml(titleName(card.title))} · ` : ''}${escapeHtml(rankFor(card.trophies).name)} · ${card.trophies} trofeos · ${card.won} ${card.won === 1 ? 'victoria' : 'victorias'}</small>
+              <small>${card.title ? `${escapeHtml(titleName(card.title))} · ` : ''}${crestMini(card.trophies, card.name)} ${escapeHtml(rankFor(card.trophies).name)} · ${cupsHtml(card.trophies, false)}</small>
             </span>
           </button>
           <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
@@ -1600,14 +1602,17 @@ function renderBuddies(): string {
 function renderPick(): string {
   return `
     <section class="lobby home">
-      <button type="button" class="who-card" data-act="profile">
-        <span class="who-doll">${dollSvg(player.avatar)}</span>
-        <span>
-          <strong>${escapeHtml(player.name)}</strong>
-          <small>${rankFor(player.trophies).name} · ${player.trophies} trofeos</small>
-        </span>
-        <em>${escapeHtml(player.code)}</em>
-      </button>
+      <div class="who-card">
+        <button type="button" class="who-open" data-act="profile">
+          <span class="who-doll">${dollSvg(player.avatar)}</span>
+          <span>
+            <strong>${escapeHtml(player.name)}</strong>
+            <small>${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
+            <em>${escapeHtml(player.code)}</em>
+          </span>
+        </button>
+        ${crestButton(player.trophies, player.name || 'Tú')}
+      </div>
       <ul class="party-tags">
         <li>×2 iguales</li>
         <li>×3 triple</li>
@@ -1646,11 +1651,68 @@ function renderPick(): string {
   `;
 }
 
-function rankBadge(trophies: number): string {
+function cupsHtml(trophies: number, word = true): string {
+  const label = trophies === 1 ? 'trofeo' : 'trofeos';
+  return `<span class="cups">${trophySvg()}<b>${trophies}</b>${word ? ` ${label}` : ''}</span>`;
+}
+
+function crestButton(trophies: number, who: string): string {
+  const band = rankFor(trophies);
+  return `<button type="button" class="crest-hit" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}" aria-label="Mapa de rangos, ${escapeAttr(band.name)}">${crestSvg(band.id)}</button>`;
+}
+
+function crestMini(trophies: number, who: string): string {
+  const band = rankFor(trophies);
+  return `<span class="crest-mini" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}" role="button" tabindex="0" aria-label="Mapa de rangos, ${escapeAttr(band.name)}">${crestSvg(band.id)}</span>`;
+}
+
+function rankBadge(trophies: number, who: string): string {
   const band = rankFor(trophies);
   const next = nextRank(trophies);
   const gap = next ? `Faltan ${next.min - trophies} para ${next.name}.` : 'Rango máximo.';
-  return `<p class="rank-badge ${band.id}">${escapeHtml(band.name)} · ${trophies} ${trophies === 1 ? 'trofeo' : 'trofeos'}</p><p class="tip">${escapeHtml(gap)}</p>`;
+  return `<button type="button" class="rank-badge ${band.id}" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}">${crestSvg(band.id)}<span>${escapeHtml(band.name)} · ${cupsHtml(trophies)}</span></button><p class="tip">${escapeHtml(gap)}</p>`;
+}
+
+function rankMapHtml(): string {
+  if (!rankMap) return '';
+  const cups = rankMap.cups;
+  const band = rankFor(cups);
+  const next = nextRank(cups);
+  const mine = rankMap.who === (player.name || 'Tú') || rankMap.who === 'Tú';
+  const hereWord = mine ? 'Estás aquí' : 'Está aquí';
+  const span = next ? Math.max(1, next.min - band.min) : 1;
+  const filled = next ? Math.min(1, Math.max(0, (cups - band.min) / span)) : 1;
+  const stops = RANKS.map((item, index) => {
+    const state = item.min < band.min ? 'done' : item.id === band.id ? 'here' : 'soon';
+    const detail = state === 'here' && next
+      ? `<span class="road-meter" aria-hidden="true"><i style="width:${Math.round(filled * 100)}%"></i></span><small>${cupsHtml(cups, false)} · faltan ${next.min - cups} para ${escapeHtml(next.name)}</small>`
+      : `<small>${cupsHtml(item.min, false)}${index === RANKS.length - 1 ? ' y más' : ''}</small>`;
+    return `<li class="road-stop ${state}">
+      <span class="rail"><i></i></span>
+      ${crestSvg(item.id)}
+      <span class="road-copy">
+        <strong>${escapeHtml(item.name)}</strong>
+        ${state === 'here' ? `<em>${hereWord}</em>` : ''}
+        ${detail}
+      </span>
+    </li>`;
+  }).join('');
+  return `<div class="teach rank-map" data-act="rank-map-close">
+    <div class="teach-card road-card" data-act="rank-map-card" role="dialog" aria-label="Mapa de rangos">
+      <div class="road-hero">
+        ${crestSvg(band.id)}
+        <div>
+          <p class="road-kicker">${mine ? 'Tu camino' : escapeHtml(rankMap.who)}</p>
+          <h2>${escapeHtml(band.name)}</h2>
+          <p>${cupsHtml(cups)}</p>
+        </div>
+      </div>
+      <div class="road-scroll">
+        <ol class="road">${stops}</ol>
+      </div>
+      <button type="button" class="gold" data-act="rank-map-close">Cerrar</button>
+    </div>
+  </div>`;
 }
 
 function localRankTip(): string {
@@ -1681,9 +1743,9 @@ function renderLocal(): string {
           <small>Clásico, efectos, oro, rey, mano o relámpago</small>
         </button>
         <button type="button" class="mode ladder" data-act="npc-rank">
-          <span class="kicker">Trofeos</span>
+          <span class="kicker">${trophySvg()} Trofeos</span>
           <strong>Clasificatorio</strong>
-          <small>${escapeHtml(rankFor(player.trophies).name)} · ${player.trophies} trofeos</small>
+          <small>${crestMini(player.trophies, player.name || 'Tú')} ${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
         </button>
       </div>
       <p class="tip">${escapeHtml(localRankTip())}</p>
@@ -1714,9 +1776,9 @@ function renderOnline(): string {
           <small>El modo sale al empezar</small>
         </button>
         <button type="button" class="mode ladder" data-act="queue-rank">
-          <span class="kicker">Trofeos</span>
+          <span class="kicker">${trophySvg()} Trofeos</span>
           <strong>Clasificatorio</strong>
-          <small>${escapeHtml(rankFor(player.trophies).name)} · ${player.trophies} trofeos</small>
+          <small>${crestMini(player.trophies, player.name || 'Tú')} ${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
         </button>` : ''}
         <button type="button" class="mode ranks" data-act="ranks">
           <span class="kicker">Victorias</span>
@@ -1839,14 +1901,16 @@ function renderRanks(): string {
       : rankTab === 'trophies'
         ? withMeTrophies(rankTrophies)
         : withMe(rankMonth, monthWins);
+  const showCrest = rankTab === 'trophies' || rankTab === 'friends';
   const list = rows.length
-    ? `<ol class="rank-list">${rows.map((row, index) => `
+    ? `<ol class="rank-list${showCrest ? ' with-crest' : ''}">${rows.map((row, index) => `
         <li class="${index < 5 ? 'podium' : ''}${row.code === player.code ? ' me' : ''}">
           <b>${index + 1}</b>
           <span class="rank-doll">${dollSvg(row.avatar || 'pipo')}</span>
+          ${showCrest ? crestButton(row.trophies, row.name) : ''}
           <span>
             <strong>${escapeHtml(row.name)}</strong>
-            <small>${row.title ? `${escapeHtml(titleName(row.title))} · ` : ''}${rankTab === 'trophies' || rankTab === 'friends' ? `${escapeHtml(rankFor(row.trophies).name)} · ${row.trophies} ${row.trophies === 1 ? 'trofeo' : 'trofeos'}` : `${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`}</small>
+            <small>${row.title ? `${escapeHtml(titleName(row.title))} · ` : ''}${showCrest ? `${escapeHtml(rankFor(row.trophies).name)} · ${cupsHtml(row.trophies, false)}` : `${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`}</small>
           </span>
         </li>`).join('')}</ol>`
     : `<p class="tip">${rankTab === 'month' ? 'Este mes todavía no hay victorias.' : 'Todavía no hay victorias.'}</p>`;
@@ -2190,7 +2254,7 @@ function renderMatch(): string {
         <strong>${title}</strong>
         <span>${scoreBoards(table.rules, table.gold, table.you, table.foe).you} — ${scoreBoards(table.rules, table.gold, table.you, table.foe).foe}</span>
         ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
-        ${trophyNote ? `<em class="loot">${escapeHtml(trophyNote)}</em>` : ''}
+        ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
         ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
         ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
         ${endAction ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>` : `<p class="hint">${endLabel}</p>`}
@@ -2200,7 +2264,7 @@ function renderMatch(): string {
       <div class="verdict win">
         <strong>Victoria</strong>
         <span>El rival se fue</span>
-        ${trophyNote ? `<em class="loot">${escapeHtml(trophyNote)}</em>` : ''}
+        ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
         <button type="button" class="gold" data-act="leave">Menú</button>
       </div>`;
   } else {
@@ -2422,7 +2486,7 @@ function armIntro(): void {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + tutorialHtml() + introHtml();
+  app.innerHTML = (match || shell()) + noticesHtml() + tutorialHtml() + rankMapHtml() + introHtml();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#000000');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
@@ -2439,6 +2503,12 @@ function render(): void {
   const passNow = app.querySelector('.pass-level.here');
   if (passScroll instanceof HTMLElement && passNow instanceof HTMLElement) {
     passScroll.scrollTop = Math.max(0, passNow.offsetTop - passScroll.clientHeight / 2);
+  }
+  const road = app.querySelector('.road-scroll');
+  const here = road?.querySelector('.road-stop.here');
+  if (road instanceof HTMLElement && here instanceof HTMLElement) {
+    const top = here.getBoundingClientRect().top - road.getBoundingClientRect().top + road.scrollTop;
+    road.scrollTop = Math.max(0, top - road.clientHeight / 2 + here.clientHeight / 2);
   }
 }
 
@@ -2583,6 +2653,21 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'friend-open') {
     friendOpen = button.getAttribute('data-code') || '';
+    render();
+    return;
+  }
+  if (act === 'rank-map') {
+    const cups = Number(button.getAttribute('data-cups'));
+    rankMap = {
+      cups: Number.isFinite(cups) ? Math.max(0, Math.floor(cups)) : player.trophies,
+      who: button.getAttribute('data-who') || player.name || 'Tú',
+    };
+    render();
+    return;
+  }
+  if (act === 'rank-map-close' || act === 'rank-map-card') {
+    if (act === 'rank-map-card') return;
+    rankMap = null;
     render();
     return;
   }
