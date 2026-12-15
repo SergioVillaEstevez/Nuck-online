@@ -4,6 +4,7 @@ import {
   applySkull, chooseNumber, columnScore, newNuck, placeNuck, serverRoll, setNuckDie,
 } from '../src/game/nuck.ts';
 import { rankFor } from '../src/game/ranks.ts';
+import { PASS_DOLLS, PASS_PETS, PETS, dollSvg } from '../src/game/avatars.ts';
 
 test('dos cuatros en la misma columna suman 16', () => {
   assert.equal(columnScore([4, 4, null]), 16);
@@ -67,4 +68,16 @@ test('los rangos saltan en 50 hasta plata y luego en 100', () => {
   assert.equal(rankFor(700).name, 'Legendario');
   assert.equal(rankFor(0).clock, false);
   assert.equal(rankFor(50).clock, true);
+});
+
+test('las mascotas del pase no ocupan el nivel de un muñeco', () => {
+  const dolls = new Set(PASS_DOLLS.map((doll) => doll.level));
+  const ids = new Set<string>();
+  assert.ok(PETS.length >= 16);
+  for (const pet of PETS) {
+    assert.equal(ids.has(pet.id), false);
+    ids.add(pet.id);
+    assert.match(dollSvg(pet.id), /<svg/);
+  }
+  for (const pet of PASS_PETS) assert.equal(dolls.has(pet.level), false);
 });

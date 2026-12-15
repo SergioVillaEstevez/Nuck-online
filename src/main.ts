@@ -16,7 +16,7 @@ import {
   advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout,
   type Locker, type ShopItem,
 } from './game/shop';
-import { PASS_DOLLS, STARTER_DOLLS, dollById, dollSvg } from './game/avatars';
+import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Outcome, type Player, type RankRow,
@@ -1491,12 +1491,12 @@ function renderShop(): string {
       <article class="pass-card">
         <p class="kicker">Temporada Fiesta</p>
         <h2>Pase de batalla</h2>
-        <p>Cada partida sube un nivel, hasta el 70. Las monedas van a la tienda. Cada 10 niveles hay una gema para la premium. Con el pase salen muñecos que no están entre los de serie.</p>
+        <p>Cada partida sube un nivel, hasta el 70. Las monedas van a la tienda. Cada 10 niveles hay una gema para la premium. Con el pase salen muñecos y mascotas que no están entre los de serie.</p>
         ${buyLabel}
       </article>
       <p class="pass-rank">Nivel ${at} de ${PASS_MAX}</p>
       <div class="pass-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><span style="width:${(at / PASS_MAX) * 100}%"></span></div>
-      <p class="tip">Gratis a la izquierda. El pase, a la derecha: más monedas, otra gema en esos niveles y el muñeco.</p>
+      <p class="tip">Gratis a la izquierda. El pase, a la derecha: más monedas, otra gema en esos niveles, el muñeco o la mascota.</p>
       <div class="pass-scroll"><ol class="pass-road">${track}</ol></div>
       <h2>Del pase</h2>
       <div class="shop-grid">${PASS_BOARDS.map(boardCard).join('')}${PASS_DICE.map(dieCard).join('')}</div>`;
@@ -1537,6 +1537,8 @@ function renderProfile(): string {
   const mine = dollById(player.avatar);
   const dolls = STARTER_DOLLS.map((doll) => dollPick(doll.id, doll.name, true)).join('');
   const earned = PASS_DOLLS.map((doll) => dollPick(doll.id, doll.name, dollOwned(locker, doll.id), doll.level)).join('');
+  const pets = STARTER_PETS.map((pet) => dollPick(pet.id, pet.name, true)).join('');
+  const earnedPets = PASS_PETS.map((pet) => dollPick(pet.id, pet.name, dollOwned(locker, pet.id), pet.level)).join('');
   return `
     <section class="lobby shop retro-screen">
       <div class="profile-bar">
@@ -1572,6 +1574,11 @@ function renderProfile(): string {
       <h2>Del pase</h2>
       <div class="doll-grid">${earned}</div>
       <p class="tip">Estos muñecos no vienen de serie. Salen en el pase, del nivel 7 al 70.</p>
+      <h2>Mascotas</h2>
+      <div class="doll-grid">${pets}</div>
+      <h2>Mascotas del pase</h2>
+      <div class="doll-grid">${earnedPets}</div>
+      <p class="tip">Michi, Chucho y el resto se eligen ya. Las otras salen en el pase, del nivel 4 al 68.</p>
       <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
@@ -2665,13 +2672,13 @@ app.addEventListener('click', (event) => {
     const doll = dollById(button.getAttribute('data-id') || '');
     if (doll.id !== (button.getAttribute('data-id') || '')) return;
     if (!dollOwned(locker, doll.id)) {
-      note = 'Ese muñeco sale en el pase.';
+      note = isPet(doll.id) ? 'Esa mascota sale en el pase.' : 'Ese muñeco sale en el pase.';
       render();
       return;
     }
     player = { ...player, avatar: doll.id };
     savePlayer(player);
-    note = `${doll.name} es tu muñeco.`;
+    note = isPet(doll.id) ? `${doll.name} es tu mascota.` : `${doll.name} es tu muñeco.`;
     render();
     void helloPlayer(player).then((synced) => {
       const next = greet(synced);

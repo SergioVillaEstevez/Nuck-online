@@ -1,4 +1,4 @@
-import { PASS_DOLLS, STARTER_DOLLS } from './avatars';
+import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS } from './avatars';
 
 export interface ShopItem {
   id: string;
@@ -90,7 +90,10 @@ export interface PassTier {
 export const PASS_MAX = 70;
 
 function passTiers(): PassTier[] {
-  const dollAt = new Map(PASS_DOLLS.map((doll) => [doll.level, doll]));
+  const dollAt = new Map<number, { id: string; name: string }>([
+    ...PASS_DOLLS.map((doll) => [doll.level, doll] as const),
+    ...PASS_PETS.map((pet) => [pet.level, pet] as const),
+  ]);
   const tiers: PassTier[] = [];
   for (let level = 1; level <= PASS_MAX; level += 1) {
     const gem = level % 10 === 0;
@@ -164,8 +167,9 @@ export function loadLocker(): Locker {
     const claimed = Array.isArray(data.passClaimed)
       ? data.passClaimed.filter((id) => TIERS.some((tier) => tier.id === id))
       : [];
+    const unlocks = new Set([...PASS_DOLLS, ...PASS_PETS].map((entry) => entry.id));
     const dolls = Array.isArray(data.dolls)
-      ? data.dolls.filter((id) => PASS_DOLLS.some((doll) => doll.id === id))
+      ? data.dolls.filter((id) => unlocks.has(id))
       : [];
     return {
       coins: count(data.coins, WELCOME),
@@ -279,7 +283,7 @@ export function buyPass(locker: Locker): { locker: Locker; note: string } {
   for (const item of PASS_DICE) if (!dice.includes(item.id)) dice.push(item.id);
   const next: Locker = { ...locker, gems: locker.gems - PASS_PRICE, pass: true, boards, dice };
   saveLocker(next);
-  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos. Los muñecos salen al subir de nivel.' };
+  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos. Los muñecos y las mascotas salen al subir de nivel.' };
 }
 
 export function passLevel(locker: Locker): number {
@@ -287,7 +291,7 @@ export function passLevel(locker: Locker): number {
 }
 
 export function dollOwned(locker: Locker, id: string): boolean {
-  if (STARTER_DOLLS.some((doll) => doll.id === id)) return true;
+  if (STARTER_DOLLS.some((doll) => doll.id === id) || STARTER_PETS.some((pet) => pet.id === id)) return true;
   return locker.dolls.includes(id);
 }
 
