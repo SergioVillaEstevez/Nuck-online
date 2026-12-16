@@ -1336,6 +1336,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   guard?: number;
   smashCols?: number[];
   wardPick?: boolean;
+  rail?: string;
 }): string {
   const cap = columnCap(opts.rules);
   const cols = [0, 1, 2].map((col) => {
@@ -1402,7 +1403,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
     return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}">${shown}</small>`;
   }).join('');
 
-  return `<div class="board">${cols}</div><div class="colscores">${scores}</div>`;
+  return `<div class="mat">${opts.rail || ''}<div class="board">${cols}</div><div class="colscores">${scores}</div></div>`;
 }
 
 function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false, look = ''): string {
@@ -2514,12 +2515,13 @@ function renderMatch(): string {
             guard: side === 'you' ? kit.guardYou : kit.guardFoe,
             smashCols: aiming && side === 'foe' ? [0, 1, 2].filter((col) => col !== kit.guardFoe && boards.foe[col].some((cell) => cell !== null)) : [],
             wardPick: armingWard && acting && side === (duoLocal ? table.turn : 'you'),
+            rail: abilityRail(table, side, canRoll && side === (duoLocal ? table.turn : 'you')),
           })}
           ${flash}
           ${tauntPop(side)}
           ${(side === 'you' ? kit.veilYou : kit.veilFoe) > 0 ? `<p class="veil-flag">Oculto ${side === 'you' ? kit.veilYou : kit.veilFoe}</p>` : ''}
+          ${side === 'you' ? pokeTray() : ''}
         </div>
-        ${side === 'you' ? pokeTray() : ''}
       </article>
     `;
   };
@@ -2567,7 +2569,6 @@ function renderMatch(): string {
       ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
       <p class="hint" data-base="${escapeAttr(hint)}">${escapeHtml(hint)}</p>
       ${picker}
-      ${powerButtons(table, canRoll)}
       <div class="action">${rollButton}</div>`;
   }
 
@@ -2604,19 +2605,21 @@ function renderMatch(): string {
   `;
 }
 
-function powerButtons(table: NuckTable, canRoll: boolean): string {
-  if (!canRoll) return '';
+function token(act: string, label: string, ready: boolean, mark: string, extra = ''): string {
+  const on = ready ? `data-act="${act}"` : 'disabled';
+  return `<button type="button" class="token${ready ? '' : ' spent'}${extra}" ${on} aria-label="${escapeAttr(label)}">${mark}</button>`;
+}
+
+function abilityRail(table: NuckTable, side: NuckSide, canUse: boolean): string {
+  if (table.rules !== 'coin' && table.rules !== 'skills') return '';
+  if (side !== (duoLocal ? table.turn : 'you')) return '';
   const kit = kitOf(table);
-  const you = table.turn === 'you';
-  const coin = you ? kit.coinYou : kit.coinFoe;
-  const hide = you ? kit.hideYou : kit.hideFoe;
-  const ward = you ? kit.wardYou : kit.wardFoe;
-  if (!coin && !hide && !ward) return '';
-  return `<div class="powers">
-    ${coin ? `<button type="button" data-act="coin-ask">Moneda</button>` : ''}
-    ${hide ? `<button type="button" data-act="veil">Ocultar</button>` : ''}
-    ${ward ? `<button type="button" data-act="ward-arm">${armingWard ? 'Elige columna' : 'Blindar'}</button>` : ''}
-  </div>`;
+  const mine = side === 'you';
+  const coin = token('coin-ask', 'Moneda', canUse && (mine ? kit.coinYou : kit.coinFoe), '<b class="disc"></b>', ' coin');
+  if (table.rules === 'coin') return `<div class="rail one"><span></span>${coin}<span></span></div>`;
+  const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 6C7.2 6 3.2 8.8 1.6 12c1.6 3.2 5.6 6 10.4 6s8.8-2.8 10.4-6C20.8 8.8 16.8 6 12 6zm0 9.2A3.2 3.2 0 1 1 12 8.8a3.2 3.2 0 0 1 0 6.4z"/></svg>';
+  const shield = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5.2V12c0 4.6 3.2 8.2 8 9.6 4.8-1.4 8-5 8-9.6V5.2L12 2z"/></svg>';
+  return `<div class="rail">${token('veil', 'Ocultar', canUse && (mine ? kit.hideYou : kit.hideFoe), eye, ' hide')}${token('ward-arm', 'Blindar', canUse && (mine ? kit.wardYou : kit.wardFoe), shield, armingWard ? ' ward on' : ' ward')}${coin}</div>`;
 }
 
 function watchCoin(table: NuckTable): void {
