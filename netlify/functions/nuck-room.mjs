@@ -45,7 +45,7 @@ function clipName(name, fallback) {
   return clean || fallback;
 }
 
-const RULES = ['classic', 'fx', 'gold', 'king', 'hand', 'flash'];
+const RULES = ['classic', 'fx', 'gold', 'king', 'hand', 'flash', 'coin', 'skills'];
 
 function clipRules(value) {
   return RULES.includes(value) ? value : 'classic';
@@ -74,6 +74,16 @@ function clipMove(raw) {
     const face = Number(raw.face);
     if (!Number.isInteger(face) || face < 1 || face > 6) return null;
     return { kind: 'choose', face };
+  }
+  if (raw.kind === 'coin') {
+    if (raw.call !== 'cara' && raw.call !== 'cruz') return null;
+    return { kind: 'coin', call: raw.call };
+  }
+  if (raw.kind === 'veil') return { kind: 'veil' };
+  if (raw.kind === 'smash' || raw.kind === 'ward') {
+    const col = Number(raw.col);
+    if (!Number.isInteger(col) || col < 0 || col > 2) return null;
+    return { kind: raw.kind, col };
   }
   return null;
 }

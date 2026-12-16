@@ -1,8 +1,8 @@
 import './style.css';
 import {
-  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, isRules, ruleName, RULES, rulesFace, rulesFromSeed, scoreBoards,
+  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
   type CpuLevel,
-  isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner, setNuckDie,
+  isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner,
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
 import {
@@ -310,6 +310,10 @@ function resetVisuals(): void {
   rollSerial += 1;
   revealMark = { key: '', at: 0 };
   skullKey = '';
+  coinAsk = false;
+  armingWard = false;
+  coinKey = '';
+  coinUntil = 0;
   forgetReveal();
 }
 
@@ -320,6 +324,8 @@ const FACE_LABEL: Record<NuckRules, string> = {
   king: '<span>Rey de</span> <span>columna</span>',
   hand: 'Mano',
   flash: 'Relámpago',
+  coin: 'Cara o Cruz',
+  skills: 'Astucia',
 };
 
 const MODE_SHOUT: Record<NuckRules, string> = {
@@ -329,10 +335,16 @@ const MODE_SHOUT: Record<NuckRules, string> = {
   king: '¡Manda quien más suma!',
   hand: '¡Dos dados, te quedas uno!',
   flash: '¡Esto va a toda pastilla!',
+  coin: '¡Cara o cruz!',
+  skills: '¡A tapar y a blindar!',
 };
 
 let revealKey = '';
 let revealTimer = 0;
+let coinAsk = false;
+let armingWard = false;
+let coinKey = '';
+let coinUntil = 0;
 
 function forgetReveal(): void {
   if (revealTimer) window.clearTimeout(revealTimer);
@@ -355,8 +367,8 @@ function armReveal(rules: NuckRules, key: string): void {
   const card = RULES.find((item) => item.id === rules) ?? RULES[0]!;
   const face = rulesFace(rules);
   const calm = reduceMotion.matches;
-  const faces = RULES.map((item, index) => (
-    `<div class="cube-face f${index + 1} tone-${item.id}"><b>${FACE_LABEL[item.id]}</b></div>`
+  const faces = MODE_POOL.map((item, index) => (
+    `<div class="cube-face f${index + 1} tone-${item}"><b>${FACE_LABEL[item]}</b></div>`
   )).join('');
   const node = document.createElement('div');
   node.className = calm ? 'mode-reveal calm' : 'mode-reveal';
@@ -1073,6 +1085,20 @@ function scheduleFoe(): void {
 
 function foeAct(): void {
   if (!local || local.over || local.turn !== 'foe' || local.die !== null || local.offer) return;
+  if (kitOf(local).aim === 'foe') {
+    const next = applyNuckMove(local, 'foe', { kind: 'smash', col: foeSmashCol(local) });
+    local = next === local ? { ...local, kit: { ...kitOf(local), aim: null } } : next;
+    render();
+    scheduleFoe();
+    return;
+  }
+  const power = foePowerMove(local);
+  if (power) {
+    local = applyNuckMove(local, 'foe', power);
+    render();
+    scheduleFoe();
+    return;
+  }
   playRoll(() => {
     if (!local || local.over || local.turn !== 'foe') return;
     if (local.rules === 'hand') {
@@ -1084,7 +1110,7 @@ function foeAct(): void {
       timers.push(window.setTimeout(() => foeKeep(), reduceMotion.matches ? 80 : 700));
       return;
     }
-    local = setNuckDie(local, pullDie('foe', local.rules === 'fx'));
+    local = applyNuckMove(local, 'foe', { kind: 'roll', face: pullDie('foe', local.rules === 'fx') });
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 640));
   });
 }
@@ -1125,8 +1151,10 @@ function localPlay(): boolean {
 
 function roll(): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || table.die !== null) return;
+  if (impact || !table || rolling || table.over || table.die !== null || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
+  coinAsk = false;
+  armingWard = false;
   if (localPlay()) {
     const face = pullDie(table.turn, table.rules === 'fx');
     const drawn = table.rules === 'hand' ? pullDie(table.turn, false) : undefined;
@@ -1176,9 +1204,27 @@ function chooseFace(face: NuckFace): void {
   room?.act({ kind: 'choose', face });
 }
 
+function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil' } | { kind: 'ward'; col: number } | { kind: 'smash'; col: number }): void {
+  const table = viewTable();
+  if (impact || !table || rolling || table.over) return;
+  if (!duoLocal && table.turn !== 'you') return;
+  coinAsk = false;
+  armingWard = false;
+  if (localPlay()) {
+    if (!local) return;
+    const next = applyNuckMove(local, local.turn, move);
+    if (next === local) return;
+    local = next;
+    render();
+    scheduleFoe();
+    return;
+  }
+  room?.act(move);
+}
+
 function place(col: number): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || !isPip(table.die)) return;
+  if (impact || !table || rolling || table.over || !isPip(table.die) || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
   const board = table.turn === 'you' ? table.you : table.foe;
   if (!openColumns(board, table.rules).includes(col)) return;
@@ -1286,14 +1332,20 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   rules: NuckRules;
   gold: 0 | 1 | 2;
   rival: NuckBoard;
+  veil?: boolean;
+  guard?: number;
+  smashCols?: number[];
+  wardPick?: boolean;
 }): string {
   const cap = columnCap(opts.rules);
   const cols = [0, 1, 2].map((col) => {
-    const can = opts.clickable && opts.open.includes(col);
+    const smashing = opts.smashCols?.includes(col) ?? false;
+    const warding = !!opts.wardPick;
+    const can = (opts.clickable && opts.open.includes(col)) || smashing || warding;
     const mine = columnScore(board[col]);
     const theirs = columnScore(opts.rival[col]);
     const ore = opts.rules === 'gold' && opts.gold === col;
-    const crown = opts.rules === 'king' && mine > theirs && mine > 0;
+    const crown = !opts.veil && opts.rules === 'king' && mine > theirs && mine > 0;
     const cells = [2, 1, 0].map((row) => {
       if (row >= cap) return `<span class="slot shut"></span>`;
       const face = board[col][row];
@@ -1301,8 +1353,9 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       const born = !!impact && impact.bornSide === side && impact.bornCol === col && impact.bornRow === row;
       const dropped = !!face && !!opts.stamp && opts.stamp.col === col
         && (side === opts.stamp.actor || side === opts.stamp.victim);
+      if (opts.veil) return `<span class="slot veiled"></span>`;
       if (!face) {
-        const ghost = can && opts.die !== null && nextSlot(board, col, cap) === row;
+        const ghost = can && opts.die !== null && !smashing && !warding && nextSlot(board, col, cap) === row;
         return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin) : ''}</span>`;
       }
       const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
@@ -1319,6 +1372,9 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       'column',
       ore ? 'ore' : '',
       crown ? 'crown' : '',
+      opts.guard === col ? 'warded' : '',
+      smashing ? 'smashable' : '',
+      warding ? 'ward-pick' : '',
       can ? 'open' : '',
       blast ? (impact?.actor === 'you' ? 'blast blast-gold' : 'blast blast-red') : '',
       glow ? 'glow' : '',
@@ -1327,9 +1383,11 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       ? `<em class="boom">${boomText(impact)}</em><span class="burst" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`
       : '';
     const mult = glow && impact && impact.mult >= 2 ? `<em class="mult">×${impact.mult}</em>` : '';
-    const inner = `${cells}${boom}${mult}`;
-    if (opts.clickable) {
-      return `<button type="button" class="${cls}" data-col="${col}" aria-label="${columnLabel(board[col], col, can)}" ${can ? '' : 'disabled'}>${inner}</button>`;
+    const ward = opts.guard === col ? '<em class="ward">Blindada</em>' : '';
+    const inner = `${cells}${ward}${boom}${mult}`;
+    const act = smashing ? 'smash' : warding ? 'ward-col' : '';
+    if (opts.clickable || smashing || warding) {
+      return `<button type="button" class="${cls}" ${act ? `data-act="${act}"` : ''} data-col="${col}" aria-label="${columnLabel(board[col], col, can)}" ${can ? '' : 'disabled'}>${inner}</button>`;
     }
     return `<div class="${cls}" role="group" aria-label="${columnLabel(board[col], col, false)}">${inner}</div>`;
   }).join('');
@@ -1340,7 +1398,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       if (side === opts.stamp.actor) pop = 'pop up';
       else if (side === opts.stamp.victim && opts.stamp.cleared) pop = 'pop down';
     }
-    const shown = opts.rules === 'gold' && opts.gold === col ? columnScore(column) * 2 : columnScore(column);
+    const shown = opts.veil ? '·' : opts.rules === 'gold' && opts.gold === col ? columnScore(column) * 2 : columnScore(column);
     return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}">${shown}</small>`;
   }).join('');
 
@@ -1850,7 +1908,7 @@ function renderPick(): string {
         <button type="button" class="mode fx" data-act="modes">
           <span class="kicker">Dados especiales</span>
           <strong>Modos</strong>
-          <small>Oro, rey, mano, relámpago y 2 vs 2</small>
+          <small>Oro, cara o cruz, astucia y 2 vs 2</small>
         </button>
         <button type="button" class="mode shop" data-act="shop">
           <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
@@ -2164,30 +2222,26 @@ async function refreshRanks(): Promise<void> {
 }
 
 function renderModes(): string {
-  const extras = RULES.filter((item) => item.id !== 'classic' && item.id !== 'fx').map((item) => `
-    <button type="button" class="mode ${item.id === 'gold' || item.id === 'king' ? 'machine' : 'friends'}" data-act="rule-local" data-rules="${item.id}">
-      <span class="kicker">Contra la IA</span>
-      <strong>${item.name}</strong>
-      <small>${item.line}</small>
-    </button>`).join('');
+  const tile = (id: string, name: string, line: string, act: string, rules = ''): string => `
+    <button type="button" class="tile ${id}" data-act="${act}"${rules ? ` data-rules="${rules}"` : ''}>
+      <i aria-hidden="true"></i>
+      <strong>${name}</strong>
+      <small>${line}</small>
+    </button>`;
   return `
-    <section class="lobby desk">
+    <section class="lobby desk modes-screen">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('modes', 'Modos', 'Reglas nuevas, y 2 contra 2.')}
-      <div class="modes">
-        ${extras}
-        <button type="button" class="mode machine" data-act="mode-local">
-          <span class="kicker">Un móvil</span>
-          <strong>2 vs 2</strong>
-          <small>Los cuatro os pasáis el turno</small>
-        </button>
-        <button type="button" class="mode friends" data-act="mode-online">
-          <span class="kicker">Dos móviles</span>
-          <strong>2 vs 2 online</strong>
-          <small>Tu pareja y tú contra otra pareja</small>
-        </button>
+      ${gate('modes', 'Modos', 'Ocho formas de jugar. Elige una.')}
+      <div class="mode-grid">
+        ${tile('gold', 'Oro', 'Una columna vale el doble', 'rule-local', 'gold')}
+        ${tile('king', 'Rey', 'Gana quien más suma', 'rule-local', 'king')}
+        ${tile('hand', 'Mano', 'Dos dados, te quedas uno', 'rule-local', 'hand')}
+        ${tile('bolt', 'Relámpago', 'Dos dados por columna', 'rule-local', 'flash')}
+        ${tile('coin', 'Cara o Cruz', 'Una moneda de un uso', 'rule-local', 'coin')}
+        ${tile('skills', 'Astucia', 'Oculta, blinda y moneda', 'rule-local', 'skills')}
+        ${tile('duo', '2 vs 2', 'Un móvil, cuatro jugadores', 'mode-local')}
+        ${tile('net', '2 vs 2 online', 'Tu pareja contra otra', 'mode-online')}
       </div>
-      <p class="tip">En una sala online el anfitrión también puede elegir estas reglas antes de jugar. Estrella: eliges el número. Calavera: quita el dado que más puntos te da.</p>
     </section>
   `;
 }
@@ -2343,8 +2397,10 @@ function renderMatch(): string {
   const foeScore = scored.foe;
   const spinning = (rolling || table.rolling) && !impact;
   const acting = duoLocal || table.turn === 'you';
-  const canRoll = !impact && !table.over && acting && table.die === null && !table.offer && !rolling;
-  const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling;
+  const kit = kitOf(table);
+  const aiming = !impact && !table.over && acting && kit.aim === table.turn;
+  const canRoll = !impact && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
+  const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling && !kit.aim;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
   const foeLabel = table.duo
@@ -2426,6 +2482,8 @@ function renderMatch(): string {
   } else if (table.offer && acting) hint = 'Elige un dado. El otro se descarta.';
   else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
   else if (table.die === 'skull') hint = 'La calavera elige un dado';
+  else if (aiming) hint = 'Toca la columna del rival';
+  else if (armingWard && acting) hint = 'Toca la columna que quieres blindar';
   else if (canRoll) hint = named ? `Tira, ${named}` : 'Tira y elige columna';
   else if (canPlace) hint = 'Toca una columna libre';
   else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
@@ -2440,7 +2498,7 @@ function renderMatch(): string {
       <article class="lane ${side} ${live ? 'live' : ''} ${shake}">
         <header>
           <p class="who">${live ? '<i class="now" aria-hidden="true"></i>' : ''}<span>${escapeHtml(title)}</span></p>
-          <strong class="score ${headPop(side, stamp)}">${score}</strong>
+          <strong class="score ${headPop(side, stamp)}">${side === 'foe' && kit.veilFoe > 0 ? '···' : score}</strong>
         </header>
         <div class="felt ${boardSkinClass(sideBoard(side))}">
           ${boardHtml(side, boards[side], {
@@ -2452,9 +2510,14 @@ function renderMatch(): string {
             die: canPlace && isPip(table.die) ? table.die : null,
             stamp,
             skin: sideDie(side) || false,
+            veil: side === 'foe' && kit.veilFoe > 0,
+            guard: side === 'you' ? kit.guardYou : kit.guardFoe,
+            smashCols: aiming && side === 'foe' ? [0, 1, 2].filter((col) => col !== kit.guardFoe && boards.foe[col].some((cell) => cell !== null)) : [],
+            wardPick: armingWard && acting && side === (duoLocal ? table.turn : 'you'),
           })}
           ${flash}
           ${tauntPop(side)}
+          ${(side === 'you' ? kit.veilYou : kit.veilFoe) > 0 ? `<p class="veil-flag">Oculto ${side === 'you' ? kit.veilYou : kit.veilFoe}</p>` : ''}
         </div>
         ${side === 'you' ? pokeTray() : ''}
       </article>
@@ -2504,6 +2567,7 @@ function renderMatch(): string {
       ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
       <p class="hint" data-base="${escapeAttr(hint)}">${escapeHtml(hint)}</p>
       ${picker}
+      ${powerButtons(table, canRoll)}
       <div class="action">${rollButton}</div>`;
   }
 
@@ -2535,8 +2599,69 @@ function renderMatch(): string {
         ${lane('you', youLabel, youScore, youLive)}
         ${tauntFlight()}
       </div>
+      ${coinLayer(table)}
     </div>
   `;
+}
+
+function powerButtons(table: NuckTable, canRoll: boolean): string {
+  if (!canRoll) return '';
+  const kit = kitOf(table);
+  const you = table.turn === 'you';
+  const coin = you ? kit.coinYou : kit.coinFoe;
+  const hide = you ? kit.hideYou : kit.hideFoe;
+  const ward = you ? kit.wardYou : kit.wardFoe;
+  if (!coin && !hide && !ward) return '';
+  return `<div class="powers">
+    ${coin ? `<button type="button" data-act="coin-ask">Moneda</button>` : ''}
+    ${hide ? `<button type="button" data-act="veil">Ocultar</button>` : ''}
+    ${ward ? `<button type="button" data-act="ward-arm">${armingWard ? 'Elige columna' : 'Blindar'}</button>` : ''}
+  </div>`;
+}
+
+function watchCoin(table: NuckTable): void {
+  const flip = kitOf(table).flip;
+  const key = flip ? `${table.rng}:${flip.side}:${flip.call}:${flip.face}` : '';
+  if (key === coinKey) return;
+  coinKey = key;
+  if (!flip) {
+    coinUntil = 0;
+    return;
+  }
+  const ms = reduceMotion.matches ? 280 : 1500;
+  coinUntil = performance.now() + ms;
+  timers.push(window.setTimeout(() => {
+    if (screen === 'npc' || screen === 'play') render();
+  }, ms + 30));
+}
+
+function coinLayer(table: NuckTable): string {
+  watchCoin(table);
+  const flip = kitOf(table).flip;
+  const spinning = !!flip && performance.now() < coinUntil;
+  if (coinAsk && !flip) {
+    return `<div class="coin-overlay ask" role="dialog" aria-label="Cara o cruz">
+      <p>¿Cara o cruz?</p>
+      <small>Si aciertas, eliges la columna del rival. Si fallas, se rompe una tuya al azar.</small>
+      <div class="coin-calls">
+        <button type="button" data-act="coin-call" data-call="cara">Cara</button>
+        <button type="button" data-act="coin-call" data-call="cruz">Cruz</button>
+      </div>
+      <button type="button" class="ghost" data-act="coin-cancel">Ahora no</button>
+    </div>`;
+  }
+  if (!flip || !spinning) return '';
+  const age = Math.max(0, (reduceMotion.matches ? 280 : 1500) - (coinUntil - performance.now()));
+  const ok = flip.face === flip.call;
+  return `<div class="coin-overlay" role="dialog" aria-label="Moneda">
+    <div class="coin-scene" style="--coin-age:${Math.round(age)}">
+      <div class="coin-spin land-${flip.face}">
+        <b class="side heads">Cara</b>
+        <b class="side tails">Cruz</b>
+      </div>
+    </div>
+    <p>${ok ? `Sale ${flip.face}. ¡Aciertas!` : `Sale ${flip.face}. Fallas.`}</p>
+  </div>`;
 }
 
 function tauntFlight(): string {
@@ -2834,7 +2959,15 @@ app.addEventListener('click', (event) => {
   if (!button) return;
   const act = button.getAttribute('data-act');
   const col = button.getAttribute('data-col');
-  if (col !== null) {
+  if (act === 'smash' && col !== null) {
+    usePower({ kind: 'smash', col: Number(col) });
+    return;
+  }
+  if (act === 'ward-col' && col !== null) {
+    usePower({ kind: 'ward', col: Number(col) });
+    return;
+  }
+  if (col !== null && act !== 'smash' && act !== 'ward-col') {
     place(Number(col));
     return;
   }
@@ -3371,14 +3504,38 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'rules') {
     const picked = button.getAttribute('data-rules');
-    if (picked && room && (picked === 'classic' || picked === 'fx' || picked === 'gold' || picked === 'king' || picked === 'hand' || picked === 'flash')) {
-      room.pickRules(picked);
-    }
+    if (picked && room && isRules(picked)) room.pickRules(picked);
     return;
   }
   if (act === 'rule-local') {
     const picked = button.getAttribute('data-rules');
-    if (picked === 'gold' || picked === 'king' || picked === 'hand' || picked === 'flash') playNpc(picked);
+    if (isRules(picked) && picked !== 'classic' && picked !== 'fx') playNpc(picked);
+    return;
+  }
+  if (act === 'coin-ask') {
+    coinAsk = true;
+    armingWard = false;
+    render();
+    return;
+  }
+  if (act === 'coin-cancel') {
+    coinAsk = false;
+    render();
+    return;
+  }
+  if (act === 'coin-call') {
+    const call = button.getAttribute('data-call');
+    if (call === 'cara' || call === 'cruz') usePower({ kind: 'coin', call });
+    return;
+  }
+  if (act === 'veil') {
+    usePower({ kind: 'veil' });
+    return;
+  }
+  if (act === 'ward-arm') {
+    armingWard = !armingWard;
+    coinAsk = false;
+    render();
     return;
   }
   if (act === 'keep') {

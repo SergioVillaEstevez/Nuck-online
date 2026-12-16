@@ -5651,3 +5651,239 @@ body.mode-throwing .well .cube-scene { visibility: hidden; }
   72% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+.modes-screen {
+  height: calc(100dvh - 74px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  overflow: hidden;
+}
+
+.modes-screen .gate {
+  padding: 8px 12px 10px;
+}
+
+.modes-screen .gate h2 { font-size: 28px; }
+
+.modes-screen .back-party {
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+
+.mode-grid .tile {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 1px 8px;
+  min-height: 0;
+  padding: 8px 10px;
+  border-width: 3px;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #1a120e;
+  color: #1a120e;
+  text-align: left;
+}
+
+.mode-grid .tile i {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #1a120e;
+  background: #fffdf8;
+}
+
+.mode-grid .tile strong {
+  font: 400 14px/1.05 Bungee, sans-serif;
+}
+
+.mode-grid .tile small {
+  font: 700 11px/1.15 "IBM Plex Sans", sans-serif;
+}
+
+.mode-grid .gold { background: linear-gradient(160deg, #ffe9a0, #ffd23a); }
+.mode-grid .king { background: linear-gradient(160deg, #f4ecff, #c9b0ff); }
+.mode-grid .hand { background: linear-gradient(160deg, #e7f6ff, #8ecfff); }
+.mode-grid .bolt { background: linear-gradient(160deg, #ffe0c2, #ffb067); }
+.mode-grid .coin { background: linear-gradient(160deg, #fff6c2, #f0c14a 55%, #d7dbe6); }
+.mode-grid .coin i { background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23a 46%, #c98412); }
+.mode-grid .skills { background: linear-gradient(160deg, #d8ffd0, #7ed67a); }
+.mode-grid .duo { background: linear-gradient(160deg, #ffd0b0, #ff8a4a); }
+.mode-grid .net { background: linear-gradient(160deg, #d7ecff, #6aa8ff); }
+
+.powers {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.powers button {
+  min-height: 36px;
+  padding: 0 10px;
+  background: #24160c;
+  color: #ffe98a;
+  font: 400 13px/1 Bungee, sans-serif;
+  box-shadow: 0 3px 0 #1a120e;
+}
+
+.slot.veiled {
+  background:
+    repeating-linear-gradient(45deg, #1a120e 0 3px, #3a2468 3px 7px);
+}
+
+.veil-flag {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 2px solid #1a120e;
+  background: #24160c;
+  color: #ffe98a;
+  font: 800 10px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.column.warded { box-shadow: inset 0 0 0 3px #7ecbff; }
+
+.column .ward {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: #1a120e;
+  color: #d7f3ff;
+  font: 800 8px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.column.smashable {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 3px #ffd23a;
+  animation: pill 0.8s ease-in-out infinite;
+}
+
+.column.ward-pick {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 3px #7ecbff;
+}
+
+.coin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(16, 8, 18, 0.78);
+  color: #fffdf8;
+  text-align: center;
+}
+
+.coin-overlay p {
+  margin: 0;
+  font: 400 28px/1.05 Bungee, sans-serif;
+}
+
+.coin-overlay small {
+  max-width: 18rem;
+  font: 700 14px/1.35 "IBM Plex Sans", sans-serif;
+}
+
+.coin-calls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: min(320px, 100%);
+}
+
+.coin-calls button {
+  min-height: 84px;
+  font: 400 22px/1 Bungee, sans-serif;
+}
+
+.coin-calls button[data-call="cara"] { background: #ffd23a; color: #1a120e; }
+.coin-calls button[data-call="cruz"] { background: #d7dbe6; color: #1a120e; }
+
+.coin-overlay .ghost {
+  background: transparent;
+  color: #fffdf8;
+  box-shadow: none;
+}
+
+.coin-scene {
+  width: 150px;
+  height: 150px;
+  perspective: 800px;
+}
+
+.coin-spin {
+  display: block;
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 9px auto;
+  transform-style: preserve-3d;
+}
+
+.coin-spin .side {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 4px solid #1a120e;
+  backface-visibility: hidden;
+  font: 400 22px/1 Bungee, sans-serif;
+  color: #1a120e;
+}
+
+.coin-spin .heads {
+  background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23a 48%, #c98412);
+  transform: rotateY(0deg) translateZ(7px);
+}
+
+.coin-spin .tails {
+  background: radial-gradient(circle at 35% 30%, #f7f9ff, #d5dbe8 50%, #8d98ad);
+  transform: rotateY(180deg) translateZ(7px);
+}
+
+.coin-spin.land-cara { animation: coin-cara 1.5s cubic-bezier(.12, .62, .18, 1) both; animation-delay: calc(var(--coin-age) * -1ms); }
+.coin-spin.land-cruz { animation: coin-cruz 1.5s cubic-bezier(.12, .62, .18, 1) both; animation-delay: calc(var(--coin-age) * -1ms); }
+
+@keyframes coin-cara {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(1800deg); }
+}
+
+@keyframes coin-cruz {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(1980deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-spin.land-cara,
+  .coin-spin.land-cruz { animation: none; }
+  .coin-spin.land-cruz { transform: rotateY(180deg); }
+}

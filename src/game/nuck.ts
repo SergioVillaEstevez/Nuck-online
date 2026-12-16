@@ -2,7 +2,8 @@
 
 export type NuckFace = 1 | 2 | 3 | 4 | 5 | 6;
 export type EffectFace = NuckFace | 'star' | 'skull';
-export type NuckRules = 'classic' | 'fx' | 'gold' | 'king' | 'hand' | 'flash';
+export type NuckRules = 'classic' | 'fx' | 'gold' | 'king' | 'hand' | 'flash' | 'coin' | 'skills';
+export type CoinCall = 'cara' | 'cruz';
 
 export const RULES: { id: NuckRules; name: string; line: string }[] = [
   { id: 'classic', name: 'Clásico', line: 'Del 1 al 6.' },
@@ -11,10 +12,12 @@ export const RULES: { id: NuckRules; name: string; line: string }[] = [
   { id: 'king', name: 'Rey de columna', line: 'Cada columna se la queda quien sume más.' },
   { id: 'hand', name: 'Mano', line: 'Tiras dos dados y colocas uno.' },
   { id: 'flash', name: 'Relámpago', line: 'Dos dados por columna.' },
+  { id: 'coin', name: 'Cara o Cruz', line: 'Una moneda. Si aciertas, rompes. Si fallas, te rompen.' },
+  { id: 'skills', name: 'Astucia', line: 'Ocultar, blindar y la moneda.' },
 ];
 
 export function isRules(value: unknown): value is NuckRules {
-  return value === 'classic' || value === 'fx' || value === 'gold' || value === 'king' || value === 'hand' || value === 'flash';
+  return value === 'classic' || value === 'fx' || value === 'gold' || value === 'king' || value === 'hand' || value === 'flash' || value === 'coin' || value === 'skills';
 }
 
 export function ruleName(rules: NuckRules): string {
@@ -71,6 +74,61 @@ export interface NuckTable {
   offer: [NuckFace, NuckFace] | null;
   series: NuckSeries | null;
   duo: NuckDuo | null;
+  /** Moneda, ocultar y blindaje. En clásico queda todo apagado. */
+  kit: NuckKit;
+}
+
+export interface NuckKit {
+  coinYou: boolean;
+  coinFoe: boolean;
+  hideYou: boolean;
+  hideFoe: boolean;
+  wardYou: boolean;
+  wardFoe: boolean;
+  veilYou: number;
+  veilFoe: number;
+  guardYou: -1 | 0 | 1 | 2;
+  guardFoe: -1 | 0 | 1 | 2;
+  /** Quien debe elegir la columna del rival tras acertar la moneda. */
+  aim: NuckSide | null;
+  flip: { side: NuckSide; call: CoinCall; face: CoinCall } | null;
+}
+
+export function blankKit(): NuckKit {
+  return {
+    coinYou: false,
+    coinFoe: false,
+    hideYou: false,
+    hideFoe: false,
+    wardYou: false,
+    wardFoe: false,
+    veilYou: 0,
+    veilFoe: 0,
+    guardYou: -1,
+    guardFoe: -1,
+    aim: null,
+    flip: null,
+  };
+}
+
+export function kitOf(table: NuckTable): NuckKit {
+  const kit = table.kit;
+  if (kit && typeof kit.coinYou === 'boolean') return kit;
+  return blankKit();
+}
+
+function kitFor(rules: NuckRules): NuckKit {
+  const coin = rules === 'coin' || rules === 'skills';
+  const tricks = rules === 'skills';
+  return {
+    ...blankKit(),
+    coinYou: coin,
+    coinFoe: coin,
+    hideYou: tricks,
+    hideFoe: tricks,
+    wardYou: tricks,
+    wardFoe: tricks,
+  };
 }
 
 export interface NuckSetup {
@@ -124,7 +182,11 @@ export function newNuck(seed = Date.now() >>> 0, setup: NuckSetup = {}): NuckTab
               ? 'Mano: tiras dos dados y colocas uno. El otro se descarta.'
               : rules === 'flash'
                 ? 'Relámpago: dos dados por columna.'
-                : 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
+                : rules === 'coin'
+                  ? 'Cara o Cruz: una moneda. Si aciertas, rompes una columna del rival. Si fallas, se rompe una tuya.'
+                  : rules === 'skills'
+                    ? 'Astucia: oculta tu tablero 3 tiradas, blinda una columna y tienes la moneda.'
+                    : 'Nuck: tira y coloca. Las caras iguales en columna pesan más.',
     tip: TIPS[0],
     last: null,
     rng,
@@ -133,6 +195,7 @@ export function newNuck(seed = Date.now() >>> 0, setup: NuckSetup = {}): NuckTab
     offer: null,
     series: setup.series ?? null,
     duo: setup.duo ?? null,
+    kit: kitFor(rules),
   };
 }
 
@@ -231,7 +294,8 @@ export function rollNuck(table: NuckTable): NuckTable {
 
 /** La tirada online sale aquí. El móvil no elige la cara. En mano salen dos dados. */
 export function serverRoll(table: NuckTable): NuckTable {
-  if (table.over || table.die !== null || table.offer) return table;
+  if (table.over || table.die !== null || table.offer || kitOf(table).aim) return table;
+  table = spendVeil(table);
   if (table.rules === 'hand') {
     const rng1 = nextRng(table.rng);
     const rng2 = nextRng(rng1);
@@ -268,7 +332,11 @@ export type NuckMove =
   | { kind: 'place'; col: number }
   | { kind: 'choose'; face: NuckFace }
   | { kind: 'skull' }
-  | { kind: 'restart'; seed: number };
+  | { kind: 'restart'; seed: number }
+  | { kind: 'coin'; call: CoinCall }
+  | { kind: 'smash'; col: number }
+  | { kind: 'veil' }
+  | { kind: 'ward'; col: number };
 
 export function applyNuckMove(table: NuckTable, side: NuckSide, move: NuckMove): NuckTable {
   if (move.kind === 'restart') {
@@ -276,8 +344,10 @@ export function applyNuckMove(table: NuckTable, side: NuckSide, move: NuckMove):
     return continueMatch(table, move.seed);
   }
   if (table.over || table.turn !== side) return table;
+  if (kitOf(table).aim && move.kind !== 'smash') return table;
   if (move.kind === 'roll') {
     if (table.die !== null || table.rolling || table.offer) return table;
+    table = spendVeil(table);
     if (table.rules === 'hand') {
       if (!isPip(move.face) || !isPip(move.mate)) return table;
       return offerHand(table, move.face, move.mate);
@@ -287,6 +357,10 @@ export function applyNuckMove(table: NuckTable, side: NuckSide, move: NuckMove):
   if (move.kind === 'keep') return keepDie(table, move.index);
   if (move.kind === 'choose') return chooseNumber(table, move.face);
   if (move.kind === 'skull') return applySkull(table);
+  if (move.kind === 'coin') return flipCoin(table, move.call);
+  if (move.kind === 'smash') return smashColumn(table, move.col);
+  if (move.kind === 'veil') return castVeil(table);
+  if (move.kind === 'ward') return castWard(table, move.col);
   return placeNuck(table, move.col);
 }
 
@@ -295,12 +369,27 @@ export function nuckPerspective(table: NuckTable, side: NuckSide): NuckTable {
   if (side === 'you') return table;
   const flip = (value: NuckSide): NuckSide => (value === 'you' ? 'foe' : 'you');
   const last = table.last;
+  const kit = kitOf(table);
   return {
     ...table,
     you: table.foe,
     foe: table.you,
     turn: flip(table.turn),
     youWin: table.over && !table.draw && !table.youWin,
+    kit: {
+      coinYou: kit.coinFoe,
+      coinFoe: kit.coinYou,
+      hideYou: kit.hideFoe,
+      hideFoe: kit.hideYou,
+      wardYou: kit.wardFoe,
+      wardFoe: kit.wardYou,
+      veilYou: kit.veilFoe,
+      veilFoe: kit.veilYou,
+      guardYou: kit.guardFoe,
+      guardFoe: kit.guardYou,
+      aim: kit.aim ? flip(kit.aim) : null,
+      flip: kit.flip ? { ...kit.flip, side: flip(kit.flip.side) } : null,
+    },
     last: last && { ...last, side: flip(last.side) },
     line: table.line,
     series: table.series
@@ -333,16 +422,20 @@ export function placeNuck(table: NuckTable, col: number): NuckTable {
 
   const otherSide: NuckSide = side === 'you' ? 'foe' : 'you';
   const other = cloneBoard(table[otherSide]);
+  const guard = otherSide === 'you' ? kitOf(table).guardYou : kitOf(table).guardFoe;
+  const rivalColumn = other[col]!;
+  const shielded = guard === col && rivalColumn.some((cell) => cell === face);
   let cleared = 0;
-  other[col] = other[col].map((cell) => {
-    if (cell === face) {
-      cleared += 1;
-      return null;
-    }
-    return cell;
-  }) as NuckColumn;
-  // Compact remaining dice toward the bottom of the column.
-  other[col] = packColumn(other[col]);
+  if (guard !== col) {
+    other[col] = other[col].map((cell) => {
+      if (cell === face) {
+        cleared += 1;
+        return null;
+      }
+      return cell;
+    }) as NuckColumn;
+    other[col] = packColumn(other[col]);
+  }
 
   const next: NuckTable = {
     ...table,
@@ -354,7 +447,9 @@ export function placeNuck(table: NuckTable, col: number): NuckTable {
     tip: cleared ? TIPS[2] : TIPS[1],
     line: cleared
       ? `${side === 'you' ? 'Destruyes' : 'El rival destruye'} ${cleared}×${face} en la columna ${col + 1}.`
-      : `${side === 'you' ? 'Colocas' : 'El rival coloca'} un ${face} en la columna ${col + 1}.`,
+      : shielded
+        ? `${columnName(col)} está blindada.`
+        : `${side === 'you' ? 'Colocas' : 'El rival coloca'} un ${face} en la columna ${col + 1}.`,
   };
 
   return handoff(next, next.line, next.tip);
@@ -487,7 +582,8 @@ export function finish(table: NuckTable): NuckTable {
 export function foeNuckPick(table: NuckTable, level: CpuLevel = 'hard', legend = false): number {
   const die = table.die;
   if (!isPip(die)) return 0;
-  const options = openColumns(table.foe, table.rules);
+  const hidden = kitOf(table).veilYou > 0 ? { ...table, you: emptyBoard() } : table;
+  const options = openColumns(hidden.foe, hidden.rules);
   if (!options.length) return 0;
   const roll = sway(table.rng, filledDice(table) * 131 + die * 17);
   if (level === 'soft' && roll % 5 < 3) return options[roll % options.length]!;
@@ -497,7 +593,7 @@ export function foeNuckPick(table: NuckTable, level: CpuLevel = 'hard', legend =
   let best = options[0]!;
   let bestScore = -Infinity;
   for (const col of options) {
-    const trial = placeNuck(table, col);
+    const trial = placeNuck(hidden, col);
     const cleared = trial.last?.cleared ?? 0;
     const scored = scoreBoards(trial.rules, trial.gold, trial.you, trial.foe);
     const wobble = level === 'hard' && !legend ? (table.rng + col * 17) % 5 : 0;
@@ -577,4 +673,199 @@ function packColumn(column: NuckColumn): NuckColumn {
 
 function cloneBoard(board: NuckBoard): NuckBoard {
   return board.map((column) => [...column] as NuckColumn) as NuckBoard;
+}
+
+const COLUMN_NAMES = ['izquierda', 'del centro', 'derecha'];
+
+function columnName(col: number): string {
+  return `La columna ${COLUMN_NAMES[col] || ''}`.trim();
+}
+
+function columnHasDice(board: NuckBoard, col: number): boolean {
+  return board[col]?.some((cell) => cell !== null) ?? false;
+}
+
+function breakable(board: NuckBoard, guard: number): number[] {
+  return [0, 1, 2].filter((col) => col !== guard && columnHasDice(board, col));
+}
+
+function wipeColumn(board: NuckBoard, col: number): NuckBoard {
+  const next = cloneBoard(board);
+  next[col] = [null, null, null];
+  return next;
+}
+
+function spendVeil(table: NuckTable): NuckTable {
+  const kit = kitOf(table);
+  if (!kit.flip && kit.veilYou === 0 && kit.veilFoe === 0) return table;
+  return {
+    ...table,
+    kit: {
+      ...kit,
+      veilYou: Math.max(0, kit.veilYou - 1),
+      veilFoe: Math.max(0, kit.veilFoe - 1),
+      flip: null,
+    },
+  };
+}
+
+function readyForPower(table: NuckTable): boolean {
+  return !table.over && table.die === null && !table.rolling && !table.offer && !kitOf(table).aim;
+}
+
+export function flipCoin(table: NuckTable, call: CoinCall): NuckTable {
+  if (!readyForPower(table) || (call !== 'cara' && call !== 'cruz')) return table;
+  if (table.rules !== 'coin' && table.rules !== 'skills') return table;
+  const side = table.turn;
+  const kit = kitOf(table);
+  if (side === 'you' ? !kit.coinYou : !kit.coinFoe) return table;
+  const rng = nextRng(table.rng);
+  const face: CoinCall = (rng & 1) === 0 ? 'cara' : 'cruz';
+  const rng2 = nextRng(rng);
+  const ok = face === call;
+  const spent = side === 'you' ? { coinYou: false } : { coinFoe: false };
+  const ownGuard = side === 'you' ? kit.guardYou : kit.guardFoe;
+  const foeGuard = side === 'you' ? kit.guardFoe : kit.guardYou;
+  const foeSide: NuckSide = side === 'you' ? 'foe' : 'you';
+  if (ok) {
+    const targets = breakable(table[foeSide], foeGuard);
+    if (!targets.length) {
+      return {
+        ...table,
+        rng: rng2,
+        kit: { ...kit, ...spent, aim: null, flip: { side, call, face } },
+        line: side === 'you' ? `Sale ${face}. Aciertas, pero no hay columna que romper.` : `El rival acierta con ${face}, pero no tienes dados.`,
+        tip: 'La moneda ya se gastó.',
+      };
+    }
+    return {
+      ...table,
+      rng: rng2,
+      kit: { ...kit, ...spent, aim: side, flip: { side, call, face } },
+      line: side === 'you' ? `Sale ${face}. Elige la columna del rival.` : `El rival acierta con ${face} y elige tu columna.`,
+      tip: 'Rompe una columna del rival.',
+    };
+  }
+  const victims = breakable(table[side], ownGuard);
+  if (!victims.length) {
+    return {
+      ...table,
+      rng: rng2,
+      kit: { ...kit, ...spent, aim: null, flip: { side, call, face } },
+      line: side === 'you' ? `Sale ${face}. Fallas, pero no tienes dados que romper.` : `Al rival le sale ${face} y no tiene dados.`,
+      tip: 'La moneda ya se gastó.',
+    };
+  }
+  const col = victims[rng2 % victims.length]!;
+  return {
+    ...table,
+    rng: rng2,
+    [side]: wipeColumn(table[side], col),
+    kit: { ...kit, ...spent, aim: null, flip: { side, call, face } },
+    line: side === 'you'
+      ? `Sale ${face}. Fallas: se rompe tu columna ${COLUMN_NAMES[col]}.`
+      : `Al rival le sale ${face}. Se le rompe la columna ${COLUMN_NAMES[col]}.`,
+    tip: 'La moneda ya se gastó.',
+  };
+}
+
+export function smashColumn(table: NuckTable, col: number): NuckTable {
+  const kit = kitOf(table);
+  if (table.over || kit.aim !== table.turn || col < 0 || col > 2) return table;
+  const foeSide: NuckSide = table.turn === 'you' ? 'foe' : 'you';
+  const guard = foeSide === 'you' ? kit.guardYou : kit.guardFoe;
+  if (!breakable(table[foeSide], guard).includes(col)) return table;
+  return {
+    ...table,
+    [foeSide]: wipeColumn(table[foeSide], col),
+    kit: { ...kit, aim: null, flip: null },
+    line: table.turn === 'you'
+      ? `Rompes la columna ${COLUMN_NAMES[col]} del rival.`
+      : `El rival te rompe la columna ${COLUMN_NAMES[col]}.`,
+    tip: 'Sigue tu tirada.',
+  };
+}
+
+export function castVeil(table: NuckTable): NuckTable {
+  if (!readyForPower(table) || table.rules !== 'skills') return table;
+  const side = table.turn;
+  const kit = kitOf(table);
+  if (side === 'you' ? !kit.hideYou : !kit.hideFoe) return table;
+  const next = side === 'you'
+    ? { ...kit, hideYou: false, veilYou: 3, flip: null }
+    : { ...kit, hideFoe: false, veilFoe: 3, flip: null };
+  return {
+    ...table,
+    kit: next,
+    line: side === 'you' ? 'Tu tablero queda oculto durante 3 tiradas.' : 'El rival oculta su tablero durante 3 tiradas.',
+    tip: 'El otro no ve tus dados.',
+  };
+}
+
+export function castWard(table: NuckTable, col: number): NuckTable {
+  if (!readyForPower(table) || table.rules !== 'skills' || col < 0 || col > 2) return table;
+  const side = table.turn;
+  const kit = kitOf(table);
+  if (side === 'you' ? !kit.wardYou : !kit.wardFoe) return table;
+  const guard = col as 0 | 1 | 2;
+  const next = side === 'you'
+    ? { ...kit, wardYou: false, guardYou: guard, flip: null }
+    : { ...kit, wardFoe: false, guardFoe: guard, flip: null };
+  return {
+    ...table,
+    kit: next,
+    line: side === 'you'
+      ? `Blindas tu columna ${COLUMN_NAMES[col]}. No se puede romper.`
+      : `El rival blinda su columna ${COLUMN_NAMES[col]}.`,
+    tip: 'Esa columna aguanta la moneda y los dados iguales.',
+  };
+}
+
+function bestColumn(board: NuckBoard): 0 | 1 | 2 {
+  let best: 0 | 1 | 2 = 0;
+  let score = -1;
+  for (const col of [0, 1, 2] as const) {
+    const worth = columnScore(board[col]!);
+    if (worth > score) {
+      score = worth;
+      best = col;
+    }
+  }
+  return best;
+}
+
+/** La IA gasta una habilidad antes de tirar, o null si tira. */
+export function foePowerMove(table: NuckTable): NuckMove | null {
+  if (table.turn !== 'foe' || !readyForPower(table)) return null;
+  const kit = kitOf(table);
+  const dice = filledDice(table);
+  const roll = sway(table.rng, dice * 23 + 11);
+  if (table.rules === 'skills' && kit.wardFoe && columnScore(table.foe[bestColumn(table.foe)]!) >= 3 && roll % 4 !== 0) {
+    return { kind: 'ward', col: bestColumn(table.foe) };
+  }
+  if (table.rules === 'skills' && kit.hideFoe && boardScore(table.you) >= 8 && roll % 2 === 0) {
+    return { kind: 'veil' };
+  }
+  const yours = breakable(table.you, kit.guardYou);
+  const theirs = breakable(table.foe, kit.guardFoe);
+  if (kit.coinFoe && yours.length && theirs.length && dice >= 4 && roll % 3 === 0) {
+    return { kind: 'coin', call: roll & 8 ? 'cara' : 'cruz' };
+  }
+  return null;
+}
+
+/** Columna del jugador que más le conviene romper a la IA. */
+export function foeSmashCol(table: NuckTable): number {
+  const cols = breakable(table.you, kitOf(table).guardYou);
+  if (!cols.length) return 0;
+  let best = cols[0]!;
+  let score = -1;
+  for (const col of cols) {
+    const worth = columnScore(table.you[col]!);
+    if (worth > score) {
+      score = worth;
+      best = col;
+    }
+  }
+  return best;
 }
