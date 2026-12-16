@@ -3085,6 +3085,73 @@ button.poke-row {
 
 .poke-grid button.used { background: #ffe7b0; }
 
+.poke-grid button.locked { background: #efe4d4; }
+
+.poke-grid button.locked small { color: #8a5a12; }
+
+.emote-stage {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 3px solid #1a120e;
+  background: #fff6e8;
+}
+
+.emote-stage .emote { width: 64px; height: 64px; display: block; }
+
+.emote.motion-bob { animation: emote-bob 1.15s ease-in-out infinite; }
+
+.emote.motion-shake {
+  transform-origin: 32px 40px;
+  animation: emote-shake 0.42s ease-in-out infinite;
+}
+
+.emote .flick {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emote-flick 0.28s ease-in-out infinite;
+}
+
+.emote .hue { animation: emote-hue 2.2s linear infinite; }
+
+.emote .spin {
+  transform-box: view-box;
+  transform-origin: 32px 34px;
+  animation: emote-spin 1.6s linear infinite;
+}
+
+@keyframes emote-bob {
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes emote-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  30% { transform: translateX(-2px) rotate(-7deg); }
+  70% { transform: translateX(2px) rotate(7deg); }
+}
+
+@keyframes emote-flick {
+  50% { transform: scale(1.16, 0.72); }
+}
+
+@keyframes emote-hue {
+  to { filter: hue-rotate(360deg); }
+}
+
+@keyframes emote-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emote.motion-bob,
+  .emote.motion-shake,
+  .emote .flick,
+  .emote .hue,
+  .emote .spin { animation: none; }
+}
+
 .poke-grid small {
   font: 800 9px/1 "IBM Plex Sans", sans-serif;
   letter-spacing: 0.02em;

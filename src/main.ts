@@ -13,10 +13,10 @@ import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSo
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
-  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
+  advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, emoteById, loadout } from './game/emotes';
+import { EMOTES, clipTaunt, emoteById, emoteOwned, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -1467,6 +1467,32 @@ function dieCard(item: ShopItem): string {
     </article>`;
 }
 
+function chosenPokes(): string[] {
+  return loadout(locker.emotes, locker.ownedEmotes);
+}
+
+function emoteCard(itemId: string): string {
+  const emote = emoteById(itemId);
+  const owned = emoteOwned(emote.id, locker.ownedEmotes);
+  const worn = chosenPokes().includes(emote.id);
+  let button = '';
+  if (worn) button = `<button type="button" class="worn" disabled>Puesto</button>`;
+  else if (owned) button = `<button type="button" data-act="emote-buy" data-id="${emote.id}">Poner</button>`;
+  else if ((emote.shop === 'gems' ? locker.gems : locker.coins) < (emote.price || 0)) {
+    const missing = (emote.price || 0) - (emote.shop === 'gems' ? locker.gems : locker.coins);
+    button = `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
+  } else {
+    button = `<button type="button" class="gold price ${emote.shop}" data-act="emote-buy" data-id="${emote.id}">${emote.price}</button>`;
+  }
+  return `
+    <article class="shop-card${worn ? ' on' : ''}">
+      <div class="emote-stage" aria-hidden="true">${emote.svg}</div>
+      <strong>${escapeHtml(emote.name)}</strong>
+      <small>${escapeHtml(emote.blurb || emote.shout)}</small>
+      ${button}
+    </article>`;
+}
+
 function keptCards(kind: 'board' | 'die', currency: 'coins' | 'gems'): string {
   const list = kind === 'board' ? LEGACY_BOARDS : LEGACY_DICE;
   const owned = kind === 'board' ? locker.boards : locker.dice;
@@ -1494,7 +1520,10 @@ function renderShop(): string {
       ${keptCards('board', 'coins')}
       <h2>Dados de época</h2>
       <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
-      ${keptCards('die', 'coins')}`;
+      ${keptCards('die', 'coins')}
+      <h2>Emojis exclusivos</h2>
+      <p class="tip">No están entre los de serie. Al comprarlos entran en Para picar.</p>
+      <div class="shop-grid">${shopEmotes('coins').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else if (shopTab === 'premium') {
     body = `
       <div class="offers">
@@ -1513,7 +1542,10 @@ function renderShop(): string {
       ${keptCards('board', 'gems')}
       <h2>Dados de gala</h2>
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
-      ${keptCards('die', 'gems')}`;
+      ${keptCards('die', 'gems')}
+      <h2>Emojis con movimiento</h2>
+      <p class="tip">Se mueven solos. Tu rival los ve igual de vivos.</p>
+      <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass
       ? `<button type="button" class="worn" disabled>Pase activo</button>`
@@ -1647,7 +1679,7 @@ function renderProfile(): string {
         : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
       <button type="button" class="poke-row" data-act="emotes" aria-label="Elegir emojis para picar">
         <span>Para picar</span>
-        <span class="poke-faces">${loadout(locker.emotes).map((id) => emoteById(id).svg).join('')}</span>
+        <span class="poke-faces">${chosenPokes().map((id) => emoteById(id).svg).join('')}</span>
       </button>
       <p class="tip">Torneos ganados: ${player.cups}</p>
       <p class="tip">${escapeHtml(note)}</p>
@@ -1656,7 +1688,17 @@ function renderProfile(): string {
 }
 
 function renderEmotes(): string {
-  const chosen = loadout(locker.emotes);
+  const chosen = chosenPokes();
+  const cell = (id: string): string => {
+    const emote = emoteById(id);
+    const owned = emoteOwned(id, locker.ownedEmotes);
+    const mark = chosen.includes(id) ? ' used' : '';
+    const lock = owned ? '' : ' locked';
+    const tag = owned ? emote.name : 'Tienda';
+    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${emote.svg}<small>${escapeHtml(tag)}</small></button>`;
+  };
+  const free = EMOTES.filter((emote) => !emote.shop).map((emote) => cell(emote.id)).join('');
+  const bought = EMOTES.filter((emote) => emote.shop).map((emote) => cell(emote.id)).join('');
   return `
     <section class="lobby shop retro-screen">
       <div class="profile-bar">
@@ -1667,9 +1709,11 @@ function renderEmotes(): string {
       <div class="poke-slots">
         ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
       </div>
-      <div class="poke-grid">
-        ${EMOTES.map((emote) => `<button type="button" class="${chosen.includes(emote.id) ? 'used' : ''}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}<small>${escapeHtml(emote.name)}</small></button>`).join('')}
-      </div>
+      <h2>De serie</h2>
+      <div class="poke-grid">${free}</div>
+      <h2>De la tienda</h2>
+      <div class="poke-grid">${bought}</div>
+      <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
 }
@@ -2468,7 +2512,7 @@ function tauntPop(side: NuckSide): string {
 }
 
 function pokeTray(): string {
-  return `<div class="poke-tray">${loadout(locker.emotes).map((id) => {
+  return `<div class="poke-tray">${chosenPokes().map((id) => {
     const emote = emoteById(id);
     return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
   }).join('')}</div>`;
@@ -2768,10 +2812,10 @@ app.addEventListener('click', (event) => {
   if (act === 'shop') {
     screen = 'shop';
     note = shopTab === 'premium'
-      ? 'Egipto, Edo, Barroco, Art Déco y Futuro. 40 monedas compran una gema.'
+      ? 'Épocas de gala y emojis que se mueven. 40 monedas compran una gema.'
       : shopTab === 'pass'
         ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-        : 'Roma, la taberna, el burdeos y los años 50.';
+        : 'Tableros, dados y emojis exclusivos para picar.';
     render();
     return;
   }
@@ -2780,10 +2824,10 @@ app.addEventListener('click', (event) => {
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
       note = tab === 'premium'
-        ? 'Egipto, Edo, Barroco, Art Déco y Futuro. 40 monedas compran una gema.'
+        ? 'Épocas de gala y emojis que se mueven. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-          : 'Roma, la taberna, el burdeos y los años 50.';
+          : 'Tableros, dados y emojis exclusivos para picar.';
       render();
     }
     return;
@@ -2858,10 +2902,25 @@ app.addEventListener('click', (event) => {
     render();
     return;
   }
+  if (act === 'emote-buy') {
+    const result = buyEmote(locker, clipTaunt(button.getAttribute('data-id')));
+    locker = result.locker;
+    note = result.note;
+    render();
+    return;
+  }
   if (act === 'emote-pick') {
     const id = clipTaunt(button.getAttribute('data-id'));
     if (!id) return;
-    const next = loadout(locker.emotes);
+    if (!emoteOwned(id, locker.ownedEmotes)) {
+      const emote = emoteById(id);
+      note = emote.shop === 'gems'
+        ? `${emote.name} se compra en la tienda premium.`
+        : `${emote.name} se compra en la tienda.`;
+      render();
+      return;
+    }
+    const next = loadout(locker.emotes, locker.ownedEmotes);
     const other = next.indexOf(id);
     if (other !== emoteSlot) {
       if (other >= 0) next[other] = next[emoteSlot]!;

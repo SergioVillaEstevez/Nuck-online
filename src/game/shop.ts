@@ -1,5 +1,5 @@
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS } from './avatars';
-import { DEFAULT_POKES, loadout } from './emotes';
+import { DEFAULT_POKES, EMOTES, emoteById, loadout } from './emotes';
 
 export interface ShopItem {
   id: string;
@@ -129,6 +129,7 @@ export interface Locker {
   seasonGames: number;
   dolls: string[];
   emotes: string[];
+  ownedEmotes: string[];
 }
 
 const KEY = 'nuck-locker';
@@ -147,6 +148,7 @@ export function freshLocker(): Locker {
     seasonGames: 0,
     dolls: [],
     emotes: [...DEFAULT_POKES],
+    ownedEmotes: [],
   };
 }
 
@@ -174,6 +176,10 @@ export function loadLocker(): Locker {
     const dolls = Array.isArray(data.dolls)
       ? data.dolls.filter((id) => unlocks.has(id))
       : [];
+    const shopIds = new Set(EMOTES.filter((emote) => emote.shop).map((emote) => emote.id));
+    const ownedEmotes = Array.isArray(data.ownedEmotes)
+      ? data.ownedEmotes.filter((id) => shopIds.has(id))
+      : [];
     return {
       coins: count(data.coins, WELCOME),
       gems: count(data.gems, WELCOME_GEMS),
@@ -185,7 +191,8 @@ export function loadLocker(): Locker {
       passClaimed: claimed,
       seasonGames: count(data.seasonGames, 0),
       dolls,
-      emotes: loadout(data.emotes),
+      ownedEmotes,
+      emotes: loadout(data.emotes, ownedEmotes),
     };
   } catch {
     return freshLocker();
@@ -235,6 +242,50 @@ export function boardSkinClass(id: string): string {
 
 function catalog(kind: 'board' | 'die'): ShopItem[] {
   return kind === 'board' ? ALL_BOARDS : ALL_DICE;
+}
+
+function wearEmote(current: unknown, owned: readonly string[], id: string): string[] {
+  const next = loadout(current, owned);
+  if (next.includes(id)) return next;
+  let index = next.length - 1;
+  for (let i = next.length - 1; i >= 0; i -= 1) {
+    if (!owned.includes(next[i] || '')) {
+      index = i;
+      break;
+    }
+  }
+  next[index] = id;
+  return next;
+}
+
+export function buyEmote(locker: Locker, id: string): { locker: Locker; note: string } {
+  const emote = emoteById(id);
+  if (!emote.shop || !emote.price || emote.id !== id) return { locker, note: 'Ese emoji no está en la tienda.' };
+  if (locker.ownedEmotes.includes(id)) {
+    const emotes = wearEmote(locker.emotes, locker.ownedEmotes, id);
+    if (emotes.every((item, index) => item === locker.emotes[index])) {
+      return { locker, note: `${emote.name} ya está en Para picar.` };
+    }
+    const next = { ...locker, emotes };
+    saveLocker(next);
+    return { locker: next, note: `${emote.name} puesto en Para picar.` };
+  }
+  const purse = emote.shop === 'gems' ? locker.gems : locker.coins;
+  if (purse < emote.price) {
+    const missing = emote.price - purse;
+    const word = emote.shop === 'gems' ? (missing === 1 ? 'gema' : 'gemas') : 'monedas';
+    return { locker, note: `Te faltan ${missing} ${word}.` };
+  }
+  const ownedEmotes = [...locker.ownedEmotes, id];
+  const next: Locker = {
+    ...locker,
+    coins: emote.shop === 'coins' ? locker.coins - emote.price : locker.coins,
+    gems: emote.shop === 'gems' ? locker.gems - emote.price : locker.gems,
+    ownedEmotes,
+    emotes: wearEmote(locker.emotes, ownedEmotes, id),
+  };
+  saveLocker(next);
+  return { locker: next, note: `${emote.name} es tuyo. Ya está en Para picar.` };
 }
 
 export function buy(locker: Locker, kind: 'board' | 'die', id: string): { locker: Locker; note: string } {

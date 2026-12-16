@@ -3,10 +3,14 @@ export interface Emote {
   name: string;
   shout: string;
   svg: string;
+  blurb?: string;
+  shop?: 'coins' | 'gems';
+  price?: number;
 }
 
-function icon(body: string): string {
-  return `<svg class="emote" viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
+function icon(body: string, motion = ''): string {
+  const cls = motion ? `emote motion-${motion}` : 'emote';
+  return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
 }
 
 export const EMOTES: Emote[] = [
@@ -161,6 +165,135 @@ export const EMOTES: Emote[] = [
       <path d="M24 48h16" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
     `),
   },
+  {
+    id: 'payaso',
+    name: 'Payaso',
+    shout: 'CIRCO',
+    blurb: 'Menudo show',
+    shop: 'coins',
+    price: 40,
+    svg: icon(`
+      <path d="M18 22c3-8 8-8 11-1M46 22c-3-8-8-8-11-1" fill="#2ebd6a" stroke="#1a120e" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="36" r="20" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
+      <circle cx="23" cy="34" r="2.4" fill="#1a120e"/>
+      <circle cx="41" cy="34" r="2.4" fill="#1a120e"/>
+      <circle cx="32" cy="40" r="4.2" fill="#ff4d8d" stroke="#1a120e" stroke-width="2"/>
+      <path d="M20 46c4 6 20 6 24 0" fill="#1a120e"/>
+      <path d="M24 46c2 3 14 3 16 0" fill="#fff"/>
+    `),
+  },
+  {
+    id: 'rico',
+    name: 'Rico',
+    shout: 'RICO',
+    blurb: 'Me sobra',
+    shop: 'coins',
+    price: 50,
+    svg: icon(`
+      <circle cx="32" cy="34" r="22" fill="#ffe9a8" stroke="#1a120e" stroke-width="3"/>
+      <circle cx="22" cy="32" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2.2"/>
+      <circle cx="42" cy="32" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2.2"/>
+      <path d="M22 29v6M42 29v6" stroke="#1a120e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 46c3 5 17 5 20 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'mago',
+    name: 'Mago',
+    shout: 'PUF',
+    blurb: 'Desaparece',
+    shop: 'coins',
+    price: 55,
+    svg: icon(`
+      <path d="M32 4l13 18H19z" fill="#5b2dff" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M14 22h36v6H14z" fill="#5b2dff" stroke="#1a120e" stroke-width="3"/>
+      <circle cx="32" cy="44" r="15" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
+      <circle cx="26" cy="42" r="2" fill="#1a120e"/>
+      <circle cx="38" cy="42" r="2" fill="#1a120e"/>
+      <path d="M26 50h12" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <path d="M48 12l2 3 3 .4-2.4 2 .8 3.2L48 19l-3.4 1.6.8-3.2L43 15.4 46 15z" fill="#ffe14a" stroke="#1a120e" stroke-width="1"/>
+    `),
+  },
+  {
+    id: 'pirana',
+    name: 'Piraña',
+    shout: 'ÑAC',
+    blurb: 'A morder',
+    shop: 'coins',
+    price: 45,
+    svg: icon(`
+      <circle cx="32" cy="30" r="20" fill="#3ecf6e" stroke="#1a120e" stroke-width="3"/>
+      <path d="M18 26l7 3M46 26l-7 3" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="24" cy="30" r="2.2" fill="#1a120e"/>
+      <circle cx="40" cy="30" r="2.2" fill="#1a120e"/>
+      <path d="M16 38h32l-4 16H20z" fill="#fffdf8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M20 44l4 7 4-7 4 7 4-7 4 7 4-7" fill="none" stroke="#1a120e" stroke-width="2.2" stroke-linejoin="round"/>
+    `),
+  },
+  {
+    id: 'volcan',
+    name: 'Volcán',
+    shout: 'ARDE',
+    blurb: 'La llama no para',
+    shop: 'gems',
+    price: 3,
+    svg: icon(`
+      <g class="flick">
+        <path d="M32 2c3.4 7 .4 9 6 15-5-2-3 4-6 4s-1-6-6-4c5.6-6 2.6-8 6-15z" fill="#ff5a1f" stroke="#1a120e" stroke-width="2.2" stroke-linejoin="round"/>
+      </g>
+      <circle cx="32" cy="40" r="18" fill="#ff7a18" stroke="#1a120e" stroke-width="3"/>
+      <path d="M22 36l5 3M42 36l-5 3" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <path d="M24 48c2.4 4 13 4 16 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+    `, 'shake'),
+  },
+  {
+    id: 'fantasma',
+    name: 'Fantasma',
+    shout: 'BUU',
+    blurb: 'Flota encima',
+    shop: 'gems',
+    price: 3,
+    svg: icon(`
+      <path d="M16 30c0-12 7-20 16-20s16 8 16 20v22l-5-5-5 5-6-5-5 5-5-5-6 5z" fill="#f4f1ff" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="25" cy="32" r="3.2" fill="#1a120e"/>
+      <circle cx="39" cy="32" r="3.2" fill="#1a120e"/>
+      <ellipse cx="32" cy="42" rx="5" ry="3.4" fill="#1a120e"/>
+    `, 'bob'),
+  },
+  {
+    id: 'disco',
+    name: 'Disco',
+    shout: 'YEAH',
+    blurb: 'Cambia de color',
+    shop: 'gems',
+    price: 4,
+    svg: icon(`
+      <circle class="hue" cx="32" cy="34" r="20" fill="#ff4d8d" stroke="#1a120e" stroke-width="3"/>
+      <path d="M18 30l4 2-4 2 4-2zM42 30l4 2-4 2" fill="#ffe14a" stroke="#1a120e" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="23" cy="32" r="2" fill="#1a120e"/>
+      <circle cx="43" cy="32" r="2" fill="#1a120e"/>
+      <path d="M22 44c3 5 17 5 20 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <g class="spin">
+        <circle cx="32" cy="8" r="3" fill="#ffe14a" stroke="#1a120e" stroke-width="1.4"/>
+      </g>
+    `),
+  },
+  {
+    id: 'cohete',
+    name: 'Cohete',
+    shout: 'ZAS',
+    blurb: 'Sale disparado',
+    shop: 'gems',
+    price: 4,
+    svg: icon(`
+      <g class="flick">
+        <path d="M27 50c2 8 8 8 10 0-3 3-7 3-10 0z" fill="#ff5a1f" stroke="#1a120e" stroke-width="2"/>
+      </g>
+      <path d="M32 6c9 8 12 18 12 28H20c0-10 3-20 12-28z" fill="#fff6e8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M20 34l-8 10h10zM44 34l8 10H42z" fill="#ff4d8d" stroke="#1a120e" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="26" r="5" fill="#7ecbff" stroke="#1a120e" stroke-width="2"/>
+    `, 'shake'),
+  },
 ];
 
 export const DEFAULT_POKES = ['jaja', 'fuego', 'lengua', 'aplauso'];
@@ -174,14 +307,26 @@ export function emoteById(id: string): Emote {
   return EMOTES.find((emote) => emote.id === id) || EMOTES[0];
 }
 
-export function loadout(value: unknown): string[] {
+export function emoteOwned(id: string, owned: readonly string[]): boolean {
+  const emote = EMOTES.find((item) => item.id === id);
+  if (!emote) return false;
+  if (!emote.shop) return true;
+  return owned.includes(id);
+}
+
+export function shopEmotes(kind: 'coins' | 'gems'): Emote[] {
+  return EMOTES.filter((emote) => emote.shop === kind);
+}
+
+export function loadout(value: unknown, owned: readonly string[] = []): string[] {
   const picked: string[] = [];
   const list = Array.isArray(value) ? value : [];
   for (const item of list) {
     const id = clipTaunt(item);
-    if (id && !picked.includes(id)) picked.push(id);
+    if (id && emoteOwned(id, owned) && !picked.includes(id)) picked.push(id);
   }
-  for (const id of [...DEFAULT_POKES, ...EMOTES.map((emote) => emote.id)]) {
+  const free = EMOTES.filter((emote) => !emote.shop).map((emote) => emote.id);
+  for (const id of [...DEFAULT_POKES, ...free]) {
     if (picked.length >= 4) break;
     if (!picked.includes(id)) picked.push(id);
   }
