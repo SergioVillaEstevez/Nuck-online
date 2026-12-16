@@ -16,7 +16,7 @@ import {
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes } from './game/emotes';
+import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightBits, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -1498,7 +1498,7 @@ function emoteCard(itemId: string): string {
   return `
     <article class="shop-card${worn ? ' on' : ''}">
       <button type="button" class="emote-look" data-act="emote-preview" data-id="${emote.id}" aria-label="Ver ${escapeAttr(emote.name)}">
-        <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
+        <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}${isDieShow(emote.flight) ? ' die-card' : ''}" aria-hidden="true">${isDieShow(emote.flight) ? dieCubeHtml(emote.flight || 'weep') : `${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}`}</div>
         <strong>${escapeHtml(emote.name)}</strong>
         <small>${escapeHtml(emote.blurb || emote.shout)}</small>
       </button>
@@ -1580,7 +1580,10 @@ function renderShop(): string {
       ${keptCards('die', 'gems')}
       <h2>Espectáculos</h2>
       <p class="tip">Pulsa uno y mira el espectáculo antes de comprarlo.</p>
-      <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
+      <div class="shop-grid">${shopEmotes('gems').filter((emote) => !isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>
+      <h2>Dados</h2>
+      <p class="tip">Tristes, con ojos de fuego y más. Pulsa uno y míralo rodar en 3D.</p>
+      <div class="shop-grid">${shopEmotes('gems').filter((emote) => isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass
       ? `<button type="button" class="worn" disabled>Pase activo</button>`

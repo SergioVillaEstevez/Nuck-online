@@ -9,7 +9,13 @@ export interface Emote {
   flight?: Flight;
 }
 
-export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet' | 'cup' | 'cannon' | 'wheel' | 'storm';
+export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet' | 'cup' | 'cannon' | 'wheel' | 'storm' | 'weep' | 'blaze' | 'smash' | 'lucky';
+
+export const DICE_FLIGHTS: readonly Flight[] = ['weep', 'blaze', 'smash', 'lucky'];
+
+export function isDieShow(flight?: Flight): boolean {
+  return !!flight && DICE_FLIGHTS.includes(flight);
+}
 
 function icon(body: string, motion = ''): string {
   const cls = motion ? `emote motion-${motion}` : 'emote';
@@ -633,6 +639,74 @@ export const EMOTES: Emote[] = [
       <path d="M46 18l-8 12h6l-4 10 10-14h-6z" fill="#7ecbff" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
     `),
   },
+  {
+    id: 'lloro',
+    name: 'Lloro',
+    shout: 'SNIF',
+    blurb: 'Un dado que se echa a llorar',
+    shop: 'gems',
+    price: 5,
+    flight: 'weep',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <path d="M16 22c4 4 8 4 10 0M38 22c2 4 6 4 10 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="22" cy="30" r="3.2" fill="${ink}"/>
+      <circle cx="42" cy="30" r="3.2" fill="${ink}"/>
+      <path d="M20 48c4-7 20-7 24 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path class="flick" d="M46 34c2 6 1 10-2 14 4-1 6-6 4-10-1-3-2-5-2-4z" fill="#7ecbff" stroke="${ink}" stroke-width="1.4"/>
+    `),
+  },
+  {
+    id: 'llamas',
+    name: 'Llamas',
+    shout: 'BRASA',
+    blurb: 'Te mira con ojos de fuego',
+    shop: 'gems',
+    price: 5,
+    flight: 'blaze',
+    svg: icon(`
+      <rect x="8" y="10" width="48" height="48" rx="12" fill="#ff7a1a" stroke="${ink}" stroke-width="3"/>
+      <path class="flick" d="M18 30c2-10 8-12 8-4 2-8 8-6 8 2 0 6-4 10-8 10s-8-4-8-8z" fill="#ffe14a" stroke="${ink}" stroke-width="1.6"/>
+      <path class="flick" d="M34 30c2-10 8-12 8-4 2-8 8-6 8 2 0 6-4 10-8 10s-8-4-8-8z" fill="#ff5a1f" stroke="${ink}" stroke-width="1.6"/>
+      <path d="M20 46c4 8 20 8 24 0H20z" fill="${ink}"/>
+      <path d="M26 48c2 3 10 3 12 0" fill="#ff5a7a"/>
+    `),
+  },
+  {
+    id: 'grieta',
+    name: 'Grieta',
+    shout: 'ZAS',
+    blurb: 'Se estrella y se parte',
+    shop: 'gems',
+    price: 5,
+    flight: 'smash',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <path d="M14 22c6-5 10-1 12 2M38 24c2-3 6-7 12-2" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M18 32h10M36 32h10" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M22 46h20" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M34 10l-6 16 8 2-4 24" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+    `),
+  },
+  {
+    id: 'suerte',
+    name: 'Suerte',
+    shout: 'SEIS',
+    blurb: 'Rueda y cae de cara',
+    shop: 'gems',
+    price: 5,
+    flight: 'lucky',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#ffd23a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="28" r="3.4" fill="${ink}"/>
+      <circle cx="42" cy="28" r="3.4" fill="${ink}"/>
+      <circle cx="20.6" cy="26.6" r="1.1" fill="#fff"/>
+      <circle cx="40.6" cy="26.6" r="1.1" fill="#fff"/>
+      <path d="M20 40c3 8 21 8 24 0H20z" fill="${ink}"/>
+      <path d="M26 44c2 3 10 3 12 0" fill="#ff5a7a"/>
+      <path d="M32 8l1.2 3.2 3.4.3-2.6 2 .8 3.2L32 15.2 29.2 16.7l.8-3.2-2.6-2 3.4-.3z" fill="#fff" stroke="${ink}" stroke-width="1"/>
+    `),
+  },
 ];
 
 const REPLACED_FLIGHTS: Record<string, string> = {
@@ -702,9 +776,57 @@ function cometBody(): string {
   return `<svg viewBox="0 0 120 48"><path d="M108 24C70 20 36 28 4 40c22-6 48-14 70-14 8 10 20 12 34-2z" fill="#ff5a1f"/><path d="M104 24C64 18 34 26 8 36c20-4 44-10 62-8 8 8 18 8 34-4z" fill="#ffe14a"/><circle cx="104" cy="22" r="12" fill="#ffd23a" stroke="#1a120e" stroke-width="3"/><circle cx="100" cy="18" r="4" fill="#fff"/></svg>`;
 }
 
+function pipFace(count: number): string {
+  const spots: Record<number, string[]> = {
+    2: ['tl', 'br'],
+    3: ['tl', 'mid', 'br'],
+    4: ['tl', 'tr', 'bl', 'br'],
+    5: ['tl', 'tr', 'mid', 'bl', 'br'],
+    6: ['tl', 'tr', 'ml', 'mr', 'bl', 'br'],
+  };
+  return (spots[count] || []).map((spot) => `<span class="pip ${spot}"></span>`).join('');
+}
+
+function moodFace(kind: Flight): string {
+  if (kind === 'weep') {
+    return `<span class="mood weep"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="drop"></span><span class="mouth"></span></span>`;
+  }
+  if (kind === 'blaze') {
+    return `<span class="mood blaze"><span class="flame l"></span><span class="flame r"></span><span class="mouth"></span></span>`;
+  }
+  if (kind === 'smash') {
+    return `<span class="mood smash"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="crack"></span><span class="mouth"></span></span>`;
+  }
+  return `<span class="mood lucky"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
+}
+
+export function dieCubeHtml(kind: Flight): string {
+  return `<span class="die-scene"><span class="die-spin"><span class="die-cube">
+    <span class="df a">${moodFace(kind)}</span>
+    <span class="df b">${pipFace(2)}</span>
+    <span class="df c">${pipFace(3)}</span>
+    <span class="df d">${pipFace(4)}</span>
+    <span class="df e">${pipFace(5)}</span>
+    <span class="df f">${pipFace(6)}</span>
+  </span></span></span>`;
+}
+
+function dieExtra(kind: Flight): string {
+  if (kind === 'weep') return Array.from({ length: 5 }, (_, index) => `<i class="tear" style="--i:${index}"></i>`).join('');
+  if (kind === 'blaze') {
+    return Array.from({ length: 7 }, (_, index) => `<i class="spark" style="--i:${index}"><svg viewBox="0 0 32 32"><path d="M16 2c3 8 1 10 6 16 3 4 4 7 4 10a10 10 0 0 1-20 0c0-3 1-6 4-10 5-6 3-8 6-16z" fill="${index % 2 ? '#ffe14a' : '#ff5a1f'}" stroke="#1a120e" stroke-width="2"/></svg></i>`).join('');
+  }
+  if (kind === 'smash') {
+    const shards = Array.from({ length: 6 }, (_, index) => `<i class="shard" style="--i:${index}"></i>`).join('');
+    return `<span class="die-hit"></span>${shards}`;
+  }
+  return Array.from({ length: 6 }, (_, index) => `<i class="spark" style="--i:${index}"><svg viewBox="0 0 32 32"><path d="M16 2l2.2 8.2L26 12l-7.8 1.8L16 22l-2.2-8.2L6 12l7.8-1.8z" fill="#ffe14a" stroke="#1a120e" stroke-width="1.6"/></svg></i>`).join('');
+}
+
 export function flightHtml(kind: Flight, from: 'you' | 'foe', age: number, shout = ''): string {
   const label = shout ? `<b>${shout}</b>` : '';
   const open = `<div class="taunt-flight ${kind} from-${from}" style="--pop:${Math.max(0, age)}" aria-hidden="true">`;
+  if (isDieShow(kind)) return `${open}${dieCubeHtml(kind)}${dieExtra(kind)}${label}</div>`;
   if (kind === 'fireworks') return `${open}${Array.from({ length: 7 }, (_, index) => fireworkBit(index)).join('')}${label}</div>`;
   if (kind === 'coins') return `${open}${chestHtml()}${flightBits('coins', 10)}${label}</div>`;
   if (kind === 'disco') return `${open}<span class="beams"></span><span class="ball">${discoBall()}</span>${flightBits('disco', 8)}${label}</div>`;
