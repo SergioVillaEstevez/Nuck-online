@@ -1410,7 +1410,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
     return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}">${shown}</small>`;
   }).join('');
 
-  return `${opts.rail || ''}<div class="mat"><div class="board">${cols}</div><div class="colscores">${scores}</div></div>`;
+  return `<div class="mat">${opts.rail || ''}<div class="board">${cols}</div><div class="colscores">${scores}</div></div>`;
 }
 
 function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false, look = '', throwable = false, flight: '' | NuckSide = '', flightKind: '' | 'fall' | 'settle' = ''): string {
