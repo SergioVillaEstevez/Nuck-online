@@ -2560,8 +2560,8 @@ function renderMatch(): string {
       ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
       : '';
     well = `
-      ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn), canRoll, spinning || performance.now() < settleUntil ? table.turn : '', spinning ? 'fall' : performance.now() < settleUntil ? 'settle' : '')}
       <p class="hint" data-base="${escapeAttr(hint)}">${escapeHtml(hint)}</p>
+      ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn), canRoll, spinning || performance.now() < settleUntil ? table.turn : '', spinning ? 'fall' : performance.now() < settleUntil ? 'settle' : '')}
       ${picker}`;
   }
 
