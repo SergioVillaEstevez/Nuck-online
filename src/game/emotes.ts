@@ -397,88 +397,74 @@ export const EMOTES: Emote[] = [
     `),
   },
   {
-    id: 'payaso',
-    name: 'Payaso',
-    shout: 'WOO',
-    blurb: 'El alma de la fiesta',
+    id: 'triston',
+    name: 'Tristón',
+    shout: 'BUÁ',
+    blurb: 'Un dado muy triste',
     shop: 'coins',
     price: 40,
     svg: icon(`
-      <rect x="4" y="10" width="6" height="6" fill="#ffe14a" stroke="${ink}" stroke-width="1.4" transform="rotate(18 7 13)"/>
-      <circle cx="58" cy="16" r="3" fill="#7ecbff" stroke="${ink}" stroke-width="1.4"/>
-      <path d="M22 20 32 4l10 16z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M24 14h16" stroke="#ffe14a" stroke-width="3"/>
-      <circle cx="32" cy="5" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="1.6"/>
-      <path d="M14 30c2-8 6-8 8-2M50 30c-2-8-6-8-8-2" fill="#2ebd6a" stroke="${ink}" stroke-width="2"/>
-      <circle cx="32" cy="40" r="18" fill="#fffdf8" stroke="${ink}" stroke-width="3"/>
-      <circle cx="24" cy="38" r="3.4" fill="#5b2dff" stroke="${ink}" stroke-width="1.4"/>
-      <circle cx="40" cy="38" r="3.4" fill="#2ebd6a" stroke="${ink}" stroke-width="1.4"/>
-      <circle cx="32" cy="46" r="4.2" fill="#ff2d95" stroke="${ink}" stroke-width="1.8"/>
-      <path d="M20 52c4 7 20 7 24 0" fill="${ink}"/>
-      <path d="M24 52c2.4 3.4 13 3.4 16 0" fill="#fff"/>
-      <ellipse cx="54" cy="46" rx="6" ry="8" fill="#7ecbff" stroke="${ink}" stroke-width="2"/>
-      <path d="M54 54c0 4-2 6-2 8" fill="none" stroke="${ink}" stroke-width="1.6"/>
+      <rect x="10" y="10" width="44" height="44" rx="10" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <path d="M16 22c5 6 8 6 12 0M36 22c4 6 7 6 12 0" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M18 32h10M36 32h10" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M20 50c4-10 20-10 24 0" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M46 36c2 8 0 14-3 18 5 0 8-8 6-14-1-4-2-6-3-4z" fill="#7ecbff" stroke="${ink}" stroke-width="1.5"/>
+      <path d="M16 38c-2 8 0 12 3 16-5 0-8-6-6-12 1-3 2-5 3-4z" fill="#7ecbff" stroke="${ink}" stroke-width="1.5"/>
     `),
   },
   {
-    id: 'rico',
-    name: 'Rico',
-    shout: 'RICO',
-    blurb: 'Invito yo',
+    id: 'corsario',
+    name: 'Pirata',
+    shout: 'ARRR',
+    blurb: 'Parche, pañuelo y sonrisa',
     shop: 'coins',
     price: 50,
     svg: icon(`
-      <rect x="4" y="14" width="14" height="8" rx="1" fill="#2ebd6a" stroke="${ink}" stroke-width="1.5" transform="rotate(-24 11 18)"/>
-      <rect x="48" y="8" width="12" height="7" rx="1" fill="#2ebd6a" stroke="${ink}" stroke-width="1.4" transform="rotate(16 54 12)"/>
-      <path d="M16 22l4-8 5 6 4-8 4 8 5-6 4 8H16z" fill="#ffd23a" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-      <circle cx="32" cy="40" r="18" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
-      <rect x="14" y="34" width="14" height="8" rx="2" fill="${ink}"/>
-      <rect x="36" y="34" width="14" height="8" rx="2" fill="${ink}"/>
-      <path d="M28 38h8" stroke="${ink}" stroke-width="2.6"/>
-      <path d="M22 48c3 4 17 4 20 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M22 52c4 5 16 5 20 0" fill="none" stroke="#ffd23a" stroke-width="3.2"/>
-      <circle cx="32" cy="57" r="3" fill="#ffd23a" stroke="${ink}" stroke-width="1.5"/>
+      <rect x="10" y="14" width="44" height="44" rx="10" fill="#f3d2b0" stroke="${ink}" stroke-width="3"/>
+      <path d="M10 22c6-12 38-12 44 0v8H10z" fill="#e23b3b" stroke="${ink}" stroke-width="2.6"/>
+      <path d="M18 30h16v12H20z" fill="${ink}"/>
+      <circle cx="44" cy="36" r="3.2" fill="${ink}"/>
+      <path d="M22 50c3 4 17 4 20 0" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="52" cy="48" r="3.4" fill="#ffd23a" stroke="${ink}" stroke-width="1.5"/>
     `),
   },
   {
-    id: 'mago',
-    name: 'Mago',
-    shout: 'PUF',
-    blurb: 'Sombrero de confeti',
+    id: 'ogro',
+    name: 'Ogro',
+    shout: 'UA',
+    blurb: 'Verde, orejudo y sonriente',
     shop: 'coins',
     price: 55,
     svg: icon(`
-      <circle cx="16" cy="8" r="3" fill="#ff4d8d" stroke="${ink}" stroke-width="1.4"/>
-      <rect x="44" y="4" width="5" height="5" fill="#ffe14a" stroke="${ink}" stroke-width="1.3" transform="rotate(20 46 6)"/>
-      <circle cx="36" cy="2" r="2.2" fill="#7ecbff" stroke="${ink}" stroke-width="1.2"/>
-      <path d="M32 4 46 22H18z" fill="#5b2dff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M8 22h48v8H8z" fill="#ff4d8d" stroke="${ink}" stroke-width="3"/>
-      <circle cx="32" cy="46" r="15" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
-      <path d="M20 42c2-4 6-4 8 0M36 42c2-4 6-4 8 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M22 52c3 5 17 5 20 0H22z" fill="${ink}"/>
-      <path d="M26 52c2 2.6 10 2.6 12 0" fill="#ff5a7a"/>
-      <path d="M50 8l2 4 4 .4-3 2.4.8 3.6L50 16.6 46.2 18.4l.8-3.6L44 12.4l4-.4z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
+      <ellipse cx="8" cy="34" rx="7" ry="10" fill="#6fbf4a" stroke="${ink}" stroke-width="2.4"/>
+      <ellipse cx="56" cy="34" rx="7" ry="10" fill="#6fbf4a" stroke="${ink}" stroke-width="2.4"/>
+      <rect x="12" y="12" width="40" height="44" rx="10" fill="#7ed456" stroke="${ink}" stroke-width="3"/>
+      <path d="M18 24c4-6 8-4 10 0M36 24c2-4 6-6 10 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="24" cy="32" r="2.6" fill="${ink}"/>
+      <circle cx="40" cy="32" r="2.6" fill="${ink}"/>
+      <ellipse cx="32" cy="40" rx="5" ry="3.2" fill="#3d8f28" stroke="${ink}" stroke-width="1.6"/>
+      <path d="M20 48c4 6 20 6 24 0H20z" fill="${ink}"/>
+      <path d="M24 50c2 2 12 2 16 0" fill="#ff8fa8"/>
     `),
   },
   {
-    id: 'pirana',
-    name: 'Piraña',
-    shout: 'ÑAC',
-    blurb: 'Con gorro de fiesta',
+    id: 'noel',
+    name: 'Papá Noel',
+    shout: 'JO JO',
+    blurb: 'Gorro, barba y mejillas',
     shop: 'coins',
     price: 45,
     svg: icon(`
-      <path d="M24 16 32 2l8 14z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M26 10h12" stroke="#ffe14a" stroke-width="2.4"/>
-      <circle cx="32" cy="3" r="2.6" fill="#ffe14a" stroke="${ink}" stroke-width="1.3"/>
-      <circle cx="32" cy="26" r="15" fill="#3ecf6e" stroke="${ink}" stroke-width="3"/>
-      <circle cx="24" cy="24" r="2.4" fill="${ink}"/>
-      <path d="M38 22c3-4 8-2 8 2" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M22 32l10 3 10-3-10 3-10 3 10-3z" fill="#ff2d95" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M12 38h40l-5 18H17z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M18 46l5 8 5-8 5 8 5-8 5 8 5-8" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
-      <circle cx="28" cy="50" r="1.7" fill="#ff4d8d"/>
-      <circle cx="38" cy="52" r="1.7" fill="#ffe14a"/>
+      <path d="M18 22 32 4l14 18z" fill="#e23b3b" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="32" cy="5" r="3.2" fill="#fffdf8" stroke="${ink}" stroke-width="1.6"/>
+      <path d="M14 20h36v6H14z" fill="#fffdf8" stroke="${ink}" stroke-width="2.2"/>
+      <rect x="12" y="24" width="40" height="32" rx="10" fill="#f6d7c3" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="36" r="2.4" fill="${ink}"/>
+      <circle cx="42" cy="36" r="2.4" fill="${ink}"/>
+      <circle cx="16" cy="42" r="3" fill="#ff8fa8"/>
+      <circle cx="48" cy="42" r="3" fill="#ff8fa8"/>
+      <path d="M26 42c2 3 10 3 12 0" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M16 48c4 10 28 10 32 0v8H16z" fill="#fffdf8" stroke="${ink}" stroke-width="2.4"/>
     `),
   },
   {
@@ -734,10 +720,13 @@ export const EMOTES: Emote[] = [
     flight: 'frost',
     svg: icon(`
       <rect x="8" y="8" width="48" height="48" rx="12" fill="#d7f3ff" stroke="${ink}" stroke-width="3"/>
-      <circle cx="22" cy="28" r="3.2" fill="#1a4a6e"/>
-      <circle cx="42" cy="28" r="3.2" fill="#1a4a6e"/>
-      <circle cx="32" cy="44" r="4" fill="none" stroke="#1a4a6e" stroke-width="2.6"/>
-      <path d="M32 10v8M28 14h8M14 16l4 4M50 16l-4 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M14 18c4-6 10-6 12 0M38 18c2-6 8-6 12 0" fill="none" stroke="#1a4a6e" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="22" cy="30" r="6" fill="#fff" stroke="#1a4a6e" stroke-width="2"/>
+      <circle cx="42" cy="30" r="6" fill="#fff" stroke="#1a4a6e" stroke-width="2"/>
+      <circle cx="23" cy="31" r="2.4" fill="#1a4a6e"/>
+      <circle cx="43" cy="31" r="2.4" fill="#1a4a6e"/>
+      <circle cx="32" cy="48" r="5" fill="#1a4a6e"/>
+      <circle cx="30" cy="46" r="1.4" fill="#fff"/>
     `),
   },
   {
@@ -750,13 +739,10 @@ export const EMOTES: Emote[] = [
     flight: 'rage',
     svg: icon(`
       <rect x="8" y="8" width="48" height="48" rx="12" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
-      <path d="M14 22c6-6 10 0 12 3M38 25c2-3 6-9 12-3" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
-      <circle cx="22" cy="32" r="3" fill="${ink}"/>
-      <circle cx="42" cy="32" r="3" fill="${ink}"/>
-      <path d="M20 44h24v6c0 4-6 6-12 6s-12-2-12-6z" fill="${ink}"/>
-      <path d="M26 48h12" stroke="#fff" stroke-width="2"/>
-      <circle cx="16" cy="12" r="4" fill="#d7d2cc" stroke="${ink}" stroke-width="1.4"/>
-      <circle cx="48" cy="14" r="3" fill="#d7d2cc" stroke="${ink}" stroke-width="1.3"/>
+      <path d="M12 18l14 12M52 18L38 30" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M16 34l12 4M36 38l12-4" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M18 52c5-9 23-9 28 0" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M24 46l4 5M32 44v6M40 46l-4 5" stroke="#fffdf8" stroke-width="2" stroke-linecap="round"/>
     `),
   },
   {
@@ -785,6 +771,10 @@ const REPLACED_FLIGHTS: Record<string, string> = {
   besitos: 'bola',
   cohete: 'cometa',
   rosas: 'cometa',
+  payaso: 'triston',
+  rico: 'corsario',
+  mago: 'ogro',
+  pirana: 'noel',
 };
 
 export function remapEmote(value: unknown): string {
@@ -868,10 +858,10 @@ function moodFace(kind: Flight): string {
     return `<span class="mood dizzy"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
   }
   if (kind === 'frost') {
-    return `<span class="mood frost"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span><span class="ice"></span></span>`;
+    return `<span class="mood frost"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
   }
   if (kind === 'rage') {
-    return `<span class="mood rage"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
+    return `<span class="mood rage"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="crease"></span><span class="mouth"></span></span>`;
   }
   if (kind === 'snooze') {
     return `<span class="mood snooze"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;

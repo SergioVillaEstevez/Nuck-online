@@ -1556,8 +1556,8 @@ function renderShop(): string {
       <h2>Dados de época</h2>
       <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'coins')}
-      <h2>Emojis exclusivos</h2>
-      <p class="tip">Pulsa uno para verlo. Al comprarlo entra en Para picar.</p>
+      <h2>Dados planos</h2>
+      <p class="tip">Muy triste, pirata, ogro y Papá Noel. Sin animación.</p>
       <div class="shop-grid">${shopEmotes('coins').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else if (shopTab === 'premium') {
     body = `
@@ -2863,7 +2863,7 @@ app.addEventListener('click', (event) => {
       ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
       : shopTab === 'pass'
         ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-        : 'Tableros, dados y emojis exclusivos para picar.';
+        : 'Tableros, dados de época y cuatro dados planos.';
     render();
     return;
   }
@@ -2876,7 +2876,7 @@ app.addEventListener('click', (event) => {
         ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-          : 'Tableros, dados y emojis exclusivos para picar.';
+          : 'Tableros, dados de época y cuatro dados planos.';
       render();
     }
     return;
