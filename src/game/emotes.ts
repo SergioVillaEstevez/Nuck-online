@@ -6,7 +6,10 @@ export interface Emote {
   blurb?: string;
   shop?: 'coins' | 'gems';
   price?: number;
+  flight?: Flight;
 }
+
+export type Flight = 'hearts' | 'cloths' | 'kisses' | 'roses';
 
 function icon(body: string, motion = ''): string {
   const cls = motion ? `emote motion-${motion}` : 'emote';
@@ -231,70 +234,97 @@ export const EMOTES: Emote[] = [
     `),
   },
   {
-    id: 'volcan',
-    name: 'Volcán',
-    shout: 'ARDE',
-    blurb: 'La llama no para',
+    id: 'corazon',
+    name: 'Corazón',
+    shout: 'AMOR',
+    blurb: 'Lluvia de corazones',
     shop: 'gems',
     price: 3,
+    flight: 'hearts',
     svg: icon(`
-      <g class="flick">
-        <path d="M32 2c3.4 7 .4 9 6 15-5-2-3 4-6 4s-1-6-6-4c5.6-6 2.6-8 6-15z" fill="#ff5a1f" stroke="#1a120e" stroke-width="2.2" stroke-linejoin="round"/>
-      </g>
-      <circle cx="32" cy="40" r="18" fill="#ff7a18" stroke="#1a120e" stroke-width="3"/>
-      <path d="M22 36l5 3M42 36l-5 3" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M24 48c2.4 4 13 4 16 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-    `, 'shake'),
-  },
-  {
-    id: 'fantasma',
-    name: 'Fantasma',
-    shout: 'BUU',
-    blurb: 'Flota encima',
-    shop: 'gems',
-    price: 3,
-    svg: icon(`
-      <path d="M16 30c0-12 7-20 16-20s16 8 16 20v22l-5-5-5 5-6-5-5 5-5-5-6 5z" fill="#f4f1ff" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <circle cx="25" cy="32" r="3.2" fill="#1a120e"/>
-      <circle cx="39" cy="32" r="3.2" fill="#1a120e"/>
-      <ellipse cx="32" cy="42" rx="5" ry="3.4" fill="#1a120e"/>
-    `, 'bob'),
-  },
-  {
-    id: 'disco',
-    name: 'Disco',
-    shout: 'YEAH',
-    blurb: 'Cambia de color',
-    shop: 'gems',
-    price: 4,
-    svg: icon(`
-      <circle class="hue" cx="32" cy="34" r="20" fill="#ff4d8d" stroke="#1a120e" stroke-width="3"/>
-      <path d="M18 30l4 2-4 2 4-2zM42 30l4 2-4 2" fill="#ffe14a" stroke="#1a120e" stroke-width="1.6" stroke-linejoin="round"/>
-      <circle cx="23" cy="32" r="2" fill="#1a120e"/>
-      <circle cx="43" cy="32" r="2" fill="#1a120e"/>
-      <path d="M22 44c3 5 17 5 20 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <g class="spin">
-        <circle cx="32" cy="8" r="3" fill="#ffe14a" stroke="#1a120e" stroke-width="1.4"/>
-      </g>
+      <path d="M32 54C14 40 8 30 8 22a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 8-6 18-20 32z" fill="#ff2d95" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
     `),
   },
   {
-    id: 'cohete',
-    name: 'Cohete',
-    shout: 'ZAS',
-    blurb: 'Sale disparado',
+    id: 'panuelos',
+    name: 'Pañuelos',
+    shout: 'OLÉ',
+    blurb: 'Pañuelos al aire',
+    shop: 'gems',
+    price: 3,
+    flight: 'cloths',
+    svg: icon(`
+      <path d="M4 26c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#fffdf8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M30 16c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#ff8ab5" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+    `),
+  },
+  {
+    id: 'besitos',
+    name: 'Besitos',
+    shout: 'MUA',
+    blurb: 'Besos volando',
     shop: 'gems',
     price: 4,
+    flight: 'kisses',
     svg: icon(`
-      <g class="flick">
-        <path d="M27 50c2 8 8 8 10 0-3 3-7 3-10 0z" fill="#ff5a1f" stroke="#1a120e" stroke-width="2"/>
-      </g>
-      <path d="M32 6c9 8 12 18 12 28H20c0-10 3-20 12-28z" fill="#fff6e8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M20 34l-8 10h10zM44 34l8 10H42z" fill="#ff4d8d" stroke="#1a120e" stroke-width="2.4" stroke-linejoin="round"/>
-      <circle cx="32" cy="26" r="5" fill="#7ecbff" stroke="#1a120e" stroke-width="2"/>
-    `, 'shake'),
+      <path d="M14 34c3-12 14-12 14 0 0-12 11-12 14 0-3 12-14 16-14 16s-11-4-14-16z" fill="#ff4d8d" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M46 14c-2 0-3.4 1.4-4 2.8-.6-1.4-2-2.8-4-2.8-2.4 0-4 1.8-4 4 0 3.6 8 8 8 8s8-4.4 8-8c0-2.2-1.6-4-4-4z" fill="#ff2d95" stroke="#1a120e" stroke-width="1.6"/>
+    `),
+  },
+  {
+    id: 'rosas',
+    name: 'Rosas',
+    shout: 'ROSAS',
+    blurb: 'Un ramo volando',
+    shop: 'gems',
+    price: 4,
+    flight: 'roses',
+    svg: icon(`
+      <path d="M32 58V34" stroke="#2ebd6a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M32 44c-8 2-12-4-8-8" fill="none" stroke="#2ebd6a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="24" r="12" fill="#e23b3b" stroke="#1a120e" stroke-width="3"/>
+      <circle cx="32" cy="24" r="5" fill="#ff8aa0" stroke="#1a120e" stroke-width="2"/>
+    `),
   },
 ];
+
+const REPLACED_FLIGHTS: Record<string, string> = {
+  volcan: 'corazon',
+  fantasma: 'panuelos',
+  disco: 'besitos',
+  cohete: 'rosas',
+};
+
+export function remapEmote(value: unknown): string {
+  const raw = String(value ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  return REPLACED_FLIGHTS[raw] || raw;
+}
+
+function piece(kind: Flight, index: number): string {
+  if (kind === 'hearts') {
+    const fill = ['#ff2d95', '#ff5a7a', '#ffd23a', '#ff4d8d'][index % 4];
+    return `<svg viewBox="0 0 32 32"><path d="M16 28C6 20 3 15 3 11a6.5 6.5 0 0 1 12-3 6.5 6.5 0 0 1 12 3c0 4-3 9-11 17z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  }
+  if (kind === 'cloths') {
+    const fill = ['#fffdf8', '#ff8ab5', '#7ecbff', '#ffe14a'][index % 4];
+    return `<svg viewBox="0 0 36 32"><path d="M4 8c5 6 9-4 14 0s9-4 14 0v16c-5-4-9 3-14 0s-9 3-14 0z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  }
+  if (kind === 'kisses') {
+    const fill = index % 2 ? '#ff2d95' : '#ff8ab5';
+    return `<svg viewBox="0 0 32 32"><path d="M6 16c2-8 10-8 10 0 0-8 8-8 10 0-2 8-10 10-10 10S8 24 6 16z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  }
+  const fill = ['#e23b3b', '#ff4d6a', '#c81e3a', '#ff8aa0'][index % 4];
+  return `<svg viewBox="0 0 32 32"><path d="M16 30V16" stroke="#2ebd6a" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="12" r="7" fill="${fill}" stroke="#1a120e" stroke-width="2"/><circle cx="16" cy="12" r="2.4" fill="#fff"/></svg>`;
+}
+
+export function flightBits(kind: Flight, count: number): string {
+  return Array.from({ length: count }, (_, index) => `<i style="--i:${index}">${piece(kind, index)}</i>`).join('');
+}
+
+export function flightHtml(kind: Flight, from: 'you' | 'foe', age: number, shout = ''): string {
+  const label = shout ? `<b>${shout}</b>` : '';
+  return `<div class="taunt-flight ${kind} from-${from}" style="--pop:${Math.max(0, age)}" aria-hidden="true">${flightBits(kind, 8)}${label}</div>`;
+}
 
 export const DEFAULT_POKES = ['jaja', 'fuego', 'lengua', 'aplauso'];
 
@@ -322,7 +352,7 @@ export function loadout(value: unknown, owned: readonly string[] = []): string[]
   const picked: string[] = [];
   const list = Array.isArray(value) ? value : [];
   for (const item of list) {
-    const id = clipTaunt(item);
+    const id = clipTaunt(remapEmote(item));
     if (id && emoteOwned(id, owned) && !picked.includes(id)) picked.push(id);
   }
   const free = EMOTES.filter((emote) => !emote.shop).map((emote) => emote.id);

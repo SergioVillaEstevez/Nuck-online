@@ -1,5 +1,5 @@
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS } from './avatars';
-import { DEFAULT_POKES, EMOTES, emoteById, loadout } from './emotes';
+import { DEFAULT_POKES, EMOTES, emoteById, loadout, remapEmote } from './emotes';
 
 export interface ShopItem {
   id: string;
@@ -178,7 +178,7 @@ export function loadLocker(): Locker {
       : [];
     const shopIds = new Set(EMOTES.filter((emote) => emote.shop).map((emote) => emote.id));
     const ownedEmotes = Array.isArray(data.ownedEmotes)
-      ? data.ownedEmotes.filter((id) => shopIds.has(id))
+      ? [...new Set(data.ownedEmotes.map((id) => remapEmote(id)).filter((id) => shopIds.has(id)))]
       : [];
     return {
       coins: count(data.coins, WELCOME),

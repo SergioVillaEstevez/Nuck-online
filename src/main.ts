@@ -16,7 +16,7 @@ import {
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, emoteById, emoteOwned, loadout, shopEmotes } from './game/emotes';
+import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -151,7 +151,7 @@ let emoteSlot = 0;
 let liveTaunt: { side: NuckSide; id: string; at: number } | null = null;
 let liveTauntTimer = 0;
 let seenTauntAt = 0;
-const TAUNT_MS = 1800;
+const TAUNT_MS = 2600;
 let purseNote = 0;
 const SHOT_MS = 10000;
 const RANK_WAIT_MS = 9000;
@@ -1486,7 +1486,7 @@ function emoteCard(itemId: string): string {
   }
   return `
     <article class="shop-card${worn ? ' on' : ''}">
-      <div class="emote-stage" aria-hidden="true">${emote.svg}</div>
+      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
       <strong>${escapeHtml(emote.name)}</strong>
       <small>${escapeHtml(emote.blurb || emote.shout)}</small>
       ${button}
@@ -1544,7 +1544,7 @@ function renderShop(): string {
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'gems')}
       <h2>Emojis con movimiento</h2>
-      <p class="tip">Se mueven solos. Tu rival los ve igual de vivos.</p>
+      <p class="tip">Al enviarlos cruzan el tablero hasta tu rival: corazones, pañuelos, besos o rosas.</p>
       <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass
@@ -2498,14 +2498,25 @@ function renderMatch(): string {
         ${lane('foe', foeLabel, foeScore, foeLive)}
         <div class="well">${well}</div>
         ${lane('you', youLabel, youScore, youLive)}
+        ${tauntFlight()}
       </div>
     </div>
   `;
 }
 
+function tauntFlight(): string {
+  if (!liveTaunt) return '';
+  const emote = emoteById(liveTaunt.id);
+  if (!emote.flight) return '';
+  const age = Math.max(0, Date.now() - liveTaunt.at);
+  if (age > TAUNT_MS) return '';
+  return flightHtml(emote.flight, liveTaunt.side, age, escapeHtml(emote.shout));
+}
+
 function tauntPop(side: NuckSide): string {
   if (!liveTaunt || liveTaunt.side !== side) return '';
   const emote = emoteById(liveTaunt.id);
+  if (emote.flight) return '';
   const age = Math.max(0, Date.now() - liveTaunt.at);
   if (age > TAUNT_MS) return '';
   return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
@@ -2812,7 +2823,7 @@ app.addEventListener('click', (event) => {
   if (act === 'shop') {
     screen = 'shop';
     note = shopTab === 'premium'
-      ? 'Épocas de gala y emojis que se mueven. 40 monedas compran una gema.'
+      ? 'Épocas de gala y envíos que cruzan el tablero. 40 monedas compran una gema.'
       : shopTab === 'pass'
         ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
         : 'Tableros, dados y emojis exclusivos para picar.';
@@ -2824,7 +2835,7 @@ app.addEventListener('click', (event) => {
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
       note = tab === 'premium'
-        ? 'Épocas de gala y emojis que se mueven. 40 monedas compran una gema.'
+        ? 'Épocas de gala y envíos que cruzan el tablero. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
           : 'Tableros, dados y emojis exclusivos para picar.';
