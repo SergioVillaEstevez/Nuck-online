@@ -2071,13 +2071,12 @@ button.sound.off::after {
   justify-content: space-between;
   gap: clamp(4px, 1dvh, 14px);
   padding: 10px 8px 12px;
-  border: 4px solid #1a120e;
+  border: 4px solid #120c09;
   border-radius: 26px;
   background:
-    radial-gradient(circle at 16% 0%, #ff4d8d44, transparent 32%),
-    radial-gradient(circle at 88% 100%, #2f6bff44, transparent 34%),
-    linear-gradient(165deg, #4c228c 0%, #2a1458 52%, #17345f 100%);
-  box-shadow: 0 8px 0 #ff4d8d;
+    radial-gradient(circle at 50% 0%, #ffffff14, transparent 36%),
+    linear-gradient(180deg, #4a2e1c 0%, #2a1a10 46%, #1a100c 100%);
+  box-shadow: 0 8px 0 #120c09, 0 14px 22px #00000066;
 }
 
 .lane header {
@@ -2141,7 +2140,7 @@ button.sound.off::after {
   background:
     repeating-linear-gradient(118deg, transparent 0 3px, #00000012 3px 4px),
     radial-gradient(circle at 50% 0%, #ffffff55, transparent 42%),
-    linear-gradient(180deg, #8af0ae, #2ebd6a 42%, #0e6a36);
+    linear-gradient(180deg, #2f9a62, #187348 46%, #0c4228);
   box-shadow:
     inset 0 0 0 2px var(--lip),
     inset 0 0 0 5px var(--plinth),
@@ -2166,7 +2165,7 @@ button.sound.off::after {
   background:
     repeating-linear-gradient(118deg, transparent 0 3px, #00000018 3px 4px),
     radial-gradient(circle at 50% 0%, #ffffff40, transparent 42%),
-    linear-gradient(180deg, #ffb3cc, #ff4d8d 44%, #a81450);
+    linear-gradient(180deg, #8d3a52, #6a243c 48%, #3c1222);
 }
 
 .felt.board-oro,
@@ -2561,10 +2560,65 @@ button.sound.off::after {
 
 .well {
   --cube: clamp(52px, 10dvh, 78px);
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
   gap: 6px;
+}
+
+.well:has(.fall-you),
+.well:has(.fall-foe),
+.well:has(.settle-you),
+.well:has(.settle-foe) { z-index: 5; }
+
+.cube-scene.throwable {
+  touch-action: none;
+  cursor: grab;
+  transition: transform 0.18s ease;
+}
+
+.cube-scene.throwable.holding {
+  transition: none;
+  cursor: grabbing;
+}
+
+.cube-scene.fall-you,
+.cube-scene.fall-foe,
+.cube-scene.settle-you,
+.cube-scene.settle-foe {
+  z-index: 2;
+}
+
+.cube-scene.fall-you { animation: die-fall-you 0.88s cubic-bezier(.2, .72, .2, 1) both; }
+.cube-scene.fall-foe { animation: die-fall-foe 0.88s cubic-bezier(.2, .72, .2, 1) both; }
+.cube-scene.settle-you { animation: die-settle-you 0.5s cubic-bezier(.16, .84, .32, 1) both; }
+.cube-scene.settle-foe { animation: die-settle-foe 0.5s cubic-bezier(.16, .84, .32, 1) both; }
+
+@keyframes die-fall-you {
+  0% { transform: translateY(0) scale(1); }
+  16% { transform: translateY(-22px) scale(1.16); }
+  72% { transform: translateY(236px) scale(1); }
+  86% { transform: translateY(214px) scale(0.94); }
+  100% { transform: translateY(224px) scale(1); }
+}
+
+@keyframes die-fall-foe {
+  0% { transform: translateY(0) scale(1); }
+  16% { transform: translateY(16px) scale(1.16); }
+  72% { transform: translateY(-220px) scale(1); }
+  86% { transform: translateY(-200px) scale(0.94); }
+  100% { transform: translateY(-210px) scale(1); }
+}
+
+@keyframes die-settle-you {
+  from { transform: translateY(224px) scale(0.96); }
+  to { transform: translateY(0) scale(1); }
+}
+
+@keyframes die-settle-foe {
+  from { transform: translateY(-210px) scale(0.96); }
+  to { transform: translateY(0) scale(1); }
 }
 
 .hint {

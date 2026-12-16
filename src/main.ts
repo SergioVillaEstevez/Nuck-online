@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  activeName, applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
+  applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
   type CpuLevel,
   isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner,
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
@@ -106,6 +106,7 @@ let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
 let rolling = false;
+let settleUntil = 0;
 let awaitingRoll = false;
 let timers: number[] = [];
 let unsub: (() => void) | null = null;
@@ -1067,7 +1068,13 @@ function playRoll(commit: () => void): void {
   timers.push(window.setTimeout(() => {
     rolling = false;
     commit();
+    settleUntil = performance.now() + (reduceMotion.matches ? 0 : 520);
     if (screen === 'npc' || screen === 'play') render();
+    if (!reduceMotion.matches) {
+      timers.push(window.setTimeout(() => {
+        if (screen === 'npc' || screen === 'play') render();
+      }, 540));
+    }
   }, wait));
 }
 
@@ -1406,16 +1413,17 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   return `${opts.rail || ''}<div class="mat"><div class="board">${cols}</div><div class="colscores">${scores}</div></div>`;
 }
 
-function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false, look = ''): string {
+function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | null, fx = false, look = '', throwable = false, flight: '' | NuckSide = '', flightKind: '' | 'fall' | 'settle' = ''): string {
   const label = spinning ? 'Dado girando' : face === 'star' ? 'Estrella' : face === 'skull' ? 'Calavera' : face ? `Dado ${face}` : 'Dado en espera';
   if (toss) return '<div class="cube-scene quiet" aria-hidden="true"></div>';
   const skin = look ? dieSkinClass(look) : '';
   const flat = face === 'star' || face === 'skull' || (fx && face !== null) || ((fx || reduceMotion.matches) && spinning) || (reduceMotion.matches && face !== null);
+  const motion = `${throwable ? ' throwable' : ''}${flight && flightKind ? ` ${flightKind}-${flight}` : ''}`;
   if (flat) {
     const body = spinning || face === null
       ? '<span class="die tumble" aria-hidden="true">?</span>'
       : dieHtml(face, '', 0, look || false);
-    return `<div class="cube-scene flat ${skin}" role="img" aria-label="${label}">${body}</div>`;
+    return `<div class="cube-scene flat ${skin}${motion}" role="img" aria-label="${label}">${body}</div>`;
   }
   const pip = isPip(face) ? face : null;
   const cube = spinning ? 'cube spin' : pip ? `cube show show-${pip} fresh` : 'cube idle';
@@ -1423,7 +1431,7 @@ function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | n
   const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
     .map((n) => `<div class="cube-face f${n}">${pipsHtml(n)}</div>`)
     .join('');
-  return `<div class="cube-scene ${skin}" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
+  return `<div class="cube-scene ${skin}${motion}" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
 }
 
 function armSkull(table: NuckTable): void {
@@ -2461,7 +2469,6 @@ function renderMatch(): string {
       syncPlayer();
     }
   }
-  const named = activeName(table);
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
   const heroFace: EffectFace | null = spinning ? null : (impact?.face ?? table.die);
   if (!impact && !rolling) armSkull(table);
@@ -2477,7 +2484,7 @@ function renderMatch(): string {
   else if (table.die === 'skull') hint = 'La calavera elige un dado';
   else if (aiming) hint = 'Toca la columna del rival';
   else if (armingWard && acting) hint = 'Toca la columna que quieres blindar';
-  else if (canRoll) hint = named ? `Tira, ${named}` : 'Tira y elige columna';
+  else if (canRoll) hint = 'Desliza el dado';
   else if (canPlace) hint = 'Toca una columna libre';
   else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
 
@@ -2546,11 +2553,6 @@ function renderMatch(): string {
         <button type="button" class="gold" data-act="leave">Menú</button>
       </div>`;
   } else {
-    const rollButton = canRoll
-      ? `<button type="button" class="gold" data-act="roll">Tirar dado</button>`
-      : spinning && table.turn === 'you'
-        ? `<button type="button" class="gold" disabled>Tirando…</button>`
-        : '';
     const picker = table.die === 'star' && acting && !impact
       ? `<div class="faces">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" data-act="choose" data-face="${n}">${n}</button>`).join('')}</div>`
       : '';
@@ -2558,10 +2560,9 @@ function renderMatch(): string {
       ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
       : '';
     well = `
-      ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn))}
+      ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn), canRoll, spinning || performance.now() < settleUntil ? table.turn : '', spinning ? 'fall' : performance.now() < settleUntil ? 'settle' : '')}
       <p class="hint" data-base="${escapeAttr(hint)}">${escapeHtml(hint)}</p>
-      ${picker}
-      <div class="action">${rollButton}</div>`;
+      ${picker}`;
   }
 
   if (!table.over && room?.status !== 'ended') armShot(table);
@@ -2935,6 +2936,41 @@ app.addEventListener('input', (event) => {
   }
   if (target.id === 'friend-code') friendDraft = target.value.toUpperCase();
 });
+
+let flick: { x: number; y: number; id: number } | null = null;
+
+app.addEventListener('pointerdown', (event) => {
+  if (!(event.target instanceof Element)) return;
+  const die = event.target.closest('.cube-scene.throwable');
+  if (!die) return;
+  flick = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  die.classList.add('holding');
+});
+
+app.addEventListener('pointermove', (event) => {
+  if (!flick || flick.id !== event.pointerId) return;
+  const die = document.querySelector<HTMLElement>('.cube-scene.throwable');
+  if (!die) return;
+  const dx = event.clientX - flick.x;
+  const dy = event.clientY - flick.y;
+  die.style.transform = `translate(${dx * 0.45}px, ${dy * 0.45}px)`;
+});
+
+function releaseFlick(event: PointerEvent): void {
+  if (!flick || flick.id !== event.pointerId) return;
+  const dx = event.clientX - flick.x;
+  const dy = event.clientY - flick.y;
+  flick = null;
+  const die = document.querySelector<HTMLElement>('.cube-scene.throwable');
+  if (die) {
+    die.classList.remove('holding');
+    die.style.transform = '';
+  }
+  if (Math.hypot(dx, dy) >= 42) roll();
+}
+
+app.addEventListener('pointerup', releaseFlick);
+app.addEventListener('pointercancel', releaseFlick);
 
 app.addEventListener('click', (event) => {
   pokeAudio();
