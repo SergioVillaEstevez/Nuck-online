@@ -9,7 +9,7 @@ export interface Emote {
   flight?: Flight;
 }
 
-export type Flight = 'hearts' | 'cloths' | 'kisses' | 'roses';
+export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet';
 
 function icon(body: string, motion = ''): string {
   const cls = motion ? `emote motion-${motion}` : 'emote';
@@ -476,87 +476,102 @@ export const EMOTES: Emote[] = [
     `),
   },
   {
-    id: 'corazon',
-    name: 'Corazón',
-    shout: 'AMOR',
-    blurb: 'Corazones de fiesta',
-    shop: 'gems',
-    price: 3,
-    flight: 'hearts',
-    svg: icon(`
-      <circle cx="8" cy="14" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="1.3"/>
-      <rect x="52" y="10" width="6" height="6" fill="#7ecbff" stroke="${ink}" stroke-width="1.3" transform="rotate(16 55 13)"/>
-      <path d="M24 18l3-7 4 5 4-7 4 7 3-5 4 7H24z" fill="#ffe14a" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M32 58C12 44 6 32 8 22a13 13 0 0 1 24-4 13 13 0 0 1 24 4c2 10-4 22-24 36z" fill="#ff2d95" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M22 32c2-4 6-4 8 0M34 32c2-4 6-4 8 0" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M24 40c3 5 13 5 16 0H24z" fill="${ink}"/>
-      <path d="M28 40c1.6 2.4 6.4 2.4 8 0" fill="#fff"/>
-    `),
-  },
-  {
-    id: 'panuelos',
-    name: 'Pañuelos',
-    shout: 'OLÉ',
-    blurb: 'Banderines de fiesta',
-    shop: 'gems',
-    price: 3,
-    flight: 'cloths',
-    svg: icon(`
-      <path d="M4 12h56" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M8 12l8 20 8-20z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M24 12l8 20 8-20z" fill="#ffe14a" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M40 12l8 20 8-20z" fill="#7ecbff" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-      <circle cx="16" cy="22" r="2" fill="#fff"/>
-      <path d="M32 18l2 3-2 3-2-3z" fill="#ff4d8d"/>
-      <rect x="46" y="20" width="4" height="4" fill="#fff"/>
-      <path d="M6 44c6 7 10-5 16 0s10-5 16 0 10-5 16 0v12c-6-5-10 4-16 0s-10 4-16 0-10 4-16 0z" fill="#fffdf8" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-    `),
-  },
-  {
-    id: 'besitos',
-    name: 'Besitos',
-    shout: 'MUA',
-    blurb: 'Besos con purpurina',
+    id: 'fuegos',
+    name: 'Fuegos',
+    shout: 'PIUM',
+    blurb: 'Estallan sobre el rival',
     shop: 'gems',
     price: 4,
-    flight: 'kisses',
+    flight: 'fireworks',
     svg: icon(`
-      <path d="M50 8l1.8 3.6 4 .5-3 2.6 1 3.8L50 16.4 46.2 18.5l1-3.8-3-2.6 4-.5z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
-      <path d="M10 14l1.4 2.8 3 .4-2.2 2 .7 3L10 20.6 7.1 22.2l.7-3-2.2-2 3-.4z" fill="#7ecbff" stroke="${ink}" stroke-width="1"/>
-      <circle cx="56" cy="28" r="3.2" fill="#ff2d95" stroke="${ink}" stroke-width="1.4"/>
-      <path d="M10 40c4-16 16-16 18 0 2-16 14-16 18 0-4 16-18 20-18 20S14 56 10 40z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M22 36c2-3 5-3 6 0M36 34c2-3 5-2 6 1" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="8" cy="24" r="2.4" fill="#ffe14a" stroke="${ink}" stroke-width="1.2"/>
+      <circle cx="32" cy="34" r="26" fill="#1b1440" stroke="${ink}" stroke-width="3"/>
+      <circle cx="14" cy="18" r="1.3" fill="#fff"/>
+      <circle cx="48" cy="16" r="1.2" fill="#ffe14a"/>
+      <circle cx="50" cy="46" r="1.3" fill="#7ecbff"/>
+      <path d="M12 30l1.2 2.6 2.8.4-2.1 1.8.6 2.8-2.5-1.5-2.5 1.5.6-2.8-2.1-1.8 2.8-.4z" fill="#ff4d8d"/>
+      <path d="M48 24l1.3 2.8 3 .4-2.3 2 .7 3-2.7-1.6-2.7 1.6.7-3-2.3-2 3-.4z" fill="#ffe14a"/>
+      <path d="M30 58c0-16 2-26 2-26s2 10 2 26l-2 4z" fill="#ffd23a" stroke="${ink}" stroke-width="2"/>
+      <path d="M32 32c-7 2-9 8-9 8 4 0 9-2 9-2s5 2 9 2c0 0-2-6-9-8z" fill="#ff4d8d" stroke="${ink}" stroke-width="2"/>
+      <path class="flick" d="M29 58c1.6 6 4.4 6 6 0-1.6 3-4.4 3-6 0z" fill="#ff5a1f"/>
+      <circle cx="32" cy="46" r="2.2" fill="#fff" stroke="${ink}" stroke-width="1.2"/>
     `),
   },
   {
-    id: 'rosas',
-    name: 'Rosas',
-    shout: 'ROSAS',
-    blurb: 'Ramo de gala',
+    id: 'cofre',
+    name: 'Cofre',
+    shout: 'ORO',
+    blurb: 'Se abre y llueve oro',
     shop: 'gems',
     price: 4,
-    flight: 'roses',
+    flight: 'coins',
     svg: icon(`
-      <circle cx="8" cy="12" r="2.6" fill="#ffe14a" stroke="${ink}" stroke-width="1.2"/>
-      <rect x="52" y="8" width="5" height="5" fill="#7ecbff" stroke="${ink}" stroke-width="1.2"/>
-      <path d="M20 60V34M32 62V30M44 60V34" stroke="#2ebd6a" stroke-width="3.2" stroke-linecap="round"/>
-      <circle cx="20" cy="28" r="9" fill="#ff4d6a" stroke="${ink}" stroke-width="2.2"/>
-      <circle cx="20" cy="28" r="3.4" fill="#ffd0e0"/>
-      <circle cx="44" cy="28" r="9" fill="#e23b3b" stroke="${ink}" stroke-width="2.2"/>
-      <circle cx="44" cy="28" r="3.4" fill="#ffd0e0"/>
-      <circle cx="32" cy="18" r="11" fill="#ff2d95" stroke="${ink}" stroke-width="2.4"/>
-      <circle cx="32" cy="18" r="4" fill="#ffe14a"/>
-      <path d="M16 40h32l-5 8H21z" fill="#ffe14a" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="10" cy="12" r="3" fill="#ffd23a" stroke="${ink}" stroke-width="1.4"/>
+      <circle cx="54" cy="14" r="2.4" fill="#7ecbff" stroke="${ink}" stroke-width="1.3"/>
+      <g class="lid">
+        <path d="M10 30c0-12 10-18 22-18s22 6 22 18v6H10z" fill="#ffd23a" stroke="${ink}" stroke-width="3"/>
+        <circle cx="32" cy="24" r="4" fill="#7ecbff" stroke="${ink}" stroke-width="2"/>
+      </g>
+      <path d="M8 36h48v16c0 4-4 6-8 6H16c-4 0-8-2-8-6z" fill="#c4842a" stroke="${ink}" stroke-width="3"/>
+      <path d="M8 44h48" stroke="#ffe9a8" stroke-width="3"/>
+      <circle cx="32" cy="50" r="4" fill="#ffd23a" stroke="${ink}" stroke-width="2"/>
+      <path d="M32 47v6M29 50h6" stroke="${ink}" stroke-width="1.4"/>
+    `),
+  },
+  {
+    id: 'bola',
+    name: 'Disco',
+    shout: 'LUZ',
+    blurb: 'La bola y los focos',
+    shop: 'gems',
+    price: 5,
+    flight: 'disco',
+    svg: icon(`
+      <path d="M32 4l5 8H27z" fill="#ffd23a" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M24 12h16" stroke="${ink}" stroke-width="2"/>
+      <circle cx="32" cy="36" r="20" fill="#241833" stroke="#ffd23a" stroke-width="3"/>
+      <g class="facets">
+        <rect x="22" y="24" width="7" height="6" fill="#ff4d8d"/>
+        <rect x="30" y="24" width="7" height="6" fill="#7ecbff"/>
+        <rect x="38" y="24" width="6" height="6" fill="#ffe14a"/>
+        <rect x="18" y="32" width="7" height="6" fill="#fff"/>
+        <rect x="26" y="32" width="7" height="6" fill="#ffd23a"/>
+        <rect x="34" y="32" width="7" height="6" fill="#ff4d8d"/>
+        <rect x="42" y="32" width="6" height="6" fill="#7ecbff"/>
+        <rect x="22" y="40" width="7" height="6" fill="#7ecbff"/>
+        <rect x="30" y="40" width="7" height="6" fill="#fff"/>
+        <rect x="38" y="40" width="6" height="6" fill="#ff4d8d"/>
+      </g>
+    `),
+  },
+  {
+    id: 'cometa',
+    name: 'Cometa',
+    shout: 'ZUM',
+    blurb: 'Cruza la mesa y golpea',
+    shop: 'gems',
+    price: 5,
+    flight: 'comet',
+    svg: icon(`
+      <circle cx="14" cy="14" r="1.4" fill="#fff"/>
+      <circle cx="22" cy="28" r="1.2" fill="#ffe14a"/>
+      <path d="M58 50C40 46 24 36 16 22c8 2 16 8 22 8 2 8 8 14 20 20z" fill="#ff5a1f" opacity="0.9"/>
+      <path class="flick" d="M54 52C36 44 22 32 18 20c6 4 14 8 16 8 4 8 10 14 20 24z" fill="#ffe14a"/>
+      <circle cx="16" cy="18" r="9" fill="#ffd23a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="13" cy="16" r="3" fill="#fff6e8"/>
+      <path d="M8 8l2 4M24 6l-1 4M6 22l4 1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
     `),
   },
 ];
 
 const REPLACED_FLIGHTS: Record<string, string> = {
-  volcan: 'corazon',
-  fantasma: 'panuelos',
-  disco: 'besitos',
-  cohete: 'rosas',
+  volcan: 'fuegos',
+  corazon: 'fuegos',
+  fantasma: 'cofre',
+  panuelos: 'cofre',
+  disco: 'bola',
+  besitos: 'bola',
+  cohete: 'cometa',
+  rosas: 'cometa',
 };
 
 export function remapEmote(value: unknown): string {
@@ -564,30 +579,55 @@ export function remapEmote(value: unknown): string {
   return REPLACED_FLIGHTS[raw] || raw;
 }
 
+const SPARK = ['#ff4d8d', '#ffe14a', '#7ecbff', '#ff5a1f', '#c084fc', '#fff', '#2ebd6a'];
+
 function piece(kind: Flight, index: number): string {
-  if (kind === 'hearts') {
-    const fill = ['#ff2d95', '#ff5a7a', '#ffd23a', '#ff4d8d'][index % 4];
-    return `<svg viewBox="0 0 32 32"><path d="M16 28C6 20 3 15 3 11a6.5 6.5 0 0 1 12-3 6.5 6.5 0 0 1 12 3c0 4-3 9-11 17z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const fill = SPARK[index % SPARK.length];
+  if (kind === 'coins') {
+    return `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="${index % 2 ? '#7ecbff' : '#ffd23a'}" stroke="#1a120e" stroke-width="2"/><path d="M16 8v16M10 16h12" stroke="#1a120e" stroke-width="2"/></svg>`;
   }
-  if (kind === 'cloths') {
-    const fill = ['#fffdf8', '#ff8ab5', '#7ecbff', '#ffe14a'][index % 4];
-    return `<svg viewBox="0 0 36 32"><path d="M4 8c5 6 9-4 14 0s9-4 14 0v16c-5-4-9 3-14 0s-9 3-14 0z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  if (kind === 'comet') {
+    return `<svg viewBox="0 0 32 32"><circle cx="10" cy="16" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2"/><path d="M14 16c8 1 14 4 16 6-6 0-12-2-16-6z" fill="#ff5a1f"/></svg>`;
   }
-  if (kind === 'kisses') {
-    const fill = index % 2 ? '#ff2d95' : '#ff8ab5';
-    return `<svg viewBox="0 0 32 32"><path d="M6 16c2-8 10-8 10 0 0-8 8-8 10 0-2 8-10 10-10 10S8 24 6 16z" fill="${fill}" stroke="#1a120e" stroke-width="2" stroke-linejoin="round"/></svg>`;
-  }
-  const fill = ['#e23b3b', '#ff4d6a', '#c81e3a', '#ff8aa0'][index % 4];
-  return `<svg viewBox="0 0 32 32"><path d="M16 30V16" stroke="#2ebd6a" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="12" r="7" fill="${fill}" stroke="#1a120e" stroke-width="2"/><circle cx="16" cy="12" r="2.4" fill="#fff"/></svg>`;
+  return `<svg viewBox="0 0 32 32"><path d="M16 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" fill="${fill}" stroke="#1a120e" stroke-width="1.4"/></svg>`;
 }
 
 export function flightBits(kind: Flight, count: number): string {
   return Array.from({ length: count }, (_, index) => `<i style="--i:${index}">${piece(kind, index)}</i>`).join('');
 }
 
+function fireworkBit(index: number): string {
+  const fill = SPARK[index % SPARK.length];
+  return `<i style="--i:${index}"><svg viewBox="0 0 64 64">
+    <g class="fw-rocket"><path d="M30 38c0-18 2-26 2-26s2 8 2 26l-2 7z" fill="${fill}" stroke="#1a120e" stroke-width="2"/><path d="M28 46c2 8 6 8 8 0-2 4-6 4-8 0z" fill="#ff5a1f"/></g>
+    <g class="fw-burst" stroke="${fill}" stroke-width="3" stroke-linecap="round"><path d="M32 6v12M32 46v12M6 32h12M46 32h12M12 12l9 9M43 43l9 9M52 12l-9 9M21 43l-9 9"/><circle cx="32" cy="32" r="4" fill="${fill}" stroke="#1a120e" stroke-width="1.4"/></g>
+  </svg></i>`;
+}
+
+function chestHtml(): string {
+  return `<span class="show-piece"><svg viewBox="0 0 80 64">
+    <g class="lid"><path d="M8 30c0-14 14-22 32-22s32 8 32 22v8H8z" fill="#ffd23a" stroke="#1a120e" stroke-width="3"/><circle cx="40" cy="26" r="5" fill="#7ecbff" stroke="#1a120e" stroke-width="2"/></g>
+    <path d="M6 38h68v18c0 5-6 8-12 8H18c-6 0-12-3-12-8z" fill="#c4842a" stroke="#1a120e" stroke-width="3"/>
+    <path d="M6 48h68" stroke="#ffe9a8" stroke-width="4"/>
+    <circle cx="40" cy="52" r="5" fill="#ffd23a" stroke="#1a120e" stroke-width="2"/>
+  </svg></span>`;
+}
+
+function discoBall(): string {
+  return `<svg viewBox="0 0 64 64"><path d="M32 2l6 9H26z" fill="#ffd23a" stroke="#1a120e" stroke-width="2"/><circle cx="32" cy="36" r="22" fill="#241833" stroke="#ffd23a" stroke-width="3"/><g class="facets"><rect x="20" y="22" width="8" height="7" fill="#ff4d8d"/><rect x="29" y="22" width="8" height="7" fill="#7ecbff"/><rect x="38" y="22" width="8" height="7" fill="#ffe14a"/><rect x="16" y="31" width="8" height="7" fill="#fff"/><rect x="25" y="31" width="8" height="7" fill="#ffd23a"/><rect x="34" y="31" width="8" height="7" fill="#ff4d8d"/><rect x="43" y="31" width="7" height="7" fill="#7ecbff"/><rect x="20" y="40" width="8" height="7" fill="#7ecbff"/><rect x="29" y="40" width="8" height="7" fill="#fff"/><rect x="38" y="40" width="8" height="7" fill="#ff4d8d"/></g></svg>`;
+}
+
+function cometBody(): string {
+  return `<svg viewBox="0 0 120 48"><path d="M108 24C70 20 36 28 4 40c22-6 48-14 70-14 8 10 20 12 34-2z" fill="#ff5a1f"/><path d="M104 24C64 18 34 26 8 36c20-4 44-10 62-8 8 8 18 8 34-4z" fill="#ffe14a"/><circle cx="104" cy="22" r="12" fill="#ffd23a" stroke="#1a120e" stroke-width="3"/><circle cx="100" cy="18" r="4" fill="#fff"/></svg>`;
+}
+
 export function flightHtml(kind: Flight, from: 'you' | 'foe', age: number, shout = ''): string {
   const label = shout ? `<b>${shout}</b>` : '';
-  return `<div class="taunt-flight ${kind} from-${from}" style="--pop:${Math.max(0, age)}" aria-hidden="true">${flightBits(kind, 8)}${label}</div>`;
+  const open = `<div class="taunt-flight ${kind} from-${from}" style="--pop:${Math.max(0, age)}" aria-hidden="true">`;
+  if (kind === 'fireworks') return `${open}${Array.from({ length: 7 }, (_, index) => fireworkBit(index)).join('')}${label}</div>`;
+  if (kind === 'coins') return `${open}${chestHtml()}${flightBits('coins', 10)}${label}</div>`;
+  if (kind === 'disco') return `${open}<span class="beams"></span><span class="ball">${discoBall()}</span>${flightBits('disco', 8)}${label}</div>`;
+  return `${open}<span class="comet-body">${cometBody()}</span><span class="shock"></span>${flightBits('comet', 8)}${label}</div>`;
 }
 
 export const DEFAULT_POKES = ['jaja', 'fuego', 'lengua', 'aplauso'];

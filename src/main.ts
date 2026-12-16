@@ -152,6 +152,11 @@ let liveTaunt: { side: NuckSide; id: string; at: number; avatar: string } | null
 let liveTauntTimer = 0;
 let seenTauntAt = 0;
 const TAUNT_MS = 2600;
+const SHOW_MS = 3600;
+
+function tauntMs(id: string): number {
+  return emoteById(id).flight ? SHOW_MS : TAUNT_MS;
+}
 let purseNote = 0;
 const SHOT_MS = 10000;
 const RANK_WAIT_MS = 9000;
@@ -499,7 +504,7 @@ function clearLiveTaunt(): void {
 function armLiveTaunt(side: NuckSide, id: string, at: number, avatar = 'pipo'): void {
   liveTaunt = { side, id, at, avatar };
   if (liveTauntTimer) window.clearTimeout(liveTauntTimer);
-  const left = Math.max(280, TAUNT_MS - Math.max(0, Date.now() - at));
+  const left = Math.max(280, tauntMs(id) - Math.max(0, Date.now() - at));
   liveTauntTimer = window.setTimeout(() => {
     liveTaunt = null;
     liveTauntTimer = 0;
@@ -512,7 +517,7 @@ function noteRoomTaunt(next: NuckRoom): void {
   if (!raw) return;
   if (raw.at === seenTauntAt) return;
   seenTauntAt = raw.at;
-  if (Date.now() - raw.at > TAUNT_MS + 700) return;
+  if (Date.now() - raw.at > tauntMs(raw.id) + 700) return;
   const side: NuckSide = next.side === 'you' ? raw.side : (raw.side === 'you' ? 'foe' : 'you');
   if (liveTaunt && liveTaunt.side === side && liveTaunt.id === raw.id && Math.abs(liveTaunt.at - raw.at) < 3000) return;
   armLiveTaunt(side, raw.id, raw.at, raw.avatar || 'pipo');
@@ -1543,8 +1548,8 @@ function renderShop(): string {
       <h2>Dados de gala</h2>
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'gems')}
-      <h2>Emojis con movimiento</h2>
-      <p class="tip">Al enviarlos cruzan el tablero hasta tu rival: corazones, pañuelos, besos o rosas.</p>
+      <h2>Espectáculos</h2>
+      <p class="tip">Solo con gemas. Fuegos, un cofre de oro, la bola de disco o un cometa. Cada uno llena la mesa.</p>
       <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass
@@ -2509,7 +2514,7 @@ function tauntFlight(): string {
   const emote = emoteById(liveTaunt.id);
   if (!emote.flight) return '';
   const age = Math.max(0, Date.now() - liveTaunt.at);
-  if (age > TAUNT_MS) return '';
+  if (age > tauntMs(liveTaunt.id)) return '';
   return flightHtml(emote.flight, liveTaunt.side, age);
 }
 
@@ -2517,7 +2522,7 @@ function tauntPop(side: NuckSide): string {
   if (!liveTaunt || liveTaunt.side !== side) return '';
   const emote = emoteById(liveTaunt.id);
   const age = Math.max(0, Date.now() - liveTaunt.at);
-  if (age > TAUNT_MS) return '';
+  if (age > tauntMs(liveTaunt.id)) return '';
   return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
 }
 
@@ -2822,7 +2827,7 @@ app.addEventListener('click', (event) => {
   if (act === 'shop') {
     screen = 'shop';
     note = shopTab === 'premium'
-      ? 'Épocas de gala y envíos que cruzan el tablero. 40 monedas compran una gema.'
+      ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
       : shopTab === 'pass'
         ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
         : 'Tableros, dados y emojis exclusivos para picar.';
@@ -2834,7 +2839,7 @@ app.addEventListener('click', (event) => {
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
       note = tab === 'premium'
-        ? 'Épocas de gala y envíos que cruzan el tablero. 40 monedas compran una gema.'
+        ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
           : 'Tableros, dados y emojis exclusivos para picar.';
