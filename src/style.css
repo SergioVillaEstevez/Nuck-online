@@ -3836,7 +3836,8 @@ button.poke-row {
 .mood .mouth,
 .mood .drop,
 .mood .flame,
-.mood .crack {
+.mood .crack,
+.mood .ice {
   position: absolute;
 }
 
@@ -3852,7 +3853,8 @@ button.poke-row {
 .mood .eye.r { right: 22%; }
 
 .weep .brow,
-.smash .brow {
+.smash .brow,
+.rage .brow {
   top: 24%;
   width: 20%;
   height: 8%;
@@ -3975,6 +3977,118 @@ button.poke-row {
   border-radius: 50%;
 }
 
+.dizzy .eye {
+  width: 22%;
+  height: 22%;
+  background: transparent;
+  border: 3px solid #5b2dff;
+  animation: emote-spin 0.7s linear infinite;
+}
+
+.dizzy .eye::after {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 2px solid #1a120e;
+}
+
+.dizzy .eye.r { animation-direction: reverse; }
+
+.dizzy .mouth {
+  left: 26%;
+  right: 26%;
+  bottom: 18%;
+  height: 14%;
+  border-bottom: 3px solid #1a120e;
+  border-radius: 0 0 12px 12px;
+  background: transparent;
+}
+
+.frost .df,
+.die-card.frost .df,
+.taunt-flight.frost .df {
+  background: linear-gradient(155deg, #f7fdff, #b9e7ff 55%, #7ecbff);
+}
+
+.frost .pip,
+.frost .eye { background: #1a4a6e; }
+
+.frost .mouth {
+  left: 38%;
+  width: 24%;
+  bottom: 22%;
+  height: 18%;
+  border: 3px solid #1a4a6e;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.frost .ice {
+  right: 10%;
+  top: 10%;
+  width: 16%;
+  height: 16%;
+  background: #fff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+.rage .df,
+.die-card.rage .df,
+.taunt-flight.rage .df {
+  background: linear-gradient(155deg, #ff8d8d, #e23b3b 55%, #9a1c1c);
+}
+
+.rage .pip { background: #fffdf8; }
+
+.rage .brow.l { transform: rotate(-28deg); }
+.rage .brow.r { transform: rotate(28deg); }
+.rage .brow { border-top-color: #1a120e; }
+
+.rage .mouth {
+  left: 22%;
+  right: 22%;
+  bottom: 16%;
+  height: 24%;
+  background: #1a120e;
+  border-radius: 8px 8px 18px 18px;
+}
+
+.rage .mouth::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 20%;
+  height: 32%;
+  background: #fffdf8;
+}
+
+.snooze .df,
+.die-card.snooze .df,
+.taunt-flight.snooze .df {
+  background: linear-gradient(155deg, #f7f2ff, #e4d8ff 55%, #c9b6f2);
+}
+
+.snooze .eye {
+  height: 0;
+  width: 18%;
+  top: 40%;
+  background: transparent;
+  border-top: 3px solid #1a120e;
+  border-radius: 0;
+}
+
+.snooze .mouth {
+  left: 38%;
+  width: 24%;
+  bottom: 24%;
+  height: 16%;
+  border: 3px solid #1a120e;
+  border-radius: 50%;
+  background: transparent;
+}
+
 .die-card .die-scene { width: 68px; height: 68px; perspective: 420px; }
 
 .die-card .die-spin {
@@ -4012,6 +4126,13 @@ button.poke-row {
   animation: die-tumble 3.2s cubic-bezier(.2, .7, .2, 1) both;
   animation-delay: calc(var(--pop) * -1ms);
 }
+
+.taunt-flight.dizzy .die-spin { animation-name: die-dizzy; }
+.taunt-flight.frost .die-spin { animation-name: die-glide; }
+.taunt-flight.frost.from-you .die-scene { animation-name: die-slide-you; }
+.taunt-flight.frost.from-foe .die-scene { animation-name: die-slide-foe; }
+.taunt-flight.rage .die-spin { animation-name: die-rage; }
+.taunt-flight.snooze .die-spin { animation-name: die-doze; animation-timing-function: ease-in-out; }
 
 .taunt-flight .die-cube { width: 112px; height: 112px; --z: 56px; }
 
@@ -4079,6 +4200,67 @@ button.poke-row {
 
 .taunt-flight.smash.from-you i.shard { top: 22%; }
 .taunt-flight.smash.from-foe i.shard { top: 60%; }
+
+.taunt-flight.dizzy i.swirl,
+.taunt-flight.frost i.flake,
+.taunt-flight.rage i.puff {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #1a120e;
+}
+
+.taunt-flight.dizzy i.swirl {
+  border-radius: 50%;
+  border-right-color: transparent;
+  background: transparent;
+  left: calc(30% + var(--i) * 10%);
+  animation: swirl-spin 0.8s linear infinite;
+  animation-delay: calc(1.4s + var(--i) * 0.12s - var(--pop) * 1ms);
+}
+
+.taunt-flight.dizzy.from-you i.swirl { top: 14%; }
+.taunt-flight.dizzy.from-foe i.swirl { top: 54%; }
+
+.taunt-flight.frost i.flake {
+  background: #fff;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  left: calc(18% + var(--i) * 10%);
+  animation: flake-fall 1.3s linear infinite;
+  animation-delay: calc(1.2s + var(--i) * 0.15s - var(--pop) * 1ms);
+}
+
+.taunt-flight.frost.from-you i.flake { top: 4%; }
+.taunt-flight.frost.from-foe i.flake { top: 40%; }
+
+.taunt-flight.rage i.puff {
+  width: 22px;
+  height: 16px;
+  border-radius: 50%;
+  background: #efeae4;
+  left: calc(34% + var(--i) * 7%);
+  animation: puff-up 1.1s ease-out infinite;
+  animation-delay: calc(1.5s + var(--i) * 0.16s - var(--pop) * 1ms);
+}
+
+.taunt-flight.rage.from-you i.puff { top: 16%; }
+.taunt-flight.rage.from-foe i.puff { top: 56%; }
+
+.taunt-flight.snooze i.zee {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: #fffdf8;
+  font: 700 22px/1 Bungee, sans-serif;
+  text-shadow: 2px 2px 0 #1a120e;
+  left: calc(58% + var(--i) * 6%);
+  animation: zzz-up 1.35s ease-out infinite;
+  animation-delay: calc(1.6s + var(--i) * 0.28s - var(--pop) * 1ms);
+}
+
+.taunt-flight.snooze.from-you i.zee { top: 18%; }
+.taunt-flight.snooze.from-foe i.zee { top: 58%; }
 
 @keyframes die-idle {
   0%, 100% { transform: rotateX(-16deg) rotateY(-28deg); }
@@ -4155,6 +4337,69 @@ button.poke-row {
   }
 }
 
+@keyframes die-dizzy {
+  0% { transform: rotateX(30deg) rotateY(-90deg) rotateZ(20deg) scale(0.4); }
+  45% { transform: rotateX(980deg) rotateY(760deg) rotateZ(-24deg) scale(1.06); }
+  70% { transform: rotateX(760deg) rotateY(420deg) rotateZ(16deg) scale(1); }
+  85% { transform: rotateX(700deg) rotateY(330deg) rotateZ(-14deg); }
+  100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(8deg) scale(1); }
+}
+
+@keyframes die-glide {
+  0% { transform: rotateY(-70deg) rotateZ(-8deg) scale(0.72); }
+  100% { transform: rotateX(360deg) rotateY(360deg) scale(1); }
+}
+
+@keyframes die-slide-you {
+  0% { left: 6%; top: 48%; }
+  64% { left: 54%; top: 6%; }
+  80% { left: 46%; top: 14%; }
+  100% { left: 50%; top: 8%; }
+}
+
+@keyframes die-slide-foe {
+  0% { left: 94%; top: 8%; }
+  64% { left: 46%; top: 60%; }
+  100% { left: 50%; top: 54%; }
+}
+
+@keyframes die-rage {
+  0% { transform: rotateX(16deg) rotateY(-30deg) scale(0.42); }
+  48% { transform: rotateX(700deg) rotateY(360deg) scale(1.16); }
+  60% { transform: rotateX(720deg) rotateY(360deg) rotateZ(-9deg) scale(0.9); }
+  74% { transform: rotateX(720deg) rotateY(360deg) rotateZ(9deg) scale(1.08); }
+  88% { transform: rotateX(720deg) rotateY(360deg) rotateZ(-4deg); }
+  100% { transform: rotateX(720deg) rotateY(360deg) scale(1); }
+}
+
+@keyframes die-doze {
+  0% { transform: rotateX(8deg) rotateY(-16deg) scale(0.55); }
+  76% { transform: rotateX(400deg) rotateY(220deg) scale(1.02); }
+  100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(-7deg) scale(1); }
+}
+
+@keyframes swirl-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes flake-fall {
+  0% { opacity: 0; transform: translateY(-10px) rotate(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(90px) rotate(180deg); }
+}
+
+@keyframes puff-up {
+  0% { opacity: 0; transform: translateY(8px) scale(0.4); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-56px) scale(1.4); }
+}
+
+@keyframes zzz-up {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-70px) scale(1.2); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .taunt-flight i,
   .flight-preview i,
@@ -4183,7 +4428,12 @@ button.poke-row {
   .taunt-flight.blaze i.spark,
   .taunt-flight.lucky i.spark,
   .taunt-flight.smash .die-hit,
-  .taunt-flight.smash i.shard { animation: none; opacity: 1; }
+  .taunt-flight.smash i.shard,
+  .taunt-flight.dizzy i.swirl,
+  .taunt-flight.frost i.flake,
+  .taunt-flight.rage i.puff,
+  .taunt-flight.snooze i.zee,
+  .dizzy .eye { animation: none; opacity: 1; }
   .die-card .die-spin,
   .taunt-flight .die-spin { transform: rotateX(-16deg) rotateY(-24deg); }
 }

@@ -1582,7 +1582,7 @@ function renderShop(): string {
       <p class="tip">Pulsa uno y mira el espectáculo antes de comprarlo.</p>
       <div class="shop-grid">${shopEmotes('gems').filter((emote) => !isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>
       <h2>Dados</h2>
-      <p class="tip">Tristes, con ojos de fuego y más. Pulsa uno y míralo rodar en 3D.</p>
+      <p class="tip">Ocho dados con cara. Pulsa uno y míralo rodar en 3D.</p>
       <div class="shop-grid">${shopEmotes('gems').filter((emote) => isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass

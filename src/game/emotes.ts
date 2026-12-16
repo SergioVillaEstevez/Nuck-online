@@ -9,9 +9,9 @@ export interface Emote {
   flight?: Flight;
 }
 
-export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet' | 'cup' | 'cannon' | 'wheel' | 'storm' | 'weep' | 'blaze' | 'smash' | 'lucky';
+export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet' | 'cup' | 'cannon' | 'wheel' | 'storm' | 'weep' | 'blaze' | 'smash' | 'lucky' | 'dizzy' | 'frost' | 'rage' | 'snooze';
 
-export const DICE_FLIGHTS: readonly Flight[] = ['weep', 'blaze', 'smash', 'lucky'];
+export const DICE_FLIGHTS: readonly Flight[] = ['weep', 'blaze', 'smash', 'lucky', 'dizzy', 'frost', 'rage', 'snooze'];
 
 export function isDieShow(flight?: Flight): boolean {
   return !!flight && DICE_FLIGHTS.includes(flight);
@@ -707,6 +707,73 @@ export const EMOTES: Emote[] = [
       <path d="M32 8l1.2 3.2 3.4.3-2.6 2 .8 3.2L32 15.2 29.2 16.7l.8-3.2-2.6-2 3.4-.3z" fill="#fff" stroke="${ink}" stroke-width="1"/>
     `),
   },
+  {
+    id: 'mareo',
+    name: 'Mareo',
+    shout: 'UFO',
+    blurb: 'Se marea al rodar',
+    shop: 'gems',
+    price: 5,
+    flight: 'dizzy',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="28" r="6" fill="none" stroke="#5b2dff" stroke-width="2.4"/>
+      <circle cx="22" cy="28" r="2" fill="#5b2dff"/>
+      <circle cx="42" cy="28" r="6" fill="none" stroke="#5b2dff" stroke-width="2.4"/>
+      <circle cx="42" cy="28" r="2" fill="#5b2dff"/>
+      <path d="M22 46c2-3 6 3 10-2 4 5 8 1 10-3" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'escarcha',
+    name: 'Escarcha',
+    shout: 'FRÍO',
+    blurb: 'Se congela al caer',
+    shop: 'gems',
+    price: 5,
+    flight: 'frost',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#d7f3ff" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="28" r="3.2" fill="#1a4a6e"/>
+      <circle cx="42" cy="28" r="3.2" fill="#1a4a6e"/>
+      <circle cx="32" cy="44" r="4" fill="none" stroke="#1a4a6e" stroke-width="2.6"/>
+      <path d="M32 10v8M28 14h8M14 16l4 4M50 16l-4 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'furia',
+    name: 'Furia',
+    shout: 'GRR',
+    blurb: 'Echa humo',
+    shop: 'gems',
+    price: 5,
+    flight: 'rage',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
+      <path d="M14 22c6-6 10 0 12 3M38 25c2-3 6-9 12-3" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="22" cy="32" r="3" fill="${ink}"/>
+      <circle cx="42" cy="32" r="3" fill="${ink}"/>
+      <path d="M20 44h24v6c0 4-6 6-12 6s-12-2-12-6z" fill="${ink}"/>
+      <path d="M26 48h12" stroke="#fff" stroke-width="2"/>
+      <circle cx="16" cy="12" r="4" fill="#d7d2cc" stroke="${ink}" stroke-width="1.4"/>
+      <circle cx="48" cy="14" r="3" fill="#d7d2cc" stroke="${ink}" stroke-width="1.3"/>
+    `),
+  },
+  {
+    id: 'siesta',
+    name: 'Siesta',
+    shout: 'ZZZ',
+    blurb: 'Se duerme en la mesa',
+    shop: 'gems',
+    price: 5,
+    flight: 'snooze',
+    svg: icon(`
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#efe6ff" stroke="${ink}" stroke-width="3"/>
+      <path d="M16 30h12M36 30h12" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="46" r="4" fill="none" stroke="${ink}" stroke-width="2.6"/>
+      <path d="M46 12h10l-10 8h10" fill="none" stroke="#5b2dff" stroke-width="2.2" stroke-linejoin="round"/>
+    `),
+  },
 ];
 
 const REPLACED_FLIGHTS: Record<string, string> = {
@@ -797,6 +864,18 @@ function moodFace(kind: Flight): string {
   if (kind === 'smash') {
     return `<span class="mood smash"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="crack"></span><span class="mouth"></span></span>`;
   }
+  if (kind === 'dizzy') {
+    return `<span class="mood dizzy"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
+  }
+  if (kind === 'frost') {
+    return `<span class="mood frost"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span><span class="ice"></span></span>`;
+  }
+  if (kind === 'rage') {
+    return `<span class="mood rage"><span class="brow l"></span><span class="brow r"></span><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
+  }
+  if (kind === 'snooze') {
+    return `<span class="mood snooze"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
+  }
   return `<span class="mood lucky"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></span>`;
 }
 
@@ -820,6 +899,10 @@ function dieExtra(kind: Flight): string {
     const shards = Array.from({ length: 6 }, (_, index) => `<i class="shard" style="--i:${index}"></i>`).join('');
     return `<span class="die-hit"></span>${shards}`;
   }
+  if (kind === 'dizzy') return Array.from({ length: 4 }, (_, index) => `<i class="swirl" style="--i:${index}"></i>`).join('');
+  if (kind === 'frost') return Array.from({ length: 7 }, (_, index) => `<i class="flake" style="--i:${index}"></i>`).join('');
+  if (kind === 'rage') return Array.from({ length: 5 }, (_, index) => `<i class="puff" style="--i:${index}"></i>`).join('');
+  if (kind === 'snooze') return Array.from({ length: 3 }, (_, index) => `<i class="zee" style="--i:${index}">Z</i>`).join('');
   return Array.from({ length: 6 }, (_, index) => `<i class="spark" style="--i:${index}"><svg viewBox="0 0 32 32"><path d="M16 2l2.2 8.2L26 12l-7.8 1.8L16 22l-2.2-8.2L6 12l7.8-1.8z" fill="#ffe14a" stroke="#1a120e" stroke-width="1.6"/></svg></i>`).join('');
 }
 
