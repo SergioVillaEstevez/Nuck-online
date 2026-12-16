@@ -16,7 +16,7 @@ import {
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes, type Emote } from './game/emotes';
+import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -1471,11 +1471,6 @@ function chosenPokes(): string[] {
   return loadout(locker.emotes, locker.ownedEmotes);
 }
 
-function kingEmote(avatar: string, emote: Emote, big = false): string {
-  const shout = big ? `<b>${escapeHtml(emote.shout)}</b>` : '';
-  return `<span class="king-wrap${big ? ' big' : ''}"><span class="king-emote">${dollSvg(avatar)}<i class="king-mood">${emote.svg}</i></span>${shout}</span>`;
-}
-
 function emoteCard(itemId: string): string {
   const emote = emoteById(itemId);
   const owned = emoteOwned(emote.id, locker.ownedEmotes);
@@ -1491,7 +1486,7 @@ function emoteCard(itemId: string): string {
   }
   return `
     <article class="shop-card${worn ? ' on' : ''}">
-      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${kingEmote(player.avatar, emote)}</div>
+      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
       <strong>${escapeHtml(emote.name)}</strong>
       <small>${escapeHtml(emote.blurb || emote.shout)}</small>
       ${button}
@@ -1684,7 +1679,7 @@ function renderProfile(): string {
         : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
       <button type="button" class="poke-row" data-act="emotes" aria-label="Elegir emojis para picar">
         <span>Para picar</span>
-        <span class="poke-faces">${chosenPokes().map((id) => kingEmote(player.avatar, emoteById(id))).join('')}</span>
+        <span class="poke-faces">${chosenPokes().map((id) => emoteById(id).svg).join('')}</span>
       </button>
       <p class="tip">Torneos ganados: ${player.cups}</p>
       <p class="tip">${escapeHtml(note)}</p>
@@ -1700,7 +1695,7 @@ function renderEmotes(): string {
     const mark = chosen.includes(id) ? ' used' : '';
     const lock = owned ? '' : ' locked';
     const tag = owned ? emote.name : 'Tienda';
-    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${kingEmote(player.avatar, emote)}<small>${escapeHtml(tag)}</small></button>`;
+    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${emote.svg}<small>${escapeHtml(tag)}</small></button>`;
   };
   const free = EMOTES.filter((emote) => !emote.shop).map((emote) => cell(emote.id)).join('');
   const bought = EMOTES.filter((emote) => emote.shop).map((emote) => cell(emote.id)).join('');
@@ -1710,9 +1705,9 @@ function renderEmotes(): string {
         <button type="button" class="back-party" data-act="profile">← Perfil</button>
       </div>
       <h2>Para picar</h2>
-      <p class="tip">Elige los 4. Al enviarlos sale tu muñeco en grande y tu rival lo ve al momento.</p>
+      <p class="tip">Elige los 4. Al pulsar uno sale en grande y tu rival lo ve al momento.</p>
       <div class="poke-slots">
-        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${kingEmote(player.avatar, emoteById(id))}</button>`).join('')}
+        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
       </div>
       <h2>De serie</h2>
       <div class="poke-grid">${free}</div>
@@ -2523,13 +2518,13 @@ function tauntPop(side: NuckSide): string {
   const emote = emoteById(liveTaunt.id);
   const age = Math.max(0, Date.now() - liveTaunt.at);
   if (age > TAUNT_MS) return '';
-  return `<div class="taunt-pop" style="--pop:${age}">${kingEmote(liveTaunt.avatar, emote, true)}</div>`;
+  return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
 }
 
 function pokeTray(): string {
   return `<div class="poke-tray">${chosenPokes().map((id) => {
     const emote = emoteById(id);
-    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${kingEmote(player.avatar, emote)}</button>`;
+    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
   }).join('')}</div>`;
 }
 

@@ -16,18 +16,22 @@ function icon(body: string, motion = ''): string {
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
 }
 
+const ink = '#1a120e';
+
 export const EMOTES: Emote[] = [
   {
     id: 'jaja',
     name: 'Jajaja',
     shout: 'JAJA',
     svg: icon(`
-      <circle cx="32" cy="34" r="22" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <path d="M17 30c2.4-6 8-6 10 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M37 30c2.4-6 8-6 10 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M20 39c2 11 22 11 24 0v-1H20z" fill="#1a120e"/>
-      <path d="M24 42c2.2 5 13.6 5 16 0" fill="#ff5a7a"/>
-      <ellipse cx="49" cy="44" rx="3" ry="5" fill="#7ecbff" stroke="#1a120e" stroke-width="1.6"/>
+      <path d="M18 20c2-10 8-12 14-4 6-8 12-6 14 4l4 6H14z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="18" cy="18" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="2"/>
+      <circle cx="46" cy="18" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="2"/>
+      <circle cx="32" cy="38" r="20" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <path d="M18 36c2-6 7-6 9 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 36c2-6 7-6 9 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M20 44c2 10 22 10 24 0H20z" fill="${ink}"/>
+      <path d="M24 46c2 4 14 4 16 0" fill="#ff5a7a"/>
     `),
   },
   {
@@ -35,11 +39,11 @@ export const EMOTES: Emote[] = [
     name: 'Quemado',
     shout: 'FUEGO',
     svg: icon(`
-      <path d="M32 3c3.2 7.2.6 9.4 5.4 15-5.2-2.4-2.6 4.2-5.4 4.2s-.2-6.6-5.4-4.2C31.4 12.4 28.8 10.2 32 3z" fill="#ff5a1f" stroke="#1a120e" stroke-width="2.4" stroke-linejoin="round"/>
-      <circle cx="32" cy="38" r="19" fill="#ffb703" stroke="#1a120e" stroke-width="3"/>
-      <path d="M22 36c1.4-3 4.2-3 5.4 0" fill="none" stroke="#1a120e" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M36 36c1.4-3 4.2-3 5.4 0" fill="none" stroke="#1a120e" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M24 46c2.4 4 6 5 8 2" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <path d="M32 2c5 12 1 16 9 24 7 8 11 14 11 22a20 20 0 0 1-40 0c0-8 4-14 11-22 8-8 4-12 9-24z" fill="#ff5a1f" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M32 24c3 7 1 10 5 15 3 4 5 7 5 12a10 10 0 0 1-20 0c0-5 2-8 5-12 4-5 2-8 5-15z" fill="#ffe14a" stroke="${ink}" stroke-width="2.2"/>
+      <circle cx="27" cy="42" r="2.2" fill="${ink}"/>
+      <circle cx="37" cy="42" r="2.2" fill="${ink}"/>
+      <path d="M27 50c2 3 8 3 10 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
     `),
   },
   {
@@ -47,12 +51,12 @@ export const EMOTES: Emote[] = [
     name: 'Lengua',
     shout: 'BLEH',
     svg: icon(`
-      <circle cx="32" cy="30" r="21" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="23" cy="27" r="2.6" fill="#1a120e"/>
-      <circle cx="41" cy="27" r="2.6" fill="#1a120e"/>
-      <path d="M20 36h24v5c0 1.4-3 3-12 3s-12-1.6-12-3z" fill="#1a120e"/>
-      <ellipse cx="32" cy="48" rx="7" ry="10" fill="#ff4d8d" stroke="#1a120e" stroke-width="2.6"/>
-      <path d="M32 40v16" stroke="#d42568" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32" cy="28" r="20" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="24" cy="26" r="2.6" fill="${ink}"/>
+      <circle cx="40" cy="26" r="2.6" fill="${ink}"/>
+      <path d="M20 34h24v4c0 2-4 3-12 3s-12-1-12-3z" fill="${ink}"/>
+      <path d="M26 40h12c2 0 4 8 4 14 0 4-3 6-6 6s-6-2-6-6c0-6 2-14-4-14z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M32 42v16" stroke="#d42568" stroke-width="2" stroke-linecap="round"/>
     `),
   },
   {
@@ -60,9 +64,9 @@ export const EMOTES: Emote[] = [
     name: 'Aplauso',
     shout: 'CLAP',
     svg: icon(`
-      <path d="M30 18v8M34 14v10M26 22l-4-6" fill="none" stroke="#ffe14a" stroke-width="3" stroke-linecap="round"/>
-      <path d="M8 38c1-9 10-14 16-6l3 5V26c0-5 7-7 10-2l2 7 5-7c2-4 8-3 8 2v14c0 11-10 18-24 18S7 50 8 38z" fill="#ffd0a8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M18 34v8M24 31v12M31 30v12" fill="none" stroke="#1a120e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M8 34c2-12 14-16 18-4l2 6V22c0-6 8-8 11-2l3 8 6-8c3-5 10-3 10 3v16c0 14-12 22-28 20S6 50 8 34z" fill="#ffd0a8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M18 32v10M26 30v14M34 30v12" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M14 16l6 6M50 14l-6 6M32 8v8" stroke="#ffe14a" stroke-width="3" stroke-linecap="round"/>
     `),
   },
   {
@@ -70,12 +74,11 @@ export const EMOTES: Emote[] = [
     name: 'Llorón',
     shout: 'LLORA',
     svg: icon(`
-      <circle cx="32" cy="32" r="22" fill="#d7f0ff" stroke="#1a120e" stroke-width="3"/>
-      <path d="M17 27c3-5 9-5 11 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M36 27c3-5 9-5 11 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M22 44c3 5 17 5 20 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M20 31c1 14 5 18 5 18" fill="none" stroke="#2f9bff" stroke-width="4" stroke-linecap="round"/>
-      <path d="M44 31c-1 14-5 18-5 18" fill="none" stroke="#2f9bff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M12 32a12 12 0 0 1 10-16 14 14 0 0 1 24-2 10 10 0 0 1 10 18z" fill="#d7f0ff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M22 26c2-4 6-4 7 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M36 26c2-4 6-4 7 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M26 34c2 3 10 3 12 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M20 40c1 10 2 16 2 16M32 42c1 12 2 16 2 16M44 40c1 10 2 16 2 16" fill="none" stroke="#2f9bff" stroke-width="4" stroke-linecap="round"/>
     `),
   },
   {
@@ -83,11 +86,10 @@ export const EMOTES: Emote[] = [
     name: 'Siesta',
     shout: 'ZZZ',
     svg: icon(`
-      <circle cx="28" cy="38" r="20" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <path d="M16 36h10M32 36h10" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M20 46c3 3 10 3 14 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M46 28h10l-8 8h10" fill="none" stroke="#7ecbff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-      <path d="M50 12h8l-6 6h8" fill="none" stroke="#7ecbff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M42 6A24 24 0 1 0 42 54 18 18 0 1 1 42 6z" fill="#ffe9a8" stroke="${ink}" stroke-width="3"/>
+      <path d="M18 32h10" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M18 42c3 3 8 3 10 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M46 16h12l-10 8h12" fill="none" stroke="#7ecbff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     `),
   },
   {
@@ -95,11 +97,11 @@ export const EMOTES: Emote[] = [
     name: 'Gafas',
     shout: 'FRÍO',
     svg: icon(`
-      <circle cx="32" cy="36" r="22" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <rect x="13" y="30" width="16" height="11" rx="3" fill="#1a120e"/>
-      <rect x="35" y="30" width="16" height="11" rx="3" fill="#1a120e"/>
-      <path d="M29 35h6M12 34H8M52 34h4" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M24 50c2.6 3 13.4 3 16 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="22" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <rect x="10" y="28" width="18" height="14" rx="4" fill="${ink}"/>
+      <rect x="36" y="28" width="18" height="14" rx="4" fill="${ink}"/>
+      <path d="M28 34h8M10 34H6M54 34h4" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M22 50c3 4 17 4 20 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
     `),
   },
   {
@@ -107,10 +109,10 @@ export const EMOTES: Emote[] = [
     name: 'Beso',
     shout: 'MUACK',
     svg: icon(`
-      <circle cx="26" cy="38" r="18" fill="#ffd0e6" stroke="#1a120e" stroke-width="3"/>
-      <path d="M18 34c1.2-3 4-3 5 0" fill="none" stroke="#1a120e" stroke-width="2.6" stroke-linecap="round"/>
-      <ellipse cx="30" cy="44" rx="5" ry="3.4" fill="#ff4d8d" stroke="#1a120e" stroke-width="2"/>
-      <path d="M48 14c-2.6 0-4.4 1.8-5.2 3.6C42 15.8 40.2 14 37.6 14 34.6 14 33 16.4 33 19.2 33 24 43 30 43 30s10-6 10-10.8c0-2.8-1.6-5.2-5-5.2z" fill="#ff2d95" stroke="#1a120e" stroke-width="2"/>
+      <path d="M32 58C10 40 6 24 14 16c6-6 14-2 18 6 4-8 12-12 18-6 8 8 4 24-18 42z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M24 30c2-4 6-4 8 0M40 26c2-3 5-3 6 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="32" cy="40" rx="7" ry="5" fill="#ff2d95" stroke="${ink}" stroke-width="2"/>
+      <path d="M50 10c-2 0-3.2 1.4-3.8 2.6-.6-1.2-2-2.6-3.8-2.6-2.2 0-3.6 1.6-3.6 3.6 0 3.2 7.4 7.4 7.4 7.4s7.4-4.2 7.4-7.4c0-2-1.4-3.6-3.6-3.6z" fill="#ff2d95" stroke="${ink}" stroke-width="1.6"/>
     `),
   },
   {
@@ -118,13 +120,14 @@ export const EMOTES: Emote[] = [
     name: 'Bomba',
     shout: 'BOOM',
     svg: icon(`
-      <path d="M8 16l7 4M56 16l-7 4M6 36h8M50 36h8M12 54l6-5M52 54l-6-5" stroke="#ff5a1f" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="32" cy="34" r="18" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="24" cy="31" r="5" fill="#fff" stroke="#1a120e" stroke-width="2"/>
-      <circle cx="40" cy="31" r="5" fill="#fff" stroke="#1a120e" stroke-width="2"/>
-      <circle cx="25" cy="32" r="2" fill="#1a120e"/>
-      <circle cx="41" cy="32" r="2" fill="#1a120e"/>
-      <ellipse cx="32" cy="44" rx="7" ry="4" fill="#1a120e"/>
+      <rect x="30" y="6" width="6" height="10" rx="2" fill="#8a5a12" stroke="${ink}" stroke-width="2"/>
+      <circle cx="42" cy="8" r="4" fill="#ff5a1f" stroke="${ink}" stroke-width="2"/>
+      <circle cx="32" cy="38" r="20" fill="#2a241c" stroke="${ink}" stroke-width="3"/>
+      <circle cx="24" cy="34" r="4.2" fill="#fff"/>
+      <circle cx="40" cy="34" r="4.2" fill="#fff"/>
+      <circle cx="25" cy="35" r="2" fill="${ink}"/>
+      <circle cx="41" cy="35" r="2" fill="${ink}"/>
+      <path d="M23 46c3 4 15 4 18 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
     `),
   },
   {
@@ -132,14 +135,15 @@ export const EMOTES: Emote[] = [
     name: 'Corona',
     shout: 'REY',
     svg: icon(`
-      <path d="M12 30l7-14 6 9 7-14 7 14 6-9 7 14v4H12z" fill="#ffe14a" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <circle cx="20" cy="16" r="2" fill="#ff4d8d"/>
-      <circle cx="32" cy="11" r="2" fill="#7ecbff"/>
-      <circle cx="44" cy="16" r="2" fill="#ff4d8d"/>
-      <circle cx="32" cy="44" r="14" fill="#ffb703" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="27" cy="42" r="1.8" fill="#1a120e"/>
-      <circle cx="37" cy="42" r="1.8" fill="#1a120e"/>
-      <path d="M26 50h12" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <path d="M6 30l9-18 8 12 9-18 9 18 8-12 9 18v6H6z" fill="#ffe14a" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="15" cy="14" r="2.4" fill="#ff4d8d"/>
+      <circle cx="32" cy="8" r="2.4" fill="#7ecbff"/>
+      <circle cx="49" cy="14" r="2.4" fill="#ff4d8d"/>
+      <path d="M6 36h52v8H6z" fill="#ffb703" stroke="${ink}" stroke-width="3"/>
+      <circle cx="32" cy="54" r="8" fill="#ffd0a8" stroke="${ink}" stroke-width="2.4"/>
+      <circle cx="29" cy="53" r="1.3" fill="${ink}"/>
+      <circle cx="35" cy="53" r="1.3" fill="${ink}"/>
+      <path d="M29 58h6" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>
     `),
   },
   {
@@ -147,12 +151,14 @@ export const EMOTES: Emote[] = [
     name: 'Tomate',
     shout: 'TOMA',
     svg: icon(`
-      <circle cx="46" cy="50" r="5" fill="#e23b3b" stroke="#1a120e" stroke-width="2"/>
-      <circle cx="14" cy="48" r="3.5" fill="#e23b3b" stroke="#1a120e" stroke-width="2"/>
-      <circle cx="32" cy="36" r="20" fill="#ef3d3d" stroke="#1a120e" stroke-width="3"/>
-      <path d="M32 14c-1 6 2 8 0 12M24 16c3 5 7 6 4 12M40 16c-3 5-7 6-4 12" fill="none" stroke="#2ebd6a" stroke-width="3" stroke-linecap="round"/>
-      <path d="M22 34l5 2M42 34l-5 2" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M24 46c2.6 4 13 4 16 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="20" fill="#ef3d3d" stroke="${ink}" stroke-width="3"/>
+      <path d="M32 12c-2 7 2 9 0 14M20 16c5 5 10 6 7 14M44 16c-5 5-10 6-7 14" fill="none" stroke="#2ebd6a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M18 32l8 4M46 32l-8 4" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="25" cy="38" r="2.2" fill="${ink}"/>
+      <circle cx="39" cy="38" r="2.2" fill="${ink}"/>
+      <path d="M24 48h16" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="52" cy="50" r="5" fill="#ef3d3d" stroke="${ink}" stroke-width="2"/>
+      <circle cx="10" cy="48" r="3.5" fill="#ef3d3d" stroke="${ink}" stroke-width="2"/>
     `),
   },
   {
@@ -160,12 +166,228 @@ export const EMOTES: Emote[] = [
     name: 'Ojos',
     shout: '¿EH?',
     svg: icon(`
-      <circle cx="32" cy="34" r="22" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <ellipse cx="22" cy="32" rx="7" ry="6" fill="#fff" stroke="#1a120e" stroke-width="2.2"/>
-      <ellipse cx="42" cy="32" rx="7" ry="6" fill="#fff" stroke="#1a120e" stroke-width="2.2"/>
-      <circle cx="22" cy="29" r="2.3" fill="#1a120e"/>
-      <circle cx="42" cy="29" r="2.3" fill="#1a120e"/>
-      <path d="M24 48h16" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="18" cy="32" rx="15" ry="18" fill="#fff" stroke="${ink}" stroke-width="3"/>
+      <ellipse cx="46" cy="32" rx="15" ry="18" fill="#fff" stroke="${ink}" stroke-width="3"/>
+      <circle cx="20" cy="34" r="6" fill="${ink}"/>
+      <circle cx="44" cy="34" r="6" fill="${ink}"/>
+      <circle cx="22" cy="31" r="2" fill="#fff"/>
+      <circle cx="46" cy="31" r="2" fill="#fff"/>
+    `),
+  },
+  {
+    id: 'rabia',
+    name: 'Rabia',
+    shout: 'GRRR',
+    svg: icon(`
+      <circle cx="32" cy="36" r="22" fill="#ff3b30" stroke="${ink}" stroke-width="3"/>
+      <path d="M14 28l12 5M50 28L38 33" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="24" cy="36" r="2.6" fill="${ink}"/>
+      <circle cx="40" cy="36" r="2.6" fill="${ink}"/>
+      <path d="M20 48h7l-2 5h-4zM33 48h7l-2 5h-4zM27 48h6l-1 5h-4z" fill="#fff" stroke="${ink}" stroke-width="1.4"/>
+      <path d="M16 12c3-8 5-6 4 2M44 12c3-8 5-6 4 2" fill="none" stroke="#ffd23a" stroke-width="3" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'guino',
+    name: 'Guiño',
+    shout: 'GUIÑO',
+    svg: icon(`
+      <circle cx="32" cy="34" r="22" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <path d="M14 32c4-7 10-7 12 0" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="44" cy="32" r="3" fill="${ink}"/>
+      <path d="M20 46c4 6 20 4 26-2" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 44c4 2 8 0 10-3" fill="none" stroke="#ff4d8d" stroke-width="3" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'calaca',
+    name: 'Calaca',
+    shout: 'JEJE',
+    svg: icon(`
+      <circle cx="32" cy="28" r="18" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <ellipse cx="24" cy="28" rx="5" ry="6.5" fill="${ink}"/>
+      <ellipse cx="40" cy="28" rx="5" ry="6.5" fill="${ink}"/>
+      <path d="M28 38h8l-2 4h-4z" fill="${ink}"/>
+      <path d="M16 46h32v8c0 5-7 8-16 8s-16-3-16-8z" fill="#fff6e8" stroke="${ink}" stroke-width="3"/>
+      <path d="M20 50h4M28 50h4M36 50h4M24 56h4M32 56h4" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'estrella',
+    name: 'Estrella',
+    shout: 'TOP',
+    svg: icon(`
+      <path d="M32 4l7.2 16.2L56 22l-13 11.2L46.4 50 32 41.2 17.6 50 21 33.2 8 22l16.8-1.8z" fill="#ffe14a" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="26" cy="28" r="2.2" fill="${ink}"/>
+      <circle cx="38" cy="28" r="2.2" fill="${ink}"/>
+      <path d="M26 36c2 3 10 3 12 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'rayo',
+    name: 'Rayo',
+    shout: 'ZAS',
+    svg: icon(`
+      <path d="M38 2L12 36h16L22 62l30-38H34z" fill="#ffe14a" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="30" cy="34" r="2" fill="${ink}"/>
+      <circle cx="40" cy="32" r="2" fill="${ink}"/>
+      <path d="M30 42c2 2 8 2 10 0" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'hielo',
+    name: 'Hielo',
+    shout: 'BRR',
+    svg: icon(`
+      <rect x="12" y="14" width="40" height="40" rx="8" fill="#bfe9ff" stroke="${ink}" stroke-width="3"/>
+      <path d="M12 28h40M12 40h40M26 14v40M40 14v40" stroke="#fff" stroke-width="2.2"/>
+      <path d="M22 32c2-4 6-4 7 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M35 32c2-4 6-4 7 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M26 46c2 2 10 1 14-2" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'caca',
+    name: 'Caca',
+    shout: 'PUAG',
+    svg: icon(`
+      <ellipse cx="32" cy="54" rx="18" ry="6" fill="#8a5a12" stroke="${ink}" stroke-width="3"/>
+      <ellipse cx="32" cy="44" rx="14" ry="9" fill="#c4842a" stroke="${ink}" stroke-width="3"/>
+      <ellipse cx="32" cy="32" rx="11" ry="8" fill="#c4842a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="32" cy="20" r="8" fill="#c4842a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="29" cy="19" r="1.5" fill="${ink}"/>
+      <circle cx="35" cy="19" r="1.5" fill="${ink}"/>
+      <path d="M29 23c1.4 1.6 4.6 1.6 6 0" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'arriba',
+    name: 'Arriba',
+    shout: 'BIEN',
+    svg: icon(`
+      <circle cx="32" cy="34" r="24" fill="#2ebd6a" stroke="${ink}" stroke-width="3"/>
+      <path d="M30 48V30c0-5 8-7 10-2l2 8h6c4 0 5 4 4 8l-3 10c-1 3-4 4-7 4H30z" fill="#ffd0a8" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M30 36h-8c-3 0-4 2-4 5v6c0 3 1 5 4 5h8" fill="#ffd0a8" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+    `),
+  },
+  {
+    id: 'abajo',
+    name: 'Abajo',
+    shout: 'MAL',
+    svg: icon(`
+      <circle cx="32" cy="34" r="24" fill="#ff4d6a" stroke="${ink}" stroke-width="3"/>
+      <path d="M20 16h18c3 0 5 2 5 5v8H20z" fill="#ffd0a8" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M24 29h10v14c0 6-10 8-12 2l-4-8c-2-4 0-8 6-8z" fill="#ffd0a8" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+    `),
+  },
+  {
+    id: 'pensar',
+    name: 'Pensar',
+    shout: 'HMM',
+    svg: icon(`
+      <circle cx="28" cy="30" r="18" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="26" r="2.2" fill="${ink}"/>
+      <circle cx="32" cy="24" r="2.2" fill="${ink}"/>
+      <path d="M20 36c2 2 8 2 10 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M34 40c8 2 12 10 8 16" fill="#ffd0a8" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="48" cy="16" r="4" fill="none" stroke="${ink}" stroke-width="2.4"/>
+      <circle cx="56" cy="8" r="2.4" fill="none" stroke="${ink}" stroke-width="2"/>
+    `),
+  },
+  {
+    id: 'grito',
+    name: 'Grito',
+    shout: 'AHH',
+    svg: icon(`
+      <ellipse cx="32" cy="34" rx="18" ry="26" fill="#f3d2b3" stroke="${ink}" stroke-width="3"/>
+      <ellipse cx="24" cy="28" rx="4" ry="7" fill="${ink}"/>
+      <ellipse cx="40" cy="28" rx="4" ry="7" fill="${ink}"/>
+      <ellipse cx="32" cy="46" rx="7" ry="10" fill="${ink}"/>
+      <ellipse cx="32" cy="48" rx="3" ry="4" fill="#ff5a7a"/>
+    `),
+  },
+  {
+    id: 'buu',
+    name: 'Buu',
+    shout: 'BUU',
+    svg: icon(`
+      <path d="M10 36C10 18 18 8 32 8s22 10 22 28v18l-7-7-7 7-7-7-7 7-7-7-9 7z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="24" cy="32" r="3.2" fill="${ink}"/>
+      <circle cx="40" cy="32" r="3.2" fill="${ink}"/>
+      <ellipse cx="32" cy="44" rx="5" ry="7" fill="${ink}"/>
+    `),
+  },
+  {
+    id: 'ninja',
+    name: 'Ninja',
+    shout: 'SHH',
+    svg: icon(`
+      <circle cx="32" cy="36" r="22" fill="#2c261f" stroke="${ink}" stroke-width="3"/>
+      <path d="M8 30h48v14H8z" fill="${ink}"/>
+      <path d="M22 37h6M36 37h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M16 16h32l-6 10H22z" fill="#e23b3b" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="32" cy="20" r="2" fill="#ffe14a"/>
+    `),
+  },
+  {
+    id: 'pirata',
+    name: 'Pirata',
+    shout: 'ARR',
+    svg: icon(`
+      <circle cx="32" cy="38" r="20" fill="#ffd0a8" stroke="${ink}" stroke-width="3"/>
+      <path d="M10 30c8-16 36-16 44 0v8H10z" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
+      <path d="M18 36h16l-3 10H21z" fill="${ink}"/>
+      <circle cx="44" cy="40" r="2.4" fill="${ink}"/>
+      <path d="M22 52c3 3 17 3 20 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="48" cy="54" r="3.2" fill="#ffe14a" stroke="${ink}" stroke-width="1.6"/>
+    `),
+  },
+  {
+    id: 'diablo',
+    name: 'Diablo',
+    shout: 'MALO',
+    svg: icon(`
+      <circle cx="32" cy="38" r="20" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
+      <path d="M14 24l8 12 4-10M50 24l-8 12-4-10" fill="${ink}"/>
+      <circle cx="24" cy="38" r="2.6" fill="#ffe14a"/>
+      <circle cx="40" cy="38" r="2.6" fill="#ffe14a"/>
+      <path d="M22 48c3 5 17 5 20 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M28 50c1.2 5 6.8 5 8 0" fill="${ink}"/>
+    `),
+  },
+  {
+    id: 'fiesta',
+    name: 'Fiesta',
+    shout: 'YEAH',
+    svg: icon(`
+      <path d="M12 54l14-36 18 7L28 58z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M18 46l12-5M20 38l12-5" stroke="#ffe14a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="44" cy="16" r="4" fill="#ffe14a" stroke="${ink}" stroke-width="2"/>
+      <circle cx="54" cy="24" r="3" fill="#7ecbff" stroke="${ink}" stroke-width="2"/>
+      <circle cx="50" cy="8" r="2.6" fill="#2ebd6a" stroke="${ink}" stroke-width="2"/>
+      <path d="M34 20l8-8M40 28l10-4" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'palma',
+    name: 'Palma',
+    shout: 'UFF',
+    svg: icon(`
+      <circle cx="30" cy="36" r="20" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <path d="M18 24c2 10 8 16 16 16 2 8 12 12 18 6 2 8-4 16-14 16-14 0-24-10-20-38z" fill="#ffd0a8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M22 22v12M30 18v14M38 22v12" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+    `),
+  },
+  {
+    id: 'chile',
+    name: 'Chile',
+    shout: 'UF',
+    svg: icon(`
+      <path d="M36 10c10 2 12 10 8 16 12 4 14 20 4 30-8 10-20 10-26 2-8-12-4-28 4-36 2-8 6-14 10-12z" fill="#e23b3b" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M36 10c2-8 10-8 10 0" fill="none" stroke="#2ebd6a" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="30" cy="34" r="2.2" fill="${ink}"/>
+      <path d="M36 32c3 2 3 5 0 6" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="22" cy="28" rx="2.2" ry="3.4" fill="#7ecbff" stroke="${ink}" stroke-width="1.4"/>
     `),
   },
   {
@@ -176,13 +398,13 @@ export const EMOTES: Emote[] = [
     shop: 'coins',
     price: 40,
     svg: icon(`
-      <path d="M18 22c3-8 8-8 11-1M46 22c-3-8-8-8-11-1" fill="#2ebd6a" stroke="#1a120e" stroke-width="2.4" stroke-linejoin="round"/>
-      <circle cx="32" cy="36" r="20" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="23" cy="34" r="2.4" fill="#1a120e"/>
-      <circle cx="41" cy="34" r="2.4" fill="#1a120e"/>
-      <circle cx="32" cy="40" r="4.2" fill="#ff4d8d" stroke="#1a120e" stroke-width="2"/>
-      <path d="M20 46c4 6 20 6 24 0" fill="#1a120e"/>
-      <path d="M24 46c2 3 14 3 16 0" fill="#fff"/>
+      <path d="M14 24c4-12 10-12 14 0M50 24c-4-12-10-12-14 0" fill="#2ebd6a" stroke="${ink}" stroke-width="2.6"/>
+      <circle cx="32" cy="38" r="20" fill="#fff" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="36" r="4" fill="#5b2dff" stroke="${ink}" stroke-width="2"/>
+      <circle cx="42" cy="36" r="4" fill="#5b2dff" stroke="${ink}" stroke-width="2"/>
+      <circle cx="32" cy="44" r="5" fill="#ff4d8d" stroke="${ink}" stroke-width="2"/>
+      <path d="M18 50c5 8 23 8 28 0" fill="${ink}"/>
+      <path d="M22 50c3 4 17 4 20 0" fill="#fff"/>
     `),
   },
   {
@@ -193,11 +415,11 @@ export const EMOTES: Emote[] = [
     shop: 'coins',
     price: 50,
     svg: icon(`
-      <circle cx="32" cy="34" r="22" fill="#ffe9a8" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="22" cy="32" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2.2"/>
-      <circle cx="42" cy="32" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2.2"/>
-      <path d="M22 29v6M42 29v6" stroke="#1a120e" stroke-width="2" stroke-linecap="round"/>
-      <path d="M22 46c3 5 17 5 20 0" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="22" fill="#ffe9a8" stroke="${ink}" stroke-width="3"/>
+      <circle cx="22" cy="34" r="7" fill="#ffd23a" stroke="${ink}" stroke-width="2.4"/>
+      <circle cx="42" cy="34" r="7" fill="#ffd23a" stroke="${ink}" stroke-width="2.4"/>
+      <path d="M22 30v8M19 34h6M42 30v8M39 34h6" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 48c3 5 17 5 20 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
     `),
   },
   {
@@ -208,13 +430,13 @@ export const EMOTES: Emote[] = [
     shop: 'coins',
     price: 55,
     svg: icon(`
-      <path d="M32 4l13 18H19z" fill="#5b2dff" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M14 22h36v6H14z" fill="#5b2dff" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="32" cy="44" r="15" fill="#ffe14a" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="26" cy="42" r="2" fill="#1a120e"/>
-      <circle cx="38" cy="42" r="2" fill="#1a120e"/>
-      <path d="M26 50h12" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M48 12l2 3 3 .4-2.4 2 .8 3.2L48 19l-3.4 1.6.8-3.2L43 15.4 46 15z" fill="#ffe14a" stroke="#1a120e" stroke-width="1"/>
+      <path d="M32 2l16 22H16z" fill="#5b2dff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M10 24h44v8H10z" fill="#5b2dff" stroke="${ink}" stroke-width="3"/>
+      <circle cx="32" cy="46" r="14" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <circle cx="26" cy="44" r="2" fill="${ink}"/>
+      <circle cx="38" cy="44" r="2" fill="${ink}"/>
+      <path d="M26 52h12" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M50 8l2 4 4 .4-3 2.6 1 4L50 17l-4 2 1-4-3-2.6 4-.4z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
     `),
   },
   {
@@ -225,12 +447,12 @@ export const EMOTES: Emote[] = [
     shop: 'coins',
     price: 45,
     svg: icon(`
-      <circle cx="32" cy="30" r="20" fill="#3ecf6e" stroke="#1a120e" stroke-width="3"/>
-      <path d="M18 26l7 3M46 26l-7 3" fill="none" stroke="#1a120e" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="24" cy="30" r="2.2" fill="#1a120e"/>
-      <circle cx="40" cy="30" r="2.2" fill="#1a120e"/>
-      <path d="M16 38h32l-4 16H20z" fill="#fffdf8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M20 44l4 7 4-7 4 7 4-7 4 7 4-7" fill="none" stroke="#1a120e" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="32" cy="28" r="18" fill="#3ecf6e" stroke="${ink}" stroke-width="3"/>
+      <path d="M16 24l8 4M48 24l-8 4" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="24" cy="28" r="2.2" fill="${ink}"/>
+      <circle cx="40" cy="28" r="2.2" fill="${ink}"/>
+      <path d="M14 36h36l-6 20H20z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M20 44l4 8 4-8 4 8 4-8 4 8 4-8" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
     `),
   },
   {
@@ -242,7 +464,7 @@ export const EMOTES: Emote[] = [
     price: 3,
     flight: 'hearts',
     svg: icon(`
-      <path d="M32 54C14 40 8 30 8 22a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 8-6 18-20 32z" fill="#ff2d95" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M32 54C14 40 8 30 8 22a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 8-6 18-20 32z" fill="#ff2d95" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
     `),
   },
   {
@@ -254,8 +476,8 @@ export const EMOTES: Emote[] = [
     price: 3,
     flight: 'cloths',
     svg: icon(`
-      <path d="M4 26c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#fffdf8" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M30 16c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#ff8ab5" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M4 26c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M30 16c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#ff8ab5" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
     `),
   },
   {
@@ -267,8 +489,8 @@ export const EMOTES: Emote[] = [
     price: 4,
     flight: 'kisses',
     svg: icon(`
-      <path d="M14 34c3-12 14-12 14 0 0-12 11-12 14 0-3 12-14 16-14 16s-11-4-14-16z" fill="#ff4d8d" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M46 14c-2 0-3.4 1.4-4 2.8-.6-1.4-2-2.8-4-2.8-2.4 0-4 1.8-4 4 0 3.6 8 8 8 8s8-4.4 8-8c0-2.2-1.6-4-4-4z" fill="#ff2d95" stroke="#1a120e" stroke-width="1.6"/>
+      <path d="M14 34c3-12 14-12 14 0 0-12 11-12 14 0-3 12-14 16-14 16s-11-4-14-16z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M46 14c-2 0-3.4 1.4-4 2.8-.6-1.4-2-2.8-4-2.8-2.4 0-4 1.8-4 4 0 3.6 8 8 8 8s8-4.4 8-8c0-2.2-1.6-4-4-4z" fill="#ff2d95" stroke="${ink}" stroke-width="1.6"/>
     `),
   },
   {
@@ -282,8 +504,8 @@ export const EMOTES: Emote[] = [
     svg: icon(`
       <path d="M32 58V34" stroke="#2ebd6a" stroke-width="4" stroke-linecap="round"/>
       <path d="M32 44c-8 2-12-4-8-8" fill="none" stroke="#2ebd6a" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="32" cy="24" r="12" fill="#e23b3b" stroke="#1a120e" stroke-width="3"/>
-      <circle cx="32" cy="24" r="5" fill="#ff8aa0" stroke="#1a120e" stroke-width="2"/>
+      <circle cx="32" cy="24" r="12" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
+      <circle cx="32" cy="24" r="5" fill="#ff8aa0" stroke="${ink}" stroke-width="2"/>
     `),
   },
 ];

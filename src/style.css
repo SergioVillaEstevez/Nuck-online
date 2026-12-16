@@ -3035,51 +3035,9 @@ button.poke-row {
 
 .poke-faces { display: flex; gap: 4px; }
 
-.king-wrap { display: grid; justify-items: center; }
+.poke-faces .emote { width: 34px; height: 34px; display: block; }
 
-.king-emote {
-  position: relative;
-  display: block;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 50%;
-  border: 3px solid #1a120e;
-  background: radial-gradient(circle at 50% 16%, #fffdf8 0%, #ffe7b0 48%, #f0b429 100%);
-  box-shadow: 0 0 0 2px #ffd23a, 3px 3px 0 #1a120e;
-}
-
-.king-emote .doll {
-  position: absolute;
-  left: 50%;
-  top: 6%;
-  width: 148%;
-  height: auto;
-  transform: translateX(-50%);
-}
-
-.king-mood {
-  position: absolute;
-  right: -2%;
-  bottom: -2%;
-  width: 48%;
-  height: 48%;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 2px solid #1a120e;
-  background: #fffdf8;
-}
-
-.king-mood .emote { width: 86%; height: 86%; display: block; }
-
-.poke-faces .king-emote { width: 34px; height: 34px; box-shadow: 0 0 0 2px #ffd23a, 2px 2px 0 #1a120e; }
-
-.poke-slots .king-emote { width: 52px; height: 52px; }
-
-.poke-grid .king-emote { width: 48px; height: 48px; margin: 0 auto; }
-
-.poke-tray .king-emote { width: 44px; height: 44px; }
+.poke-grid .emote { width: 44px; height: 44px; display: block; }
 
 .poke-slots {
   display: flex;
@@ -3207,15 +3165,16 @@ button.poke-row {
 }
 
 .poke-tray button {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   min-height: 0;
-  padding: 0;
-  border: 0;
+  padding: 2px;
   border-radius: 50%;
-  background: transparent;
-  box-shadow: none;
+  background: #fff6e8;
+  box-shadow: 0 0 0 2px #ffd23a, 3px 3px 0 #1a120e;
 }
+
+.poke-tray .emote { width: 44px; height: 44px; display: block; margin: auto; }
 
 .taunt-pop {
   position: absolute;
@@ -3229,19 +3188,16 @@ button.poke-row {
   pointer-events: none;
 }
 
-.taunt-pop .king-emote {
+.taunt-pop .emote {
   width: 112px;
   height: 112px;
-  border-width: 4px;
-  box-shadow: 0 0 0 4px #ffd23a, 0 0 0 8px #1a120e, 5px 6px 0 #1a120e;
+  filter: drop-shadow(4px 5px 0 #1a120e);
   animation: king-pop 2.4s cubic-bezier(.16, .84, .32, 1) both;
   animation-delay: calc(var(--pop) * -1ms);
 }
 
-.taunt-pop .king-mood { width: 42%; height: 42%; }
-
-.king-wrap.big b {
-  margin-top: 4px;
+.taunt-pop b {
+  margin-top: -2px;
   font-family: Bungee, sans-serif;
   font-weight: 400;
   font-size: 16px;
@@ -3250,20 +3206,6 @@ button.poke-row {
   text-shadow: 2px 2px 0 #1a120e;
   animation: king-pop 2.4s cubic-bezier(.16, .84, .32, 1) both;
   animation-delay: calc(var(--pop) * -1ms);
-}
-
-.emote-stage .king-emote {
-  width: 62px;
-  height: 62px;
-  z-index: 1;
-}
-
-.king-mood .emote,
-.emote-stage .king-mood .emote,
-.flight-preview .king-mood .emote {
-  position: static;
-  width: 86%;
-  height: 86%;
 }
 
 @keyframes king-pop {
@@ -3414,7 +3356,9 @@ button.poke-row {
 @media (prefers-reduced-motion: reduce) {
   .taunt-flight i,
   .flight-preview i,
-  .taunt-flight > b { animation: none; opacity: 1; }
+  .taunt-flight > b,
+  .taunt-pop .emote,
+  .taunt-pop b { animation: none; opacity: 1; }
 }
 
 .arcade-frame .doll { width: 100%; height: 100%; }
