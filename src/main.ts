@@ -148,6 +148,8 @@ let meterNote = '';
 let rewarded = false;
 let rematchHold = false;
 let emoteSlot = 0;
+let emotePreview = '';
+let previewAt = 0;
 let liveTaunt: { side: NuckSide; id: string; at: number; avatar: string } | null = null;
 let liveTauntTimer = 0;
 let seenTauntAt = 0;
@@ -1476,26 +1478,54 @@ function chosenPokes(): string[] {
   return loadout(locker.emotes, locker.ownedEmotes);
 }
 
-function emoteCard(itemId: string): string {
-  const emote = emoteById(itemId);
+function emoteBuyButton(id: string): string {
+  const emote = emoteById(id);
   const owned = emoteOwned(emote.id, locker.ownedEmotes);
   const worn = chosenPokes().includes(emote.id);
-  let button = '';
-  if (worn) button = `<button type="button" class="worn" disabled>Puesto</button>`;
-  else if (owned) button = `<button type="button" data-act="emote-buy" data-id="${emote.id}">Poner</button>`;
-  else if ((emote.shop === 'gems' ? locker.gems : locker.coins) < (emote.price || 0)) {
-    const missing = (emote.price || 0) - (emote.shop === 'gems' ? locker.gems : locker.coins);
-    button = `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
-  } else {
-    button = `<button type="button" class="gold price ${emote.shop}" data-act="emote-buy" data-id="${emote.id}">${emote.price}</button>`;
+  if (worn) return `<button type="button" class="worn" disabled>Puesto</button>`;
+  if (owned) return `<button type="button" data-act="emote-buy" data-id="${emote.id}">Poner</button>`;
+  const purse = emote.shop === 'gems' ? locker.gems : locker.coins;
+  if (purse < (emote.price || 0)) {
+    const missing = (emote.price || 0) - purse;
+    return `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
   }
+  return `<button type="button" class="gold price ${emote.shop}" data-act="emote-buy" data-id="${emote.id}">${emote.price}</button>`;
+}
+
+function emoteCard(itemId: string): string {
+  const emote = emoteById(itemId);
+  const worn = chosenPokes().includes(emote.id);
   return `
     <article class="shop-card${worn ? ' on' : ''}">
-      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
-      <strong>${escapeHtml(emote.name)}</strong>
-      <small>${escapeHtml(emote.blurb || emote.shout)}</small>
-      ${button}
+      <button type="button" class="emote-look" data-act="emote-preview" data-id="${emote.id}" aria-label="Ver ${escapeAttr(emote.name)}">
+        <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
+        <strong>${escapeHtml(emote.name)}</strong>
+        <small>${escapeHtml(emote.blurb || emote.shout)}</small>
+      </button>
+      ${emoteBuyButton(emote.id)}
     </article>`;
+}
+
+function emotePreviewHtml(): string {
+  if (screen !== 'shop' || !emotePreview) return '';
+  const emote = emoteById(emotePreview);
+  if (!emote.shop) return '';
+  const age = Math.max(0, Date.now() - previewAt);
+  const show = emote.flight
+    ? flightHtml(emote.flight, 'you', age)
+    : `<div class="preview-face" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+  return `
+    <div class="teach emote-preview" data-act="emote-preview-close">
+      <article class="teach-card preview-card" data-act="preview-card" role="dialog" aria-label="Vista previa de ${escapeAttr(emote.name)}">
+        <div class="preview-stage">${show}<button type="button" class="preview-x" data-act="emote-preview-close" aria-label="Cerrar">×</button></div>
+        <h2>${escapeHtml(emote.name)}</h2>
+        <p>${escapeHtml(emote.blurb || emote.shout)}</p>
+        <div class="preview-actions">
+          <button type="button" data-act="emote-replay">Otra vez</button>
+          ${emoteBuyButton(emote.id)}
+        </div>
+      </article>
+    </div>`;
 }
 
 function keptCards(kind: 'board' | 'die', currency: 'coins' | 'gems'): string {
@@ -1527,7 +1557,7 @@ function renderShop(): string {
       <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'coins')}
       <h2>Emojis exclusivos</h2>
-      <p class="tip">De fiesta, y solo de la tienda. Al comprarlos entran en Para picar.</p>
+      <p class="tip">Pulsa uno para verlo. Al comprarlo entra en Para picar.</p>
       <div class="shop-grid">${shopEmotes('coins').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else if (shopTab === 'premium') {
     body = `
@@ -1549,7 +1579,7 @@ function renderShop(): string {
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'gems')}
       <h2>Espectáculos</h2>
-      <p class="tip">Solo con gemas. Ocho espectáculos, y cada uno llena la mesa.</p>
+      <p class="tip">Pulsa uno y mira el espectáculo antes de comprarlo.</p>
       <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass
@@ -2746,7 +2776,7 @@ function armIntro(): void {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + introHtml();
+  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + introHtml();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'emotes' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
@@ -2838,6 +2868,7 @@ app.addEventListener('click', (event) => {
     const tab = button.getAttribute('data-tab');
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
+      emotePreview = '';
       note = tab === 'premium'
         ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
         : tab === 'pass'
@@ -2914,6 +2945,26 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'emote-slot') {
     emoteSlot = Math.max(0, Math.min(3, Number(button.getAttribute('data-slot')) || 0));
+    render();
+    return;
+  }
+  if (act === 'emote-preview') {
+    const id = clipTaunt(button.getAttribute('data-id'));
+    if (!id || !emoteById(id).shop) return;
+    emotePreview = id;
+    previewAt = Date.now();
+    render();
+    return;
+  }
+  if (act === 'emote-replay') {
+    if (!emotePreview) return;
+    previewAt = Date.now();
+    render();
+    return;
+  }
+  if (act === 'emote-preview-close' || act === 'preview-card') {
+    if (act === 'preview-card') return;
+    emotePreview = '';
     render();
     return;
   }

@@ -695,6 +695,88 @@ button.mode:active {
   font-size: 12px;
 }
 
+.shop-card button.emote-look,
+button.emote-look {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.preview-card { position: relative; width: min(390px, 100%); }
+
+.preview-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 14;
+  width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fffdf8;
+  color: #1a120e;
+  font: 700 22px/1 "IBM Plex Sans", sans-serif;
+}
+
+.preview-stage {
+  position: relative;
+  height: 320px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 3px solid #ffd23a;
+  background:
+    linear-gradient(#ff4d8d, #c81e5b) 0 0 / 100% 42% no-repeat,
+    linear-gradient(#3a2468, #24143f) 0 42% / 100% 16% no-repeat,
+    linear-gradient(#3ecf8e, #14915a) 0 58% / 100% 42% no-repeat;
+}
+
+.preview-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+}
+
+.preview-face .emote {
+  width: 148px;
+  height: 148px;
+  animation: preview-in 0.7s cubic-bezier(.16, .84, .32, 1) both;
+  animation-delay: calc(var(--pop) * -1ms);
+}
+
+.preview-face b {
+  font-family: Bungee, sans-serif;
+  font-weight: 400;
+  font-size: 22px;
+  color: #fffdf8;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+.preview-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.preview-actions button { min-height: 48px; }
+
+@keyframes preview-in {
+  0% { transform: scale(0.2) rotate(-10deg); opacity: 0; }
+  70% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 .shop-card button.worn:disabled {
   opacity: 1;
   background: #2ebd6a;
