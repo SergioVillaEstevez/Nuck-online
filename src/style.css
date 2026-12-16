@@ -2292,37 +2292,28 @@ button.sound.off::after {
 
 .mat {
   display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas:
-    "board rail"
-    "scores rail";
   justify-content: center;
-  align-items: start;
-  column-gap: 8px;
+  justify-items: center;
+  width: max-content;
+  margin-inline: auto;
 }
 
-.mat:not(:has(.rail)) {
-  grid-template-columns: auto;
-  grid-template-areas: "board" "scores";
-}
-
-.mat .board { grid-area: board; }
-.mat .colscores { grid-area: scores; }
-
-.rail {
-  grid-area: rail;
-  align-self: stretch;
+.ability-rail {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + (3 * (var(--die) + 8px) + 2 * var(--gap)) / 2 + 8px);
+  z-index: 2;
   display: grid;
   grid-template-rows: repeat(3, var(--die));
   gap: var(--gap);
+  width: var(--die);
   height: calc(3 * var(--die) + 2 * var(--gap) + 8px);
-  margin-top: 0;
   padding: 4px 0;
   box-sizing: border-box;
 }
 
-.rail .token,
-.rail > span {
+.ability-rail .token,
+.ability-rail > span {
   width: var(--die);
   height: var(--die);
   min-height: 0;
@@ -2332,9 +2323,9 @@ button.sound.off::after {
   align-self: center;
 }
 
-.rail > span { border: 0; background: transparent; box-shadow: none; }
+.ability-rail > span { border: 0; background: transparent; box-shadow: none; }
 
-.rail .token {
+.ability-rail .token {
   display: grid;
   place-items: center;
   background: #fff6e8;
@@ -2342,8 +2333,8 @@ button.sound.off::after {
   box-shadow: inset 0 2px 0 #fff, 0 3px 0 #1a120e;
 }
 
-.rail .token svg { width: 58%; height: 58%; }
-.rail .token .disc {
+.ability-rail .token svg { width: 58%; height: 58%; }
+.ability-rail .token .disc {
   width: 62%;
   height: 62%;
   border-radius: 50%;
@@ -2351,11 +2342,11 @@ button.sound.off::after {
   background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23a 55%, #c98412);
   box-shadow: inset 0 0 0 3px #ffe9a0;
 }
-.rail .token.hide { background: #24143f; color: #ffe98a; }
-.rail .token.ward { background: #d7f3ff; color: #1a4a6e; }
-.rail .token.coin { background: #ffe7a8; }
-.rail .token.on { box-shadow: inset 0 0 0 3px #ffd23a, 0 3px 0 #1a120e; }
-.rail .token.spent { opacity: 0.38; }
+.ability-rail .token.hide { background: #24143f; color: #ffe98a; }
+.ability-rail .token.ward { background: #d7f3ff; color: #1a4a6e; }
+.ability-rail .token.coin { background: #ffe7a8; }
+.ability-rail .token.on { box-shadow: inset 0 0 0 3px #ffd23a, 0 3px 0 #1a120e; }
+.ability-rail .token.spent { opacity: 0.38; }
 
 .board, .colscores {
   display: grid;
