@@ -9,7 +9,7 @@ export interface Emote {
   flight?: Flight;
 }
 
-export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet';
+export type Flight = 'fireworks' | 'coins' | 'disco' | 'comet' | 'cup' | 'cannon' | 'wheel' | 'storm';
 
 function icon(body: string, motion = ''): string {
   const cls = motion ? `emote motion-${motion}` : 'emote';
@@ -561,6 +561,78 @@ export const EMOTES: Emote[] = [
       <path d="M8 8l2 4M24 6l-1 4M6 22l4 1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
     `),
   },
+  {
+    id: 'cubilete',
+    name: 'Cubilete',
+    shout: 'SUERTE',
+    blurb: 'Agita y suelta los dados',
+    shop: 'gems',
+    price: 5,
+    flight: 'cup',
+    svg: icon(`
+      <circle cx="32" cy="34" r="26" fill="#1b1440" stroke="${ink}" stroke-width="3"/>
+      <g class="shake">
+        <path d="M18 24h28l-4 28H22z" fill="#5b2dff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M16 22h32v6H16z" fill="#ffd23a" stroke="${ink}" stroke-width="2.4"/>
+        <rect x="24" y="36" width="10" height="10" rx="2" fill="#fffdf8" stroke="${ink}" stroke-width="1.6"/>
+        <circle cx="29" cy="41" r="1.2" fill="${ink}"/>
+        <rect x="34" y="30" width="9" height="9" rx="2" fill="#ffe14a" stroke="${ink}" stroke-width="1.6" transform="rotate(12 38 34)"/>
+      </g>
+    `),
+  },
+  {
+    id: 'canon',
+    name: 'Cañón',
+    shout: 'PAM',
+    blurb: 'Dispara confeti',
+    shop: 'gems',
+    price: 4,
+    flight: 'cannon',
+    svg: icon(`
+      <circle cx="32" cy="36" r="26" fill="#1b1440" stroke="${ink}" stroke-width="3"/>
+      <rect x="8" y="14" width="5" height="5" fill="#ff4d8d" transform="rotate(20 10 16)"/>
+      <rect x="16" y="8" width="4" height="4" fill="#ffe14a"/>
+      <rect x="22" y="16" width="4" height="4" fill="#7ecbff" transform="rotate(-16 24 18)"/>
+      <path d="M14 40h28c4 0 8-3 8-8v-2H14z" fill="#ffd23a" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="18" cy="36" r="7" fill="#c4842a" stroke="${ink}" stroke-width="2.4"/>
+      <path d="M12 46h22v6H16z" fill="#5b2dff" stroke="${ink}" stroke-width="2"/>
+      <circle cx="46" cy="22" r="2" fill="#fff"/>
+    `),
+  },
+  {
+    id: 'ruleta',
+    name: 'Ruleta',
+    shout: 'GIRA',
+    blurb: 'Gira y cae en oro',
+    shop: 'gems',
+    price: 5,
+    flight: 'wheel',
+    svg: icon(`
+      <path d="M32 6l4 8H28z" fill="#ff4d8d" stroke="${ink}" stroke-width="1.6"/>
+      <g class="wheel-face">
+        <path d="M32 14 L50 32 L32 32z" fill="#ffd23a"/>
+        <path d="M50 32 L32 50 L32 32z" fill="#ff4d8d"/>
+        <path d="M32 50 L14 32 L32 32z" fill="#7ecbff"/>
+        <path d="M14 32 L32 14 L32 32z" fill="#5b2dff"/>
+        <circle cx="32" cy="32" r="18" fill="none" stroke="${ink}" stroke-width="3"/>
+      </g>
+      <circle cx="32" cy="32" r="6" fill="#ffd23a" stroke="${ink}" stroke-width="2"/>
+    `),
+  },
+  {
+    id: 'trueno',
+    name: 'Trueno',
+    shout: 'CRAC',
+    blurb: 'Cae un relámpago',
+    shop: 'gems',
+    price: 4,
+    flight: 'storm',
+    svg: icon(`
+      <circle cx="32" cy="34" r="26" fill="#1b1440" stroke="${ink}" stroke-width="3"/>
+      <path class="flick" d="M36 8L18 34h12L24 58l22-30H34z" fill="#ffe14a" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M46 18l-8 12h6l-4 10 10-14h-6z" fill="#7ecbff" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+    `),
+  },
 ];
 
 const REPLACED_FLIGHTS: Record<string, string> = {
@@ -588,6 +660,15 @@ function piece(kind: Flight, index: number): string {
   }
   if (kind === 'comet') {
     return `<svg viewBox="0 0 32 32"><circle cx="10" cy="16" r="6" fill="#ffd23a" stroke="#1a120e" stroke-width="2"/><path d="M14 16c8 1 14 4 16 6-6 0-12-2-16-6z" fill="#ff5a1f"/></svg>`;
+  }
+  if (kind === 'cup') {
+    return `<svg viewBox="0 0 32 32"><rect x="6" y="6" width="20" height="20" rx="3" fill="#fffdf8" stroke="#1a120e" stroke-width="2"/><circle cx="12" cy="12" r="1.6" fill="#1a120e"/><circle cx="20" cy="20" r="1.6" fill="#1a120e"/></svg>`;
+  }
+  if (kind === 'cannon') {
+    return `<svg viewBox="0 0 32 32"><rect x="6" y="8" width="8" height="14" rx="1" fill="${fill}" stroke="#1a120e" stroke-width="1.6" transform="rotate(${index * 18} 16 16)"/></svg>`;
+  }
+  if (kind === 'storm') {
+    return `<svg viewBox="0 0 32 32"><path d="M20 2L8 18h8L12 30l14-18h-8z" fill="#ffe14a" stroke="#1a120e" stroke-width="1.6"/></svg>`;
   }
   return `<svg viewBox="0 0 32 32"><path d="M16 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" fill="${fill}" stroke="#1a120e" stroke-width="1.4"/></svg>`;
 }
@@ -627,7 +708,23 @@ export function flightHtml(kind: Flight, from: 'you' | 'foe', age: number, shout
   if (kind === 'fireworks') return `${open}${Array.from({ length: 7 }, (_, index) => fireworkBit(index)).join('')}${label}</div>`;
   if (kind === 'coins') return `${open}${chestHtml()}${flightBits('coins', 10)}${label}</div>`;
   if (kind === 'disco') return `${open}<span class="beams"></span><span class="ball">${discoBall()}</span>${flightBits('disco', 8)}${label}</div>`;
-  return `${open}<span class="comet-body">${cometBody()}</span><span class="shock"></span>${flightBits('comet', 8)}${label}</div>`;
+  if (kind === 'comet') return `${open}<span class="comet-body">${cometBody()}</span><span class="shock"></span>${flightBits('comet', 8)}${label}</div>`;
+  if (kind === 'cup') return `${open}<span class="cup">${cupHtml()}</span>${flightBits('cup', 6)}${label}</div>`;
+  if (kind === 'cannon') return `${open}<span class="cannon">${cannonHtml()}</span>${flightBits('cannon', 14)}${label}</div>`;
+  if (kind === 'wheel') return `${open}<span class="wheel">${wheelHtml()}</span>${flightBits('coins', 8)}${label}</div>`;
+  return `${open}<span class="flash"></span>${flightBits('storm', 5)}${label}</div>`;
+}
+
+function cupHtml(): string {
+  return `<svg viewBox="0 0 64 80"><path d="M10 16h44l-6 52H16z" fill="#5b2dff" stroke="#1a120e" stroke-width="3"/><path d="M6 12h52v8H6z" fill="#ffd23a" stroke="#1a120e" stroke-width="3"/><path d="M22 8h20v6H22z" fill="#c4842a" stroke="#1a120e" stroke-width="2"/></svg>`;
+}
+
+function cannonHtml(): string {
+  return `<svg viewBox="0 0 80 48"><circle cx="16" cy="28" r="12" fill="#c4842a" stroke="#1a120e" stroke-width="3"/><path d="M20 16h44c6 0 10 4 10 8v4H20z" fill="#ffd23a" stroke="#1a120e" stroke-width="3"/><path d="M8 40h28v6H12z" fill="#5b2dff" stroke="#1a120e" stroke-width="2"/></svg>`;
+}
+
+function wheelHtml(): string {
+  return `<svg viewBox="0 0 80 80"><path d="M40 4l5 10H35z" fill="#fff" stroke="#1a120e" stroke-width="2"/><g class="wheel-face"><path d="M40 12 L68 40 L40 40z" fill="#ffd23a"/><path d="M68 40 L40 68 L40 40z" fill="#ff4d8d"/><path d="M40 68 L12 40 L40 40z" fill="#7ecbff"/><path d="M12 40 L40 12 L40 40z" fill="#5b2dff"/><circle cx="40" cy="40" r="28" fill="none" stroke="#1a120e" stroke-width="4"/></g><circle cx="40" cy="40" r="8" fill="#ffd23a" stroke="#1a120e" stroke-width="2"/></svg>`;
 }
 
 export const DEFAULT_POKES = ['jaja', 'fuego', 'lengua', 'aplauso'];

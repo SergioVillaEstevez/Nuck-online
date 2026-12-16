@@ -1549,7 +1549,7 @@ function renderShop(): string {
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'gems')}
       <h2>Espectáculos</h2>
-      <p class="tip">Solo con gemas. Fuegos, un cofre de oro, la bola de disco o un cometa. Cada uno llena la mesa.</p>
+      <p class="tip">Solo con gemas. Ocho espectáculos, y cada uno llena la mesa.</p>
       <div class="shop-grid">${shopEmotes('gems').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
     const buyLabel = locker.pass

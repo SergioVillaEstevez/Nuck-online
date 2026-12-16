@@ -3230,7 +3230,11 @@ button.poke-row {
 .taunt-flight .ball,
 .taunt-flight .comet-body,
 .taunt-flight .shock,
-.taunt-flight .beams {
+.taunt-flight .beams,
+.taunt-flight .cup,
+.taunt-flight .cannon,
+.taunt-flight .wheel,
+.taunt-flight .flash {
   position: absolute;
   animation-fill-mode: both;
   animation-delay: calc(var(--pop) * -1ms);
@@ -3362,6 +3366,108 @@ button.poke-row {
 
 .taunt-flight.comet.from-you i { left: calc(20% + var(--i) * 6%); top: calc(70% - var(--i) * 6%); }
 .taunt-flight.comet.from-foe i { left: calc(48% - var(--i) * 4%); top: calc(20% + var(--i) * 6%); }
+
+.taunt-flight.cup .cup {
+  left: 50%;
+  width: 108px;
+  height: 136px;
+  margin-left: -54px;
+  animation: cup-shake 3.3s cubic-bezier(.16, .84, .32, 1) both;
+}
+
+.taunt-flight.cup.from-you .cup { top: 6%; }
+.taunt-flight.cup.from-foe .cup { top: 54%; }
+
+.taunt-flight.cup i {
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  animation: die-spill 3.3s ease-out both;
+  animation-delay: calc(var(--i) * 50ms - var(--pop) * 1ms);
+}
+
+.taunt-flight.cup.from-you i { top: 18%; }
+.taunt-flight.cup.from-foe i { top: 62%; }
+
+.taunt-flight.cannon .cannon {
+  width: 120px;
+  height: 72px;
+  animation-duration: 3.2s;
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+
+.taunt-flight.cannon.from-you .cannon { left: 8%; top: 58%; animation-name: cannon-kick-you; }
+.taunt-flight.cannon.from-foe .cannon { left: 46%; top: 6%; animation-name: cannon-kick-foe; }
+
+.taunt-flight.cannon i {
+  width: 22px;
+  height: 30px;
+  animation-duration: 3.2s;
+  animation-timing-function: ease-out;
+  animation-delay: calc(var(--i) * 25ms - var(--pop) * 1ms);
+}
+
+.taunt-flight.cannon.from-you i { left: 28%; top: 58%; animation-name: confetti-up; }
+.taunt-flight.cannon.from-foe i { left: 28%; top: 24%; animation-name: confetti-down; }
+
+.taunt-flight.wheel .wheel {
+  left: 50%;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
+  animation: chest-pop 3.3s cubic-bezier(.16, .84, .32, 1) both;
+}
+
+.taunt-flight.wheel.from-you .wheel { top: 8%; }
+.taunt-flight.wheel.from-foe .wheel { top: 52%; }
+
+.taunt-flight.wheel .wheel-face {
+  transform-box: view-box;
+  transform-origin: 40px 40px;
+  animation: wheel-spin 3.1s cubic-bezier(.12, .7, .1, 1) both;
+  animation-delay: calc(var(--pop) * -1ms);
+}
+
+.taunt-flight.wheel i {
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  animation: coin-spray 3.3s ease-out both;
+  animation-delay: calc(700ms + var(--i) * 40ms - var(--pop) * 1ms);
+}
+
+.taunt-flight.wheel.from-you i { top: 24%; }
+.taunt-flight.wheel.from-foe i { top: 66%; }
+
+.taunt-flight.storm .flash {
+  inset: 0;
+  background: #fffdf8;
+  animation: sky-flash 3.2s linear both;
+}
+
+.taunt-flight.storm i {
+  width: 56px;
+  height: 140px;
+  left: calc(6% + var(--i) * 17%);
+  animation: bolt-strike 3.2s steps(1, end) both;
+  animation-delay: calc(var(--i) * 160ms - var(--pop) * 1ms);
+}
+
+.taunt-flight.storm.from-you i { top: 0; }
+.taunt-flight.storm.from-foe i { top: 42%; }
+
+.emote .shake {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: cup-wobble 0.7s ease-in-out infinite;
+}
+
+.emote .wheel-face {
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  animation: emote-spin 2.8s linear infinite;
+}
 
 .emote .lid {
   transform-box: fill-box;
@@ -3506,6 +3612,80 @@ button.poke-row {
   100% { opacity: 0; transform: translateY(18px) scale(0.4); }
 }
 
+@keyframes cup-shake {
+  0% { transform: translateY(-50px) scale(0.3); opacity: 0; }
+  16% { transform: translateY(0) scale(1.05); opacity: 1; }
+  28% { transform: rotate(-14deg); }
+  38% { transform: rotate(14deg); }
+  48% { transform: rotate(-8deg); }
+  58% { transform: rotate(0); }
+  82% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(12px) scale(0.9); }
+}
+
+@keyframes cup-wobble {
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+
+@keyframes die-spill {
+  0%, 42% { opacity: 0; transform: translate(-50%, 0) scale(0.2) rotate(0); }
+  55% { opacity: 1; transform: translate(-50%, 8px) scale(1); }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 60deg)) translateY(120px) rotate(200deg) scale(0.85); }
+}
+
+@keyframes cannon-kick-you {
+  0% { opacity: 0; transform: rotate(-62deg) translateX(-16px); }
+  14% { opacity: 1; transform: rotate(-62deg); }
+  30% { transform: rotate(-62deg) translateX(-12px); }
+  42% { transform: rotate(-62deg) translateX(8px); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes cannon-kick-foe {
+  0% { opacity: 0; transform: rotate(118deg) translateX(-16px); }
+  14% { opacity: 1; transform: rotate(118deg); }
+  30% { transform: rotate(118deg) translateX(-12px); }
+  42% { transform: rotate(118deg) translateX(8px); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes confetti-up {
+  0%, 26% { opacity: 0; transform: translate(0, 10px) rotate(0) scale(0.4); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc((var(--i) - 6) * 16px), -210px) rotate(calc(var(--i) * 48deg)) scale(1); }
+}
+
+@keyframes confetti-down {
+  0%, 26% { opacity: 0; transform: translate(0, -10px) rotate(0) scale(0.4); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc((var(--i) - 6) * 16px), 210px) rotate(calc(var(--i) * -48deg)) scale(1); }
+}
+
+@keyframes wheel-spin {
+  0% { transform: rotate(0deg); }
+  72% { transform: rotate(860deg); }
+  100% { transform: rotate(900deg); }
+}
+
+@keyframes sky-flash {
+  0%, 16% { opacity: 0; }
+  20% { opacity: 0.82; }
+  28% { opacity: 0; }
+  46% { opacity: 0.45; }
+  54%, 100% { opacity: 0; }
+}
+
+@keyframes bolt-strike {
+  0%, 18% { opacity: 0; }
+  22%, 34% { opacity: 1; }
+  38%, 48% { opacity: 0; }
+  52%, 64% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
 @keyframes twinkle {
   0%, 100% { opacity: 0.25; transform: scale(0.45); }
   50% { opacity: 1; transform: scale(1.35); }
@@ -3524,7 +3704,13 @@ button.poke-row {
   .taunt-pop b,
   .emote .lid,
   .emote .facets,
-  .ball .facets { animation: none; opacity: 1; }
+  .emote .shake,
+  .emote .wheel-face,
+  .ball .facets,
+  .taunt-flight .cup,
+  .taunt-flight .cannon,
+  .taunt-flight .wheel,
+  .taunt-flight .flash { animation: none; opacity: 1; }
 }
 
 .arcade-frame .doll { width: 100%; height: 100%; }
