@@ -3277,17 +3277,17 @@ button.poke-row {
 
 .flight-preview .emote {
   position: relative;
-  z-index: 1;
-  width: 42px;
-  height: 42px;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
 }
 
 .flight-preview i {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   left: calc(6% + var(--i) * 22%);
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   animation: preview-up 1.35s ease-in infinite;
   animation-delay: calc(var(--i) * 0.22s);
   pointer-events: none;

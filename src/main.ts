@@ -1522,7 +1522,7 @@ function renderShop(): string {
       <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'coins')}
       <h2>Emojis exclusivos</h2>
-      <p class="tip">No están entre los de serie. Al comprarlos entran en Para picar.</p>
+      <p class="tip">De fiesta, y solo de la tienda. Al comprarlos entran en Para picar.</p>
       <div class="shop-grid">${shopEmotes('coins').map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else if (shopTab === 'premium') {
     body = `

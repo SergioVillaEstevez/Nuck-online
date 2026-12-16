@@ -393,119 +393,161 @@ export const EMOTES: Emote[] = [
   {
     id: 'payaso',
     name: 'Payaso',
-    shout: 'CIRCO',
-    blurb: 'Menudo show',
+    shout: 'WOO',
+    blurb: 'El alma de la fiesta',
     shop: 'coins',
     price: 40,
     svg: icon(`
-      <path d="M14 24c4-12 10-12 14 0M50 24c-4-12-10-12-14 0" fill="#2ebd6a" stroke="${ink}" stroke-width="2.6"/>
-      <circle cx="32" cy="38" r="20" fill="#fff" stroke="${ink}" stroke-width="3"/>
-      <circle cx="22" cy="36" r="4" fill="#5b2dff" stroke="${ink}" stroke-width="2"/>
-      <circle cx="42" cy="36" r="4" fill="#5b2dff" stroke="${ink}" stroke-width="2"/>
-      <circle cx="32" cy="44" r="5" fill="#ff4d8d" stroke="${ink}" stroke-width="2"/>
-      <path d="M18 50c5 8 23 8 28 0" fill="${ink}"/>
-      <path d="M22 50c3 4 17 4 20 0" fill="#fff"/>
+      <rect x="4" y="10" width="6" height="6" fill="#ffe14a" stroke="${ink}" stroke-width="1.4" transform="rotate(18 7 13)"/>
+      <circle cx="58" cy="16" r="3" fill="#7ecbff" stroke="${ink}" stroke-width="1.4"/>
+      <path d="M22 20 32 4l10 16z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M24 14h16" stroke="#ffe14a" stroke-width="3"/>
+      <circle cx="32" cy="5" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="1.6"/>
+      <path d="M14 30c2-8 6-8 8-2M50 30c-2-8-6-8-8-2" fill="#2ebd6a" stroke="${ink}" stroke-width="2"/>
+      <circle cx="32" cy="40" r="18" fill="#fffdf8" stroke="${ink}" stroke-width="3"/>
+      <circle cx="24" cy="38" r="3.4" fill="#5b2dff" stroke="${ink}" stroke-width="1.4"/>
+      <circle cx="40" cy="38" r="3.4" fill="#2ebd6a" stroke="${ink}" stroke-width="1.4"/>
+      <circle cx="32" cy="46" r="4.2" fill="#ff2d95" stroke="${ink}" stroke-width="1.8"/>
+      <path d="M20 52c4 7 20 7 24 0" fill="${ink}"/>
+      <path d="M24 52c2.4 3.4 13 3.4 16 0" fill="#fff"/>
+      <ellipse cx="54" cy="46" rx="6" ry="8" fill="#7ecbff" stroke="${ink}" stroke-width="2"/>
+      <path d="M54 54c0 4-2 6-2 8" fill="none" stroke="${ink}" stroke-width="1.6"/>
     `),
   },
   {
     id: 'rico',
     name: 'Rico',
     shout: 'RICO',
-    blurb: 'Me sobra',
+    blurb: 'Invito yo',
     shop: 'coins',
     price: 50,
     svg: icon(`
-      <circle cx="32" cy="36" r="22" fill="#ffe9a8" stroke="${ink}" stroke-width="3"/>
-      <circle cx="22" cy="34" r="7" fill="#ffd23a" stroke="${ink}" stroke-width="2.4"/>
-      <circle cx="42" cy="34" r="7" fill="#ffd23a" stroke="${ink}" stroke-width="2.4"/>
-      <path d="M22 30v8M19 34h6M42 30v8M39 34h6" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-      <path d="M22 48c3 5 17 5 20 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      <rect x="4" y="14" width="14" height="8" rx="1" fill="#2ebd6a" stroke="${ink}" stroke-width="1.5" transform="rotate(-24 11 18)"/>
+      <rect x="48" y="8" width="12" height="7" rx="1" fill="#2ebd6a" stroke="${ink}" stroke-width="1.4" transform="rotate(16 54 12)"/>
+      <path d="M16 22l4-8 5 6 4-8 4 8 5-6 4 8H16z" fill="#ffd23a" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="32" cy="40" r="18" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <rect x="14" y="34" width="14" height="8" rx="2" fill="${ink}"/>
+      <rect x="36" y="34" width="14" height="8" rx="2" fill="${ink}"/>
+      <path d="M28 38h8" stroke="${ink}" stroke-width="2.6"/>
+      <path d="M22 48c3 4 17 4 20 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M22 52c4 5 16 5 20 0" fill="none" stroke="#ffd23a" stroke-width="3.2"/>
+      <circle cx="32" cy="57" r="3" fill="#ffd23a" stroke="${ink}" stroke-width="1.5"/>
     `),
   },
   {
     id: 'mago',
     name: 'Mago',
     shout: 'PUF',
-    blurb: 'Desaparece',
+    blurb: 'Sombrero de confeti',
     shop: 'coins',
     price: 55,
     svg: icon(`
-      <path d="M32 2l16 22H16z" fill="#5b2dff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M10 24h44v8H10z" fill="#5b2dff" stroke="${ink}" stroke-width="3"/>
-      <circle cx="32" cy="46" r="14" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
-      <circle cx="26" cy="44" r="2" fill="${ink}"/>
-      <circle cx="38" cy="44" r="2" fill="${ink}"/>
-      <path d="M26 52h12" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M50 8l2 4 4 .4-3 2.6 1 4L50 17l-4 2 1-4-3-2.6 4-.4z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
+      <circle cx="16" cy="8" r="3" fill="#ff4d8d" stroke="${ink}" stroke-width="1.4"/>
+      <rect x="44" y="4" width="5" height="5" fill="#ffe14a" stroke="${ink}" stroke-width="1.3" transform="rotate(20 46 6)"/>
+      <circle cx="36" cy="2" r="2.2" fill="#7ecbff" stroke="${ink}" stroke-width="1.2"/>
+      <path d="M32 4 46 22H18z" fill="#5b2dff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M8 22h48v8H8z" fill="#ff4d8d" stroke="${ink}" stroke-width="3"/>
+      <circle cx="32" cy="46" r="15" fill="#ffe14a" stroke="${ink}" stroke-width="3"/>
+      <path d="M20 42c2-4 6-4 8 0M36 42c2-4 6-4 8 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M22 52c3 5 17 5 20 0H22z" fill="${ink}"/>
+      <path d="M26 52c2 2.6 10 2.6 12 0" fill="#ff5a7a"/>
+      <path d="M50 8l2 4 4 .4-3 2.4.8 3.6L50 16.6 46.2 18.4l.8-3.6L44 12.4l4-.4z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
     `),
   },
   {
     id: 'pirana',
     name: 'Piraña',
     shout: 'ÑAC',
-    blurb: 'A morder',
+    blurb: 'Con gorro de fiesta',
     shop: 'coins',
     price: 45,
     svg: icon(`
-      <circle cx="32" cy="28" r="18" fill="#3ecf6e" stroke="${ink}" stroke-width="3"/>
-      <path d="M16 24l8 4M48 24l-8 4" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="24" cy="28" r="2.2" fill="${ink}"/>
-      <circle cx="40" cy="28" r="2.2" fill="${ink}"/>
-      <path d="M14 36h36l-6 20H20z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M20 44l4 8 4-8 4 8 4-8 4 8 4-8" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M24 16 32 2l8 14z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M26 10h12" stroke="#ffe14a" stroke-width="2.4"/>
+      <circle cx="32" cy="3" r="2.6" fill="#ffe14a" stroke="${ink}" stroke-width="1.3"/>
+      <circle cx="32" cy="26" r="15" fill="#3ecf6e" stroke="${ink}" stroke-width="3"/>
+      <circle cx="24" cy="24" r="2.4" fill="${ink}"/>
+      <path d="M38 22c3-4 8-2 8 2" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22 32l10 3 10-3-10 3-10 3 10-3z" fill="#ff2d95" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M12 38h40l-5 18H17z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M18 46l5 8 5-8 5 8 5-8 5 8 5-8" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
+      <circle cx="28" cy="50" r="1.7" fill="#ff4d8d"/>
+      <circle cx="38" cy="52" r="1.7" fill="#ffe14a"/>
     `),
   },
   {
     id: 'corazon',
     name: 'Corazón',
     shout: 'AMOR',
-    blurb: 'Lluvia de corazones',
+    blurb: 'Corazones de fiesta',
     shop: 'gems',
     price: 3,
     flight: 'hearts',
     svg: icon(`
-      <path d="M32 54C14 40 8 30 8 22a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 8-6 18-20 32z" fill="#ff2d95" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="8" cy="14" r="3" fill="#ffe14a" stroke="${ink}" stroke-width="1.3"/>
+      <rect x="52" y="10" width="6" height="6" fill="#7ecbff" stroke="${ink}" stroke-width="1.3" transform="rotate(16 55 13)"/>
+      <path d="M24 18l3-7 4 5 4-7 4 7 3-5 4 7H24z" fill="#ffe14a" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M32 58C12 44 6 32 8 22a13 13 0 0 1 24-4 13 13 0 0 1 24 4c2 10-4 22-24 36z" fill="#ff2d95" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M22 32c2-4 6-4 8 0M34 32c2-4 6-4 8 0" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M24 40c3 5 13 5 16 0H24z" fill="${ink}"/>
+      <path d="M28 40c1.6 2.4 6.4 2.4 8 0" fill="#fff"/>
     `),
   },
   {
     id: 'panuelos',
     name: 'Pañuelos',
     shout: 'OLÉ',
-    blurb: 'Pañuelos al aire',
+    blurb: 'Banderines de fiesta',
     shop: 'gems',
     price: 3,
     flight: 'cloths',
     svg: icon(`
-      <path d="M4 26c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#fffdf8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M30 16c5 7 9-5 14 0s9-5 14 0v18c-5-5-9 4-14 0s-9 4-14 0z" fill="#ff8ab5" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M4 12h56" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M8 12l8 20 8-20z" fill="#ff4d8d" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M24 12l8 20 8-20z" fill="#ffe14a" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M40 12l8 20 8-20z" fill="#7ecbff" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="16" cy="22" r="2" fill="#fff"/>
+      <path d="M32 18l2 3-2 3-2-3z" fill="#ff4d8d"/>
+      <rect x="46" y="20" width="4" height="4" fill="#fff"/>
+      <path d="M6 44c6 7 10-5 16 0s10-5 16 0 10-5 16 0v12c-6-5-10 4-16 0s-10 4-16 0-10 4-16 0z" fill="#fffdf8" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
     `),
   },
   {
     id: 'besitos',
     name: 'Besitos',
     shout: 'MUA',
-    blurb: 'Besos volando',
+    blurb: 'Besos con purpurina',
     shop: 'gems',
     price: 4,
     flight: 'kisses',
     svg: icon(`
-      <path d="M14 34c3-12 14-12 14 0 0-12 11-12 14 0-3 12-14 16-14 16s-11-4-14-16z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M46 14c-2 0-3.4 1.4-4 2.8-.6-1.4-2-2.8-4-2.8-2.4 0-4 1.8-4 4 0 3.6 8 8 8 8s8-4.4 8-8c0-2.2-1.6-4-4-4z" fill="#ff2d95" stroke="${ink}" stroke-width="1.6"/>
+      <path d="M50 8l1.8 3.6 4 .5-3 2.6 1 3.8L50 16.4 46.2 18.5l1-3.8-3-2.6 4-.5z" fill="#ffe14a" stroke="${ink}" stroke-width="1"/>
+      <path d="M10 14l1.4 2.8 3 .4-2.2 2 .7 3L10 20.6 7.1 22.2l.7-3-2.2-2 3-.4z" fill="#7ecbff" stroke="${ink}" stroke-width="1"/>
+      <circle cx="56" cy="28" r="3.2" fill="#ff2d95" stroke="${ink}" stroke-width="1.4"/>
+      <path d="M10 40c4-16 16-16 18 0 2-16 14-16 18 0-4 16-18 20-18 20S14 56 10 40z" fill="#ff4d8d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M22 36c2-3 5-3 6 0M36 34c2-3 5-2 6 1" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="8" cy="24" r="2.4" fill="#ffe14a" stroke="${ink}" stroke-width="1.2"/>
     `),
   },
   {
     id: 'rosas',
     name: 'Rosas',
     shout: 'ROSAS',
-    blurb: 'Un ramo volando',
+    blurb: 'Ramo de gala',
     shop: 'gems',
     price: 4,
     flight: 'roses',
     svg: icon(`
-      <path d="M32 58V34" stroke="#2ebd6a" stroke-width="4" stroke-linecap="round"/>
-      <path d="M32 44c-8 2-12-4-8-8" fill="none" stroke="#2ebd6a" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="32" cy="24" r="12" fill="#e23b3b" stroke="${ink}" stroke-width="3"/>
-      <circle cx="32" cy="24" r="5" fill="#ff8aa0" stroke="${ink}" stroke-width="2"/>
+      <circle cx="8" cy="12" r="2.6" fill="#ffe14a" stroke="${ink}" stroke-width="1.2"/>
+      <rect x="52" y="8" width="5" height="5" fill="#7ecbff" stroke="${ink}" stroke-width="1.2"/>
+      <path d="M20 60V34M32 62V30M44 60V34" stroke="#2ebd6a" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="20" cy="28" r="9" fill="#ff4d6a" stroke="${ink}" stroke-width="2.2"/>
+      <circle cx="20" cy="28" r="3.4" fill="#ffd0e0"/>
+      <circle cx="44" cy="28" r="9" fill="#e23b3b" stroke="${ink}" stroke-width="2.2"/>
+      <circle cx="44" cy="28" r="3.4" fill="#ffd0e0"/>
+      <circle cx="32" cy="18" r="11" fill="#ff2d95" stroke="${ink}" stroke-width="2.4"/>
+      <circle cx="32" cy="18" r="4" fill="#ffe14a"/>
+      <path d="M16 40h32l-5 8H21z" fill="#ffe14a" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
     `),
   },
 ];
