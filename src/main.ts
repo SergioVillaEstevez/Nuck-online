@@ -2462,14 +2462,6 @@ function renderMatch(): string {
     }
   }
   const named = activeName(table);
-  const phase = intent === 'cup' && !table.over
-    ? (CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]?.name || 'Torneo')
-    : table.series
-    ? `${table.series.you}–${table.series.foe}`
-    : table.over && !impact
-      ? 'Fin'
-      : named || (youLive ? 'Tu turno' : 'Su turno');
-  const phaseClass = table.over && !impact ? 'fin' : youLive ? 'you' : 'foe';
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
   const heroFace: EffectFace | null = spinning ? null : (impact?.face ?? table.die);
   if (!impact && !rolling) armSkull(table);
@@ -2579,20 +2571,15 @@ function renderMatch(): string {
   return `
     <div class="stage" style="--age:${age}">
       <header class="topbar">
-        <div class="top-actions">
-          <button type="button" class="ghost tiny" data-act="leave">Salir</button>
-          ${tutorialButton('tiny')}
-        </div>
-        <p class="logo">Nuck</p>
+        <button type="button" class="ghost tiny" data-act="leave">Salir</button>
         <div class="top-status">
           ${bellButton()}
           ${eyeButton()}
           <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar ritmo' : 'Activar ritmo'}">♪</button>
-          <p class="phase ${phaseClass}${seconds ? ' clock' : ''}">${seconds ? `${seconds} s` : phase}</p>
+          ${seconds ? `<p class="phase clock">${seconds} s</p>` : ''}
         </div>
       </header>
       <p class="ticker" aria-live="polite">${escapeHtml(table.line)}</p>
-      <p class="soft">${escapeHtml(table.tip)}</p>
       ${intent === 'cup' ? ladderHtml(true, cupNote.startsWith('¡Campeón') ? CUP_ROUNDS.length : player.cupRound) : ''}
       <div class="table">
         ${lane('foe', foeLabel, foeScore, foeLive)}
