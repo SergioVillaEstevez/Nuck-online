@@ -1578,10 +1578,7 @@ function renderShop(): string {
       <h2>Dados de gala</h2>
       <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
       ${keptCards('die', 'gems')}
-      <h2>Espectáculos</h2>
-      <p class="tip">Pulsa uno y mira el espectáculo antes de comprarlo.</p>
-      <div class="shop-grid">${shopEmotes('gems').filter((emote) => !isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>
-      <h2>Dados</h2>
+      <h2>Emoji de dados</h2>
       <p class="tip">Ocho dados con cara. Pulsa uno y míralo rodar en 3D.</p>
       <div class="shop-grid">${shopEmotes('gems').filter((emote) => isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>`;
   } else {
@@ -2860,7 +2857,7 @@ app.addEventListener('click', (event) => {
   if (act === 'shop') {
     screen = 'shop';
     note = shopTab === 'premium'
-      ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
+      ? 'Épocas de gala y emoji de dados. 40 monedas compran una gema.'
       : shopTab === 'pass'
         ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
         : 'Tableros, dados de época y cuatro dados planos.';
@@ -2873,7 +2870,7 @@ app.addEventListener('click', (event) => {
       shopTab = tab;
       emotePreview = '';
       note = tab === 'premium'
-        ? 'Épocas de gala y espectáculos de gema. 40 monedas compran una gema.'
+        ? 'Épocas de gala y emoji de dados. 40 monedas compran una gema.'
         : tab === 'pass'
           ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
           : 'Tableros, dados de época y cuatro dados planos.';
