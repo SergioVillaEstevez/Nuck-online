@@ -134,7 +134,8 @@ function publicTaunt(room) {
   const id = clipTaunt(taunt?.id);
   const at = Number(taunt?.at);
   if (!id || !Number.isFinite(at)) return null;
-  return { side: taunt.side === 'foe' ? 'foe' : 'you', id, at };
+  const avatar = String(taunt.avatar || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16) || 'pipo';
+  return { side: taunt.side === 'foe' ? 'foe' : 'you', id, at, avatar };
 }
 
 function expired(room) {
@@ -539,7 +540,8 @@ export async function handler(event) {
         }
         const prev = room.taunt;
         if (prev && prev.side === side && Date.now() - Number(prev.at) < 700) return { room };
-        room.taunt = { side, id, at: Date.now() };
+        const avatar = String(body.avatar || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16) || 'pipo';
+        room.taunt = { side, id, at: Date.now(), avatar };
         return { room };
       });
       if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });

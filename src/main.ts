@@ -16,7 +16,7 @@ import {
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes } from './game/emotes';
+import { EMOTES, clipTaunt, emoteById, emoteOwned, flightBits, flightHtml, loadout, shopEmotes, type Emote } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -148,7 +148,7 @@ let meterNote = '';
 let rewarded = false;
 let rematchHold = false;
 let emoteSlot = 0;
-let liveTaunt: { side: NuckSide; id: string; at: number } | null = null;
+let liveTaunt: { side: NuckSide; id: string; at: number; avatar: string } | null = null;
 let liveTauntTimer = 0;
 let seenTauntAt = 0;
 const TAUNT_MS = 2600;
@@ -496,8 +496,8 @@ function clearLiveTaunt(): void {
   liveTauntTimer = 0;
 }
 
-function armLiveTaunt(side: NuckSide, id: string, at: number): void {
-  liveTaunt = { side, id, at };
+function armLiveTaunt(side: NuckSide, id: string, at: number, avatar = 'pipo'): void {
+  liveTaunt = { side, id, at, avatar };
   if (liveTauntTimer) window.clearTimeout(liveTauntTimer);
   const left = Math.max(280, TAUNT_MS - Math.max(0, Date.now() - at));
   liveTauntTimer = window.setTimeout(() => {
@@ -515,7 +515,7 @@ function noteRoomTaunt(next: NuckRoom): void {
   if (Date.now() - raw.at > TAUNT_MS + 700) return;
   const side: NuckSide = next.side === 'you' ? raw.side : (raw.side === 'you' ? 'foe' : 'you');
   if (liveTaunt && liveTaunt.side === side && liveTaunt.id === raw.id && Math.abs(liveTaunt.at - raw.at) < 3000) return;
-  armLiveTaunt(side, raw.id, raw.at);
+  armLiveTaunt(side, raw.id, raw.at, raw.avatar || 'pipo');
 }
 
 function onRoom(next: NuckRoom): void {
@@ -1471,6 +1471,11 @@ function chosenPokes(): string[] {
   return loadout(locker.emotes, locker.ownedEmotes);
 }
 
+function kingEmote(avatar: string, emote: Emote, big = false): string {
+  const shout = big ? `<b>${escapeHtml(emote.shout)}</b>` : '';
+  return `<span class="king-wrap${big ? ' big' : ''}"><span class="king-emote">${dollSvg(avatar)}<i class="king-mood">${emote.svg}</i></span>${shout}</span>`;
+}
+
 function emoteCard(itemId: string): string {
   const emote = emoteById(itemId);
   const owned = emoteOwned(emote.id, locker.ownedEmotes);
@@ -1486,7 +1491,7 @@ function emoteCard(itemId: string): string {
   }
   return `
     <article class="shop-card${worn ? ' on' : ''}">
-      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}</div>
+      <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}" aria-hidden="true">${emote.flight ? flightBits(emote.flight, 4) : ''}${kingEmote(player.avatar, emote)}</div>
       <strong>${escapeHtml(emote.name)}</strong>
       <small>${escapeHtml(emote.blurb || emote.shout)}</small>
       ${button}
@@ -1679,7 +1684,7 @@ function renderProfile(): string {
         : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
       <button type="button" class="poke-row" data-act="emotes" aria-label="Elegir emojis para picar">
         <span>Para picar</span>
-        <span class="poke-faces">${chosenPokes().map((id) => emoteById(id).svg).join('')}</span>
+        <span class="poke-faces">${chosenPokes().map((id) => kingEmote(player.avatar, emoteById(id))).join('')}</span>
       </button>
       <p class="tip">Torneos ganados: ${player.cups}</p>
       <p class="tip">${escapeHtml(note)}</p>
@@ -1695,7 +1700,7 @@ function renderEmotes(): string {
     const mark = chosen.includes(id) ? ' used' : '';
     const lock = owned ? '' : ' locked';
     const tag = owned ? emote.name : 'Tienda';
-    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${emote.svg}<small>${escapeHtml(tag)}</small></button>`;
+    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${kingEmote(player.avatar, emote)}<small>${escapeHtml(tag)}</small></button>`;
   };
   const free = EMOTES.filter((emote) => !emote.shop).map((emote) => cell(emote.id)).join('');
   const bought = EMOTES.filter((emote) => emote.shop).map((emote) => cell(emote.id)).join('');
@@ -1705,9 +1710,9 @@ function renderEmotes(): string {
         <button type="button" class="back-party" data-act="profile">← Perfil</button>
       </div>
       <h2>Para picar</h2>
-      <p class="tip">Elige los 4 que salen bajo tu tablero. Tu rival los ve al momento.</p>
+      <p class="tip">Elige los 4. Al enviarlos sale tu muñeco en grande y tu rival lo ve al momento.</p>
       <div class="poke-slots">
-        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
+        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${kingEmote(player.avatar, emoteById(id))}</button>`).join('')}
       </div>
       <h2>De serie</h2>
       <div class="poke-grid">${free}</div>
@@ -2510,22 +2515,21 @@ function tauntFlight(): string {
   if (!emote.flight) return '';
   const age = Math.max(0, Date.now() - liveTaunt.at);
   if (age > TAUNT_MS) return '';
-  return flightHtml(emote.flight, liveTaunt.side, age, escapeHtml(emote.shout));
+  return flightHtml(emote.flight, liveTaunt.side, age);
 }
 
 function tauntPop(side: NuckSide): string {
   if (!liveTaunt || liveTaunt.side !== side) return '';
   const emote = emoteById(liveTaunt.id);
-  if (emote.flight) return '';
   const age = Math.max(0, Date.now() - liveTaunt.at);
   if (age > TAUNT_MS) return '';
-  return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+  return `<div class="taunt-pop" style="--pop:${age}">${kingEmote(liveTaunt.avatar, emote, true)}</div>`;
 }
 
 function pokeTray(): string {
   return `<div class="poke-tray">${chosenPokes().map((id) => {
     const emote = emoteById(id);
-    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
+    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${kingEmote(player.avatar, emote)}</button>`;
   }).join('')}</div>`;
 }
 
@@ -2948,9 +2952,9 @@ app.addEventListener('click', (event) => {
     if (!id) return;
     const now = Date.now();
     if (liveTaunt && liveTaunt.side === 'you' && now - liveTaunt.at < 700) return;
-    armLiveTaunt('you', id, now);
+    armLiveTaunt('you', id, now, player.avatar);
     render();
-    if (mode === 'online' && room) void room.poke(id).catch(() => undefined);
+    if (mode === 'online' && room) void room.poke(id, player.avatar).catch(() => undefined);
     return;
   }
   if (act === 'buddies') {

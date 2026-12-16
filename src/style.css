@@ -3033,12 +3033,53 @@ button.poke-row {
   text-transform: uppercase;
 }
 
-.poke-faces { display: flex; gap: 2px; }
+.poke-faces { display: flex; gap: 4px; }
 
-.poke-faces .emote,
-.poke-slots .emote,
-.poke-grid .emote,
-.poke-tray .emote { width: 36px; height: 36px; display: block; }
+.king-wrap { display: grid; justify-items: center; }
+
+.king-emote {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 3px solid #1a120e;
+  background: radial-gradient(circle at 50% 16%, #fffdf8 0%, #ffe7b0 48%, #f0b429 100%);
+  box-shadow: 0 0 0 2px #ffd23a, 3px 3px 0 #1a120e;
+}
+
+.king-emote .doll {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  width: 148%;
+  height: auto;
+  transform: translateX(-50%);
+}
+
+.king-mood {
+  position: absolute;
+  right: -2%;
+  bottom: -2%;
+  width: 48%;
+  height: 48%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #1a120e;
+  background: #fffdf8;
+}
+
+.king-mood .emote { width: 86%; height: 86%; display: block; }
+
+.poke-faces .king-emote { width: 34px; height: 34px; box-shadow: 0 0 0 2px #ffd23a, 2px 2px 0 #1a120e; }
+
+.poke-slots .king-emote { width: 52px; height: 52px; }
+
+.poke-grid .king-emote { width: 48px; height: 48px; margin: 0 auto; }
+
+.poke-tray .king-emote { width: 44px; height: 44px; }
 
 .poke-slots {
   display: flex;
@@ -3166,50 +3207,72 @@ button.poke-row {
 }
 
 .poke-tray button {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  border-width: 2px;
-  box-shadow: 2px 2px 0 #1a120e;
+  background: transparent;
+  box-shadow: none;
 }
-
-.poke-tray .emote { width: 30px; height: 30px; margin: auto; }
 
 .taunt-pop {
   position: absolute;
   left: 50%;
-  top: 8%;
+  top: 4%;
   z-index: 8;
-  width: 96px;
-  margin-left: -48px;
+  width: 132px;
+  margin-left: -66px;
   display: grid;
   justify-items: center;
   pointer-events: none;
-  animation: taunt-pop 1.8s cubic-bezier(.16, .84, .32, 1) both;
+}
+
+.taunt-pop .king-emote {
+  width: 112px;
+  height: 112px;
+  border-width: 4px;
+  box-shadow: 0 0 0 4px #ffd23a, 0 0 0 8px #1a120e, 5px 6px 0 #1a120e;
+  animation: king-pop 2.4s cubic-bezier(.16, .84, .32, 1) both;
   animation-delay: calc(var(--pop) * -1ms);
 }
 
-.taunt-pop .emote {
-  width: 72px;
-  height: 72px;
-  filter: drop-shadow(3px 4px 0 #1a120e);
-}
+.taunt-pop .king-mood { width: 42%; height: 42%; }
 
-.taunt-pop b {
-  margin-top: -4px;
+.king-wrap.big b {
+  margin-top: 4px;
   font-family: Bungee, sans-serif;
   font-weight: 400;
-  font-size: 14px;
-  letter-spacing: 0.04em;
+  font-size: 16px;
+  letter-spacing: 0.06em;
   color: #fffdf8;
   text-shadow: 2px 2px 0 #1a120e;
+  animation: king-pop 2.4s cubic-bezier(.16, .84, .32, 1) both;
+  animation-delay: calc(var(--pop) * -1ms);
 }
 
-@keyframes taunt-pop {
-  0% { transform: translateY(10px) scale(0.35); opacity: 0; }
-  12% { transform: translateY(0) scale(1.08); opacity: 1; }
-  70% { transform: translateY(-6px) scale(1); opacity: 1; }
-  100% { transform: translateY(-16px) scale(0.92); opacity: 0; }
+.emote-stage .king-emote {
+  width: 62px;
+  height: 62px;
+  z-index: 1;
+}
+
+.king-mood .emote,
+.emote-stage .king-mood .emote,
+.flight-preview .king-mood .emote {
+  position: static;
+  width: 86%;
+  height: 86%;
+}
+
+@keyframes king-pop {
+  0% { transform: scale(0.12) rotate(-14deg); opacity: 0; }
+  14% { transform: scale(1.14) rotate(5deg); opacity: 1; }
+  24% { transform: scale(0.94) rotate(-3deg); }
+  34% { transform: scale(1.05) rotate(0deg); }
+  72% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.55) translateY(-10px); opacity: 0; }
 }
 
 .taunt-flight {
@@ -3261,7 +3324,7 @@ button.poke-row {
   letter-spacing: 0.04em;
   color: #fffdf8;
   text-shadow: 3px 3px 0 #1a120e;
-  animation: taunt-pop 2.2s cubic-bezier(.16, .84, .32, 1) both;
+  animation: king-pop 2.2s cubic-bezier(.16, .84, .32, 1) both;
   animation-delay: calc(var(--pop) * -1ms);
 }
 

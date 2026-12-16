@@ -77,19 +77,31 @@ interface Snapshot {
   pals?: boolean;
   rematchHost?: boolean;
   rematchGuest?: boolean;
-  taunt?: { side: NuckSide; id: string; at: number } | null;
+  taunt?: RoomTaunt | null;
   token?: string;
   role?: 'host' | 'guest';
 }
 
 type Listener = () => void;
 
-function readTaunt(value: Snapshot['taunt']): { side: NuckSide; id: string; at: number } | null {
+export interface RoomTaunt {
+  side: NuckSide;
+  id: string;
+  at: number;
+  avatar: string;
+}
+
+function clipAvatar(value: unknown): string {
+  const id = String(value ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16);
+  return id || 'pipo';
+}
+
+function readTaunt(value: Snapshot['taunt']): RoomTaunt | null {
   if (!value) return null;
   const id = clipTaunt(value.id);
   const at = Number(value.at);
   if (!id || !Number.isFinite(at)) return null;
-  return { side: value.side === 'foe' ? 'foe' : 'you', id, at };
+  return { side: value.side === 'foe' ? 'foe' : 'you', id, at, avatar: clipAvatar(value.avatar) };
 }
 
 async function api<T>(init: RequestInit & { query?: Record<string, string> }): Promise<T> {
@@ -125,7 +137,7 @@ export class NuckRoom {
   pals = false;
   rematchHost = false;
   rematchGuest = false;
-  taunt: { side: NuckSide; id: string; at: number } | null = null;
+  taunt: RoomTaunt | null = null;
   table: NuckTable | null = null;
   private token = '';
   private revision = 0;
@@ -165,12 +177,12 @@ export class NuckRoom {
     return send;
   }
 
-  poke(id: string): Promise<void> {
+  poke(id: string, avatar = ''): Promise<void> {
     const clean = clipTaunt(id);
     if (this.closed || !this.token || !clean || this.status !== 'playing') return Promise.resolve();
     const send = this.syncTail.then(() => api<Snapshot>({
       method: 'POST',
-      body: JSON.stringify({ action: 'taunt', code: this.code, token: this.token, id: clean }),
+      body: JSON.stringify({ action: 'taunt', code: this.code, token: this.token, id: clean, avatar: clipAvatar(avatar) }),
     })).then((data) => {
       this.apply(data);
     });
