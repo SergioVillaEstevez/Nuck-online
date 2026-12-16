@@ -2,6 +2,7 @@ import {
   applyNuckMove, isRules, newNuck, rulesFromSeed, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
 import { ownedSkin } from './shop';
+import { clipTaunt } from './emotes';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
 export type RoomKind = 'classic' | 'duo' | 'cup' | 'wild' | 'rank';
@@ -76,11 +77,20 @@ interface Snapshot {
   pals?: boolean;
   rematchHost?: boolean;
   rematchGuest?: boolean;
+  taunt?: { side: NuckSide; id: string; at: number } | null;
   token?: string;
   role?: 'host' | 'guest';
 }
 
 type Listener = () => void;
+
+function readTaunt(value: Snapshot['taunt']): { side: NuckSide; id: string; at: number } | null {
+  if (!value) return null;
+  const id = clipTaunt(value.id);
+  const at = Number(value.at);
+  if (!id || !Number.isFinite(at)) return null;
+  return { side: value.side === 'foe' ? 'foe' : 'you', id, at };
+}
 
 async function api<T>(init: RequestInit & { query?: Record<string, string> }): Promise<T> {
   const url = new URL(API, location.origin);
@@ -115,6 +125,7 @@ export class NuckRoom {
   pals = false;
   rematchHost = false;
   rematchGuest = false;
+  taunt: { side: NuckSide; id: string; at: number } | null = null;
   table: NuckTable | null = null;
   private token = '';
   private revision = 0;
@@ -147,6 +158,19 @@ export class NuckRoom {
     const send = this.syncTail.then(() => api<Snapshot>({
       method: 'POST',
       body: JSON.stringify({ action: 'rematch', code: this.code, token: this.token }),
+    })).then((data) => {
+      this.apply(data);
+    });
+    this.syncTail = send.then(() => undefined, () => undefined);
+    return send;
+  }
+
+  poke(id: string): Promise<void> {
+    const clean = clipTaunt(id);
+    if (this.closed || !this.token || !clean || this.status !== 'playing') return Promise.resolve();
+    const send = this.syncTail.then(() => api<Snapshot>({
+      method: 'POST',
+      body: JSON.stringify({ action: 'taunt', code: this.code, token: this.token, id: clean }),
     })).then((data) => {
       this.apply(data);
     });
@@ -346,6 +370,7 @@ export class NuckRoom {
     this.pals = !!data.pals;
     this.rematchHost = !!data.rematchHost;
     this.rematchGuest = !!data.rematchGuest;
+    this.taunt = readTaunt(data.taunt);
     if (data.notice) this.notice = data.notice;
     if (data.status === 'ended') {
       this.status = 'ended';

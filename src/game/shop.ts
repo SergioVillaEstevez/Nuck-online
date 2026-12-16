@@ -1,4 +1,5 @@
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS } from './avatars';
+import { DEFAULT_POKES, loadout } from './emotes';
 
 export interface ShopItem {
   id: string;
@@ -127,6 +128,7 @@ export interface Locker {
   passClaimed: string[];
   seasonGames: number;
   dolls: string[];
+  emotes: string[];
 }
 
 const KEY = 'nuck-locker';
@@ -144,6 +146,7 @@ export function freshLocker(): Locker {
     passClaimed: [],
     seasonGames: 0,
     dolls: [],
+    emotes: [...DEFAULT_POKES],
   };
 }
 
@@ -182,6 +185,7 @@ export function loadLocker(): Locker {
       passClaimed: claimed,
       seasonGames: count(data.seasonGames, 0),
       dolls,
+      emotes: loadout(data.emotes),
     };
   } catch {
     return freshLocker();

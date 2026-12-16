@@ -1,6 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { randomBytes } from 'node:crypto';
 import { applyNuckMove, newNuck, rulesFromSeed, serverRoll } from '../../src/game/nuck.ts';
+import { clipTaunt } from '../../src/game/emotes.ts';
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
@@ -124,7 +125,16 @@ function publicRoom(room) {
     pals: !!room.pals,
     rematchHost: !!room.rematchHost,
     rematchGuest: !!room.rematchGuest,
+    taunt: publicTaunt(room),
   };
+}
+
+function publicTaunt(room) {
+  const taunt = room.taunt;
+  const id = clipTaunt(taunt?.id);
+  const at = Number(taunt?.at);
+  if (!id || !Number.isFinite(at)) return null;
+  return { side: taunt.side === 'foe' ? 'foe' : 'you', id, at };
 }
 
 function expired(room) {
@@ -443,6 +453,7 @@ export async function handler(event) {
         room.rules = opened.rules;
         room.table = opened.table;
         room.notice = '';
+        room.taunt = null;
         return { room };
       });
       if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
@@ -507,7 +518,28 @@ export async function handler(event) {
           room.rematchHost = false;
           room.rematchGuest = false;
           room.notice = '';
+          room.taunt = null;
         }
+        return { room };
+      });
+      if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+      if (result.error) return ok(result.error, result.body);
+      if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      return ok(200, publicRoom(result.room));
+    }
+
+    if (action === 'taunt') {
+      const id = clipTaunt(body.id);
+      if (!id) return ok(400, { error: 'Ese emoji no existe.' });
+      const result = await updateRoom(store, code, (room) => {
+        const side = sideFor(room, token);
+        if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (room.status !== 'playing') {
+          return { done: true, error: 409, body: { error: 'La partida no está en juego.', room: publicRoom(room) } };
+        }
+        const prev = room.taunt;
+        if (prev && prev.side === side && Date.now() - Number(prev.at) < 700) return { room };
+        room.taunt = { side, id, at: Date.now() };
         return { room };
       });
       if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });

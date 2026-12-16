@@ -13,9 +13,10 @@ import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSo
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
-  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout,
+  advancePass, boardSkinClass, buy, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
   type Locker, type ShopItem,
 } from './game/shop';
+import { EMOTES, clipTaunt, emoteById, loadout } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -26,7 +27,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'emotes' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -146,6 +147,11 @@ let meter: Gate | null = null;
 let meterNote = '';
 let rewarded = false;
 let rematchHold = false;
+let emoteSlot = 0;
+let liveTaunt: { side: NuckSide; id: string; at: number } | null = null;
+let liveTauntTimer = 0;
+let seenTauntAt = 0;
+const TAUNT_MS = 1800;
 let purseNote = 0;
 const SHOT_MS = 10000;
 const RANK_WAIT_MS = 9000;
@@ -484,6 +490,34 @@ function revealAge(face: NuckFace): number {
 
 let paying = false;
 
+function clearLiveTaunt(): void {
+  liveTaunt = null;
+  if (liveTauntTimer) window.clearTimeout(liveTauntTimer);
+  liveTauntTimer = 0;
+}
+
+function armLiveTaunt(side: NuckSide, id: string, at: number): void {
+  liveTaunt = { side, id, at };
+  if (liveTauntTimer) window.clearTimeout(liveTauntTimer);
+  const left = Math.max(280, TAUNT_MS - Math.max(0, Date.now() - at));
+  liveTauntTimer = window.setTimeout(() => {
+    liveTaunt = null;
+    liveTauntTimer = 0;
+    render();
+  }, left);
+}
+
+function noteRoomTaunt(next: NuckRoom): void {
+  const raw = next.taunt;
+  if (!raw) return;
+  if (raw.at === seenTauntAt) return;
+  seenTauntAt = raw.at;
+  if (Date.now() - raw.at > TAUNT_MS + 700) return;
+  const side: NuckSide = next.side === 'you' ? raw.side : (raw.side === 'you' ? 'foe' : 'you');
+  if (liveTaunt && liveTaunt.side === side && liveTaunt.id === raw.id && Math.abs(liveTaunt.at - raw.at) < 3000) return;
+  armLiveTaunt(side, raw.id, raw.at);
+}
+
 function onRoom(next: NuckRoom): void {
   if (awaitingRoll && next.table) {
     const view = nuckPerspective(next.table, next.side);
@@ -510,6 +544,7 @@ function onRoom(next: NuckRoom): void {
   }
   if (next.status === 'playing') {
     if (next.table && boardsClear(next.table)) {
+      if (rematchHold || watch) clearLiveTaunt();
       rematchHold = false;
       if (watch) {
         watch = null;
@@ -519,6 +554,7 @@ function onRoom(next: NuckRoom): void {
     }
     if (!paying) beginMatch();
     paying = true;
+    noteRoomTaunt(next);
     screen = 'play';
     if ((next.kind === 'cup' || next.kind === 'wild') && next.table && isRules(next.table.rules)) {
       const key = `${next.code}:${next.table.rng}`;
@@ -585,6 +621,7 @@ function goPick(): void {
   friendOpen = '';
   noticesOpen = false;
   rematchHold = false;
+  clearLiveTaunt();
   note = '¡Elige tu mesa!';
   render();
 }
@@ -592,6 +629,7 @@ function goPick(): void {
 function beginMatch(): void {
   rewarded = false;
   rematchHold = false;
+  clearLiveTaunt();
   purseNote = 0;
   trophyNote = '';
   cupNote = '';
@@ -1607,8 +1645,31 @@ function renderProfile(): string {
       ${player.titles.length
         ? `<div class="title-row">${player.titles.map((id) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}">${escapeHtml(titleName(id))}</button>`).join('')}<button type="button" class="${player.title ? '' : 'on'}" data-act="title" data-id="">Sin título</button></div>`
         : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
+      <button type="button" class="poke-row" data-act="emotes" aria-label="Elegir emojis para picar">
+        <span>Para picar</span>
+        <span class="poke-faces">${loadout(locker.emotes).map((id) => emoteById(id).svg).join('')}</span>
+      </button>
       <p class="tip">Torneos ganados: ${player.cups}</p>
       <p class="tip">${escapeHtml(note)}</p>
+    </section>
+  `;
+}
+
+function renderEmotes(): string {
+  const chosen = loadout(locker.emotes);
+  return `
+    <section class="lobby shop retro-screen">
+      <div class="profile-bar">
+        <button type="button" class="back-party" data-act="profile">← Perfil</button>
+      </div>
+      <h2>Para picar</h2>
+      <p class="tip">Elige los 4 que salen bajo tu tablero. Tu rival los ve al momento.</p>
+      <div class="poke-slots">
+        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
+      </div>
+      <div class="poke-grid">
+        ${EMOTES.map((emote) => `<button type="button" class="${chosen.includes(emote.id) ? 'used' : ''}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}<small>${escapeHtml(emote.name)}</small></button>`).join('')}
+      </div>
     </section>
   `;
 }
@@ -2314,7 +2375,9 @@ function renderMatch(): string {
             skin: sideDie(side) || false,
           })}
           ${flash}
+          ${tauntPop(side)}
         </div>
+        ${side === 'you' ? pokeTray() : ''}
       </article>
     `;
   };
@@ -2396,6 +2459,21 @@ function renderMatch(): string {
   `;
 }
 
+function tauntPop(side: NuckSide): string {
+  if (!liveTaunt || liveTaunt.side !== side) return '';
+  const emote = emoteById(liveTaunt.id);
+  const age = Math.max(0, Date.now() - liveTaunt.at);
+  if (age > TAUNT_MS) return '';
+  return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+}
+
+function pokeTray(): string {
+  return `<div class="poke-tray">${loadout(locker.emotes).map((id) => {
+    const emote = emoteById(id);
+    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
+  }).join('')}</div>`;
+}
+
 function rematchButton(table: NuckTable): string {
   if (!room?.pals || mode !== 'online' || !table.over || table.series) return '';
   const mine = room.mineRematch || rematchHold;
@@ -2472,9 +2550,9 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
   const party = menu;
-  const retro = screen === 'profile' || screen === 'figures' || screen === 'buddies';
+  const retro = screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies';
   const showBrand = screen === 'buddies';
   const lead = screen === 'room'
     ? 'Manda el código y que entren a tu lobby.'
@@ -2488,6 +2566,8 @@ function shell(): string {
         ? 'Tus amigos, y a quién invitas.'
       : screen === 'figures'
         ? 'Elige un muñeco o una mascota.'
+      : screen === 'emotes'
+        ? 'Cuatro piques para la partida.'
       : screen === 'profile'
         ? 'Tu ficha.'
       : screen === 'modes' || screen === 'duo-names'
@@ -2509,6 +2589,8 @@ function shell(): string {
         ? renderProfile()
       : screen === 'figures'
         ? renderFigures()
+      : screen === 'emotes'
+        ? renderEmotes()
       : screen === 'buddies'
         ? renderBuddies()
       : screen === 'ranks'
@@ -2606,7 +2688,7 @@ function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
   app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + introHtml();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'emotes' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();
@@ -2762,6 +2844,43 @@ app.addEventListener('click', (event) => {
     screen = 'figures';
     note = 'Toca uno para ponerlo en tu ficha.';
     render();
+    return;
+  }
+  if (act === 'emotes') {
+    emoteSlot = 0;
+    screen = 'emotes';
+    note = 'Toca un hueco y luego el emoji.';
+    render();
+    return;
+  }
+  if (act === 'emote-slot') {
+    emoteSlot = Math.max(0, Math.min(3, Number(button.getAttribute('data-slot')) || 0));
+    render();
+    return;
+  }
+  if (act === 'emote-pick') {
+    const id = clipTaunt(button.getAttribute('data-id'));
+    if (!id) return;
+    const next = loadout(locker.emotes);
+    const other = next.indexOf(id);
+    if (other !== emoteSlot) {
+      if (other >= 0) next[other] = next[emoteSlot]!;
+      next[emoteSlot] = id;
+      locker = { ...locker, emotes: next };
+      saveLocker(locker);
+      emoteSlot = (emoteSlot + 1) % 4;
+    }
+    render();
+    return;
+  }
+  if (act === 'taunt') {
+    const id = clipTaunt(button.getAttribute('data-id'));
+    if (!id) return;
+    const now = Date.now();
+    if (liveTaunt && liveTaunt.side === 'you' && now - liveTaunt.at < 700) return;
+    armLiveTaunt('you', id, now);
+    render();
+    if (mode === 'online' && room) void room.poke(id).catch(() => undefined);
     return;
   }
   if (act === 'buddies') {

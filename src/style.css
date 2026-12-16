@@ -3000,11 +3000,150 @@ button.arcade-frame {
 
 .edit-pen svg { width: 18px; height: 18px; display: block; }
 
-.lobby.profile-fit { gap: 8px; }
+.lobby.profile-fit { gap: 4px; }
 
-.lobby.profile-fit .arcade { gap: 4px; }
+.lobby.profile-fit .arcade { gap: 2px; }
 
-.lobby.profile-fit .arcade-frame { width: 104px; height: 128px; }
+.lobby.profile-fit .arcade-frame { width: 88px; height: 96px; }
+
+.lobby.profile-fit .profile-code { font-size: 20px; }
+
+.lobby.profile-fit h2 { margin: 0; font-size: 18px; }
+
+.lobby.profile-fit .stats { gap: 6px; }
+
+.lobby.profile-fit .stats li { padding: 6px 8px; }
+
+.lobby.profile-fit .stats strong { font-size: 22px; }
+
+button.poke-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 8px 4px 14px;
+  background: #fff6e8;
+  color: #1a120e;
+  border-color: #1a120e;
+  box-shadow: 3px 3px 0 #ff4d8d;
+  font: 800 13px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.poke-faces { display: flex; gap: 2px; }
+
+.poke-faces .emote,
+.poke-slots .emote,
+.poke-grid .emote,
+.poke-tray .emote { width: 36px; height: 36px; display: block; }
+
+.poke-slots {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.poke-slots button,
+.poke-grid button,
+.poke-tray button {
+  min-height: 0;
+  padding: 4px;
+  background: #fff6e8;
+  color: #1a120e;
+  border-color: #1a120e;
+  box-shadow: 3px 3px 0 #1a120e;
+}
+
+.poke-slots button {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.poke-slots button.on { box-shadow: 3px 3px 0 #ffd23a; background: #fff1b8; }
+
+.poke-slots .emote { width: 48px; height: 48px; margin: auto; }
+
+.poke-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.poke-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  height: auto;
+  padding: 6px 2px 8px;
+  border-radius: 14px;
+}
+
+.poke-grid button.used { background: #ffe7b0; }
+
+.poke-grid small {
+  font: 800 9px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.poke-tray {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.poke-tray button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 #1a120e;
+}
+
+.poke-tray .emote { width: 30px; height: 30px; margin: auto; }
+
+.taunt-pop {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  z-index: 8;
+  width: 96px;
+  margin-left: -48px;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  animation: taunt-pop 1.8s cubic-bezier(.16, .84, .32, 1) both;
+  animation-delay: calc(var(--pop) * -1ms);
+}
+
+.taunt-pop .emote {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(3px 4px 0 #1a120e);
+}
+
+.taunt-pop b {
+  margin-top: -4px;
+  font-family: Bungee, sans-serif;
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: #fffdf8;
+  text-shadow: 2px 2px 0 #1a120e;
+}
+
+@keyframes taunt-pop {
+  0% { transform: translateY(10px) scale(0.35); opacity: 0; }
+  16% { transform: translateY(0) scale(1.08); opacity: 1; }
+  68% { transform: translateY(-6px) scale(1); opacity: 1; }
+  100% { transform: translateY(-16px) scale(0.92); opacity: 0; }
+}
 
 .arcade-frame .doll { width: 100%; height: 100%; }
 
