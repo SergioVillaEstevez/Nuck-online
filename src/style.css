@@ -191,12 +191,7 @@ body:has(.party) {
 }
 
 body:has(.stage) {
-  background:
-    radial-gradient(circle at 8% 12%, #ff4d8d66, transparent 28%),
-    radial-gradient(circle at 92% 8%, #2f6bff66, transparent 30%),
-    radial-gradient(circle at 86% 92%, #2ebd6a55, transparent 26%),
-    radial-gradient(circle at 6% 88%, #ffd23a55, transparent 24%),
-    linear-gradient(165deg, #3a1878 0%, #1a1030 46%, #123056 100%);
+  background: var(--lobby-bg);
 }
 
 #app:has(.party) {
@@ -1848,7 +1843,7 @@ label {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #cbb892 url('./assets/olympus-mesa.jpg') center / cover no-repeat;
+  background: var(--lobby-bg);
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -2072,7 +2067,7 @@ button.sound.off::after {
 .table {
   position: absolute;
   z-index: 2;
-  inset: 19% 9% 7% 9%;
+  inset: max(56px, calc(env(safe-area-inset-top) + 48px)) 14px max(14px, env(safe-area-inset-bottom)) 14px;
   min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1.05fr) auto minmax(0, 1.22fr);
