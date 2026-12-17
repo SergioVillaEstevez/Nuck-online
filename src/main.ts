@@ -2501,10 +2501,6 @@ function renderMatch(): string {
           <strong class="score ${headPop(side, stamp)}">${side === 'foe' && kit.veilFoe > 0 ? '···' : score}</strong>
         </header>
         <div class="felt ${boardSkinClass(sideBoard(side))}">
-          <i class="jewel a" aria-hidden="true"></i>
-          <i class="jewel b" aria-hidden="true"></i>
-          <i class="jewel c" aria-hidden="true"></i>
-          <i class="jewel d" aria-hidden="true"></i>
           ${boardHtml(side, boards[side], {
             clickable: (duoLocal ? side === table.turn : side === 'you') && canPlace,
             open: openColumns(table[side], table.rules),
