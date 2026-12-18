@@ -13,7 +13,7 @@ import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSo
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
-  advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker,
+  advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker, spendCoins,
   type Locker, type ShopItem,
 } from './game/shop';
 import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightBits, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
@@ -26,8 +26,13 @@ import {
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
+import {
+  AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
+  callRaise, canRaise, entryFor, grantDrop, openStake,
+  type EventKind, type Stake,
+} from './game/events';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'emotes' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'emotes' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'events' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -161,6 +166,10 @@ function tauntMs(id: string): number {
   return emoteById(id).flight ? SHOW_MS : TAUNT_MS;
 }
 let purseNote = 0;
+let eventStake: Stake | null = null;
+let eventNote = '';
+let adUntil = 0;
+let adTimer = 0;
 const SHOT_MS = 10000;
 const RANK_WAIT_MS = 9000;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -637,6 +646,8 @@ function goPick(): void {
   setRoom(null);
   local = null;
   mode = null;
+  eventStake = null;
+  eventNote = '';
   screen = 'pick';
   friendOpen = '';
   noticesOpen = false;
@@ -651,6 +662,7 @@ function beginMatch(): void {
   rematchHold = false;
   clearLiveTaunt();
   purseNote = 0;
+  eventNote = '';
   trophyNote = '';
   cupNote = '';
   cupAt = Math.min(player.cupRound, CUP_ROUNDS.length - 1);
@@ -674,7 +686,111 @@ function pullDie(side: 'you' | 'foe', fx: boolean): EffectFace {
   return drawn.face;
 }
 
+function playEvent(kind: EventKind): void {
+  const entry = entryFor(kind);
+  const paid = spendCoins(locker, entry);
+  if (!paid) {
+    note = `La entrada son ${entry} monedas. Mira un anuncio y sumas ${AD_COINS}.`;
+    openAd();
+    return;
+  }
+  locker = paid;
+  eventStake = openStake(kind);
+  eventNote = '';
+  ranked = false;
+  cpuLevel = 'hard';
+  cpuLegend = false;
+  duoLocal = false;
+  intent = 'classic';
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const rules: NuckRules = kind === 'classic' ? 'classic' : rulesFromSeed(seed);
+  localRules = rules;
+  beginMatch();
+  resetVisuals();
+  setRoom(null);
+  mode = 'npc';
+  local = newNuck(seed, { rules });
+  screen = 'npc';
+  note = `Entrada ${entry}. La mesa pone otras ${entry}. Bote ${eventStake.pot}.`;
+  render();
+  if (kind === 'random') armReveal(rules, `event:${seed}`);
+}
+
+function raiseEvent(): void {
+  if (!eventStake || !canRaise(eventStake)) return;
+  const paid = spendCoins(locker, RAISE);
+  if (!paid) {
+    note = `Subir cuesta ${RAISE} monedas.`;
+    openAd();
+    return;
+  }
+  locker = paid;
+  const result = callRaise(eventStake);
+  eventStake = result.stake;
+  note = result.note;
+  render();
+}
+
+function openAd(): void {
+  adUntil = performance.now() + AD_SECONDS * 1000;
+  render();
+}
+
+function paintAd(): void {
+  if (adTimer) window.clearTimeout(adTimer);
+  if (!adUntil) return;
+  const left = Math.max(0, Math.ceil((adUntil - performance.now()) / 1000));
+  const node = app.querySelector('.ad-count');
+  if (node) node.textContent = left ? String(left) : 'Listo';
+  const claim = app.querySelector('[data-act="claim-ad"]');
+  if (claim instanceof HTMLButtonElement) claim.disabled = left > 0;
+  if (left > 0) adTimer = window.setTimeout(paintAd, 200);
+}
+
+function closeAd(): void {
+  adUntil = 0;
+  if (adTimer) window.clearTimeout(adTimer);
+  adTimer = 0;
+  render();
+}
+
+function claimAd(): void {
+  if (!adUntil || performance.now() < adUntil) return;
+  adUntil = 0;
+  if (adTimer) window.clearTimeout(adTimer);
+  adTimer = 0;
+  locker = grantCoins(locker, AD_COINS);
+  note = `+${AD_COINS} monedas del anuncio.`;
+  render();
+}
+
+function settleEvent(won: boolean, draw: boolean): void {
+  if (!eventStake || rewarded) return;
+  rewarded = true;
+  markPlayed();
+  if (draw) {
+    locker = grantCoins(locker, eventStake.youIn);
+    purseNote = eventStake.youIn;
+    eventNote = 'Empate. Recuperas lo apostado.';
+  } else if (won) {
+    locker = grantCoins(locker, eventStake.pot);
+    purseNote = eventStake.pot;
+    const drop = grantDrop(locker);
+    locker = { ...locker, ...drop.purse };
+    saveLocker(locker);
+    eventNote = drop.note;
+  } else {
+    purseNote = 0;
+    eventNote = 'Pierdes la apuesta. La mesa se queda el bote.';
+  }
+  locker = advancePass(locker);
+  const outcome: Outcome = draw ? 'draw' : won ? 'win' : 'loss';
+  player = rememberMatch(player, outcome);
+  syncPlayer();
+}
+
 function playNpc(rules: NuckRules = 'classic'): void {
+  eventStake = null;
   ranked = false;
   cpuLevel = 'hard';
   cpuLegend = false;
@@ -1919,6 +2035,11 @@ function renderPick(): string {
           <strong>Modos</strong>
           <small>Oro, cara o cruz, astucia y 2 vs 2</small>
         </button>
+        <button type="button" class="mode event" data-act="events">
+          <span class="kicker">Apuesta</span>
+          <strong>Eventos</strong>
+          <small>Entrada, bote y cosméticos</small>
+        </button>
         <button type="button" class="mode shop" data-act="shop">
           <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
           <strong>Tienda</strong>
@@ -2004,6 +2125,36 @@ function localRankTip(): string {
   const band = rankFor(player.trophies);
   const clock = band.clock ? 'Tras tirar, 10 segundos.' : 'Plástico coloca sin límite de tiempo.';
   return `Victoria +3 trofeos, derrota −1. ${band.name}: CPU ${band.blurb}. ${clock} En la aleatoria sale un dado en 3D.`;
+}
+
+function renderEvents(): string {
+  const short = locker.coins < CLASSIC_ENTRY;
+  return `
+    <section class="lobby desk events-screen">
+      <button type="button" class="back-party" data-act="back">← Inicio</button>
+      ${gate('event', 'Eventos', 'Pagas la entrada. Si subes, la mesa tiene que igualar.')}
+      <p class="purse"><span>Bolsa</span><strong>${locker.coins}</strong></p>
+      <div class="modes">
+        <button type="button" class="mode machine" data-act="event-play" data-kind="classic">
+          <span class="kicker">Entrada ${CLASSIC_ENTRY}</span>
+          <strong>Tradicional</strong>
+          <small>Partida clásica. El bote es para quien gane.</small>
+        </button>
+        <button type="button" class="mode fx" data-act="event-play" data-kind="random">
+          <span class="kicker">Entrada ${RANDOM_ENTRY}</span>
+          <strong>Aleatorio</strong>
+          <small>El dado elige el modo. También hay cosmético.</small>
+        </button>
+        <button type="button" class="mode shop" data-act="watch-ad">
+          <span class="kicker">${short ? 'Te faltan monedas' : 'Cuando te quedes a cero'}</span>
+          <strong>Ver anuncio</strong>
+          <small>+${AD_COINS} monedas</small>
+        </button>
+      </div>
+      <p class="tip">En la mesa, Subir añade ${RAISE} y obliga a la mesa a poner lo mismo. Si no llega, se retira y el bote es tuyo. Ganar da el bote y un cosmético de monedas.</p>
+      <p class="tip">Más adelante: dados de evento con un detalle propio. En estas partidas todos los dados valen igual.</p>
+    </section>
+  `;
 }
 
 function renderLocal(): string {
@@ -2404,18 +2555,19 @@ function renderMatch(): string {
   const scored = scoreBoards(table.rules, table.gold, boards.you, boards.foe);
   const youScore = scored.you;
   const foeScore = scored.foe;
+  const folded = !!eventStake?.folded;
   const spinning = (rolling || table.rolling) && !impact;
   const acting = duoLocal || table.turn === 'you';
   const kit = kitOf(table);
   const aiming = !impact && !table.over && acting && kit.aim === table.turn;
-  const canRoll = !impact && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
+  const canRoll = !folded && !impact && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
   const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling && !kit.aim;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
   const foeLabel = table.duo
     ? table.duo.foe.join(' · ')
     : mode === 'npc'
-      ? (ranked ? `CPU · ${cpuBlurb(cpuLevel, cpuLegend)}` : 'Rival')
+      ? (eventStake ? 'Mesa' : ranked ? `CPU · ${cpuBlurb(cpuLevel, cpuLegend)}` : 'Rival')
       : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
   const youLabel = table.duo ? table.duo.you.join(' · ') : ranked ? `Tú · ${rankFor(player.trophies).name}` : 'Tú';
   const champ = table.series ? seriesWinner(table) : null;
@@ -2450,23 +2602,31 @@ function renderMatch(): string {
     endAction = 'restart-npc';
     endLabel = 'Otra partida';
   }
-  if (!table.over && room?.status !== 'ended') rewarded = false;
-  else if (table.over && !impact) {
-    markPlayed();
-    if (!rewarded) {
-      rewarded = true;
-      purseNote = payout(table.youWin, table.draw);
-      locker = grantCoins(locker, purseNote);
-      locker = advancePass(locker);
-      const outcome: Outcome = table.draw ? 'draw' : table.youWin ? 'win' : 'loss';
-      if (ranked) {
-        const before = player.trophies;
-        player = applyTrophies(player, outcome);
-        trophyNote = trophyWords(before, outcome);
+  if (eventStake) {
+    endAction = 'events';
+    endLabel = 'A eventos';
+  }
+  if (!table.over && !folded && room?.status !== 'ended') rewarded = false;
+  else if ((table.over || folded) && !impact) {
+    if (eventStake) {
+      settleEvent(folded || table.youWin, !folded && table.draw);
+    } else {
+      markPlayed();
+      if (!rewarded) {
+        rewarded = true;
+        purseNote = payout(table.youWin, table.draw);
+        locker = grantCoins(locker, purseNote);
+        locker = advancePass(locker);
+        const outcome: Outcome = table.draw ? 'draw' : table.youWin ? 'win' : 'loss';
+        if (ranked) {
+          const before = player.trophies;
+          player = applyTrophies(player, outcome);
+          trophyNote = trophyWords(before, outcome);
+        }
+        player = rememberMatch(player, outcome);
+        if (intent === 'cup') settleCup(table);
+        syncPlayer();
       }
-      player = rememberMatch(player, outcome);
-      if (intent === 'cup') settleCup(table);
-      syncPlayer();
     }
   }
   const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
@@ -2526,9 +2686,9 @@ function renderMatch(): string {
   };
 
   let well = '';
-  if (table.over && !impact) {
-    const title = champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
-    const mood = table.draw ? 'draw' : table.youWin ? 'win' : 'lose';
+  if ((table.over || folded) && !impact) {
+    const title = folded ? 'Se retiran' : champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
+    const mood = folded || table.youWin ? 'win' : table.draw ? 'draw' : 'lose';
     const bits = table.youWin
       ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`
       : '';
@@ -2538,6 +2698,7 @@ function renderMatch(): string {
         <strong>${title}</strong>
         <span>${scoreBoards(table.rules, table.gold, table.you, table.foe).you} — ${scoreBoards(table.rules, table.gold, table.you, table.foe).foe}</span>
         ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
+        ${eventNote ? `<p class="cup-rise">${escapeHtml(eventNote)}</p>` : ''}
         ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
         ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
         ${table.series ? `<em class="loot">${table.series.you}–${table.series.foe}</em>` : ''}
@@ -2559,7 +2720,11 @@ function renderMatch(): string {
     const hand = table.offer && !impact
       ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
       : '';
+    const stake = eventStake && !folded
+      ? `<div class="stake"><b>Bote ${eventStake.pot}</b>${canRoll ? (canRaise(eventStake) ? (locker.coins >= RAISE ? `<button type="button" data-act="event-raise">Subir ${RAISE}</button>` : `<button type="button" data-act="watch-ad">Anuncio +${AD_COINS}</button>`) : '<span>Tope</span>') : ''}</div>`
+      : '';
     well = `
+      ${stake}
       <p class="hint" data-base="${escapeAttr(hint)}">${escapeHtml(hint)}</p>
       ${hand || heroHtml(spinning, heroFace, toss, table.rules === 'fx', sideDie(table.turn), canRoll, spinning || performance.now() < settleUntil ? table.turn : '', spinning ? 'fall' : performance.now() < settleUntil ? 'settle' : '')}
       ${picker}`;
@@ -2755,7 +2920,7 @@ function escapeAttr(value: string): string {
 }
 
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names';
+  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names' || screen === 'events';
   const party = menu;
   const retro = screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies';
   const showBrand = screen === 'buddies';
@@ -2781,7 +2946,9 @@ function shell(): string {
           ? 'Quién lleva más victorias.'
         : screen === 'tournament'
           ? 'De octavos a la final.'
-          : screen === 'local'
+            : screen === 'events'
+              ? 'Entrada, bote y un cosmético si ganas.'
+            : screen === 'local'
             ? 'Clásica, o con estrella y calavera.'
             : screen === 'online' || screen === 'friend' || screen === 'queue'
             ? 'Jugar con amigo o buscar partida.'
@@ -2814,6 +2981,8 @@ function shell(): string {
                 ? renderBracket()
               : screen === 'modes'
                 ? renderModes()
+                : screen === 'events'
+                  ? renderEvents()
                 : screen === 'duo-names'
                   ? renderDuoNames()
                   : screen === 'room'
@@ -2850,6 +3019,22 @@ function introCube(side: 'a' | 'b'): string {
     .join('');
   const label = side === 'a' ? 'Dado 6' : 'Dado 1';
   return `<div class="cube-scene intro-scene ${side}" role="img" aria-label="${label}"><div class="cube intro-cube ${side}">${faces}</div></div>`;
+}
+
+function adHtml(): string {
+  if (!adUntil) return '';
+  const left = Math.max(0, Math.ceil((adUntil - performance.now()) / 1000));
+  return `
+    <div class="teach ad-watch">
+      <article class="teach-card ad-card" role="dialog" aria-label="Anuncio">
+        <p class="ad-kicker">Anuncio</p>
+        <h2>Mesa de Nuck</h2>
+        <p>Míralo entero. Al terminar, ${AD_COINS} monedas.</p>
+        <strong class="ad-count">${left ? left : 'Listo'}</strong>
+        <button type="button" class="gold" data-act="claim-ad" ${left ? 'disabled' : ''}>Recoger ${AD_COINS}</button>
+        <button type="button" class="back-party wide" data-act="ad-close">Cerrar</button>
+      </article>
+    </div>`;
 }
 
 function introHtml(): string {
@@ -2892,7 +3077,8 @@ function armIntro(): void {
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + introHtml();
+  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + adHtml() + introHtml();
+  if (adUntil) paintAd();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'emotes' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
@@ -3362,6 +3548,35 @@ app.addEventListener('click', (event) => {
     screen = 'modes';
     note = 'Estrella: eliges el número. Calavera: quita tu dado que más puntúa.';
     render();
+    return;
+  }
+  if (act === 'events') {
+    eventStake = null;
+    screen = 'events';
+    note = eventNote || 'Elige la mesa. La entrada sale de tus monedas.';
+    eventNote = '';
+    render();
+    return;
+  }
+  if (act === 'event-play') {
+    const kind = button.getAttribute('data-kind');
+    if (kind === 'classic' || kind === 'random') playEvent(kind);
+    return;
+  }
+  if (act === 'event-raise') {
+    raiseEvent();
+    return;
+  }
+  if (act === 'watch-ad') {
+    openAd();
+    return;
+  }
+  if (act === 'ad-close') {
+    closeAd();
+    return;
+  }
+  if (act === 'claim-ad') {
+    claimAd();
     return;
   }
   if (act === 'cup-local') openBracket();

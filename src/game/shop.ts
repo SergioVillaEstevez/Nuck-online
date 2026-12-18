@@ -214,6 +214,13 @@ export function grantCoins(locker: Locker, amount: number): Locker {
   return next;
 }
 
+export function spendCoins(locker: Locker, amount: number): Locker | null {
+  if (amount < 1 || locker.coins < amount) return null;
+  const next = { ...locker, coins: locker.coins - amount };
+  saveLocker(next);
+  return next;
+}
+
 export function grantGems(locker: Locker, amount: number): Locker {
   const next = { ...locker, gems: locker.gems + amount };
   saveLocker(next);

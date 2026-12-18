@@ -2667,6 +2667,59 @@ button.sound.off::after {
 .lane.shake { animation: shake 0.46s linear both; animation-delay: calc(var(--age) * -1ms); }
 .lane.shake-hard { animation-name: shake-hard; }
 
+.stake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.stake b,
+.stake span {
+  color: #ffe7a8;
+  font: 700 12px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.stake button {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #ffffff55;
+  background: #ffffff18;
+  color: #fff;
+  font: 700 12px/1 "IBM Plex Sans", sans-serif;
+  box-shadow: none;
+}
+
+.ad-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.ad-kicker {
+  margin: 0;
+  color: #ffd23a;
+  font: 800 11px/1 "IBM Plex Sans", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ad-card h2 {
+  margin: 0;
+  font: 400 28px/1 Bungee, sans-serif;
+}
+
+.ad-card p { margin: 0; }
+
+.ad-count {
+  font: 400 48px/1 Bungee, sans-serif;
+  color: #ffd23a;
+}
+
 .well {
   --cube: clamp(58px, 11dvh, 84px);
   flex: none;
@@ -4854,6 +4907,7 @@ button.poke-row {
   gap: 14px 12px;
 }
 
+.lobby.home .modes .event,
 .lobby.home .modes .shop,
 .lobby.home .modes .pals { grid-column: 1 / -1; }
 
@@ -4900,6 +4954,15 @@ button.poke-row {
 .lobby.home button.mode.friends small,
 .lobby.home button.mode.cup small,
 .lobby.home button.mode.fx small { color: rgba(255, 253, 248, .9); }
+
+.lobby.home button.mode.event {
+  min-height: 96px;
+  background: linear-gradient(180deg, #ffe7a3 0%, #f0b429 42%, #8a3048 100%);
+  color: #1a120e;
+}
+
+.lobby.home button.mode.event .kicker,
+.lobby.home button.mode.event small { color: #3a1824; }
 
 .lobby.home button.mode.shop {
   min-height: 84px;
@@ -4999,6 +5062,8 @@ button.poke-row {
 .gate.online { background: linear-gradient(180deg, #c4b6ff 0%, #6a4dff 55%, #3d22b0 100%); color: #fffdf8; }
 .gate.cup { background: linear-gradient(180deg, #ffb067 0%, #ff6a2a 55%, #d63a10 100%); color: #fffdf8; }
 .gate.modes { background: linear-gradient(180deg, #8ee08a 0%, #2ea84a 55%, #167a32 100%); color: #fffdf8; }
+.gate.event { background: linear-gradient(180deg, #ffe7a3 0%, #f0b429 42%, #8a3048 100%); color: #1a120e; }
+.gate.event p { color: #3a1824; }
 
 .lobby.desk button.mode {
   min-height: 92px;
@@ -5338,6 +5403,8 @@ button.poke-row {
   color: #1a120e;
   font: 800 14px/1.3 "IBM Plex Sans", sans-serif;
 }
+
+.verdict .cup-rise { color: #fff6e8; }
 
 .player-title {
   margin: 0;
