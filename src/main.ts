@@ -171,6 +171,7 @@ let eventNote = '';
 let adUntil = 0;
 let adTimer = 0;
 const SHOT_MS = 10000;
+const EVENT_SHOT_MS = 5000;
 const RANK_WAIT_MS = 9000;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -247,16 +248,17 @@ function decisionKey(table: NuckTable): string {
 }
 
 function armShot(table: NuckTable): void {
-  const deciding = table.turn === 'you' && !table.over && !rolling && !impact && (table.offer !== null || table.die === 'star' || isPip(table.die));
+  const deciding = table.turn === 'you' && !table.over && !eventStake?.folded && !rolling && !impact && (table.offer !== null || table.die === 'star' || isPip(table.die));
   const band = rankFor(player.trophies);
-  if (!ranked || !deciding || !band.clock) {
+  const eventClock = !!eventStake;
+  if (!deciding || (!eventClock && (!ranked || !band.clock))) {
     clearShot();
     return;
   }
   const key = decisionKey(table);
   if (shotKey === key && shotUntil > performance.now()) return;
   shotKey = key;
-  shotUntil = performance.now() + SHOT_MS;
+  shotUntil = performance.now() + (eventClock ? EVENT_SHOT_MS : SHOT_MS);
   if (shotTimer) window.clearTimeout(shotTimer);
   shotTimer = window.setTimeout(tickShot, 250);
 }
@@ -266,12 +268,28 @@ function tickShot(): void {
   if (!shotUntil) return;
   const left = shotUntil - performance.now();
   if (left <= 0) {
-    rushPlace();
+    if (eventStake) rushEventOne();
+    else rushPlace();
     return;
   }
   const phase = document.querySelector<HTMLElement>('.stage .phase');
   if (phase) phase.textContent = `${Math.ceil(left / 1000)} s`;
   if (shotUntil) shotTimer = window.setTimeout(tickShot, 250);
+}
+
+function rushEventOne(): void {
+  clearShot();
+  if (!local || !eventStake || local.over || local.turn !== 'you' || rolling || impact) return;
+  local = { ...local, die: 1, offer: null, rolling: false };
+  const cols = openColumns(local.you, local.rules);
+  if (!cols.length) return;
+  const col = cols[0]!;
+  const fx = planImpact(local, col);
+  local = placeNuck(local, col);
+  if (fx) armImpact(fx);
+  note = 'Se acabó el tiempo. Se coloca un 1.';
+  render();
+  scheduleFoe();
 }
 
 function rushPlace(): void {
@@ -1238,9 +1256,14 @@ function foeAct(): void {
   });
 }
 
+function npcLevel(): CpuLevel {
+  if (eventStake) return 'hard';
+  return ranked ? cpuLevel : 'hard';
+}
+
 function foeKeep(): void {
   if (!local || local.over || local.turn !== 'foe' || !local.offer) return;
-  const skill = ranked ? cpuLevel : 'hard';
+  const skill = npcLevel();
   local = applyNuckMove(local, 'foe', { kind: 'keep', index: foeKeepIndex(local, skill) });
   render();
   timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
@@ -1255,12 +1278,12 @@ function foePlace(): void {
     return;
   }
   if (local.die === 'star') {
-    local = chooseNumber(local, foeBestFace(local, ranked ? cpuLevel : 'hard'));
+    local = chooseNumber(local, foeBestFace(local, npcLevel()));
     render();
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
     return;
   }
-  const col = foeNuckPick(local, ranked ? cpuLevel : 'hard', ranked && cpuLegend);
+  const col = foeNuckPick(local, npcLevel(), !eventStake && ranked && cpuLegend);
   const fx = planImpact(local, col);
   local = placeNuck(local, col);
   if (fx) armImpact(fx);
@@ -2151,7 +2174,7 @@ function renderEvents(): string {
           <small>+${AD_COINS} monedas</small>
         </button>
       </div>
-      <p class="tip">En la mesa, Subir añade ${RAISE} y obliga a la mesa a poner lo mismo. Si no llega, se retira y el bote es tuyo. Ganar da el bote y un cosmético de monedas.</p>
+      <p class="tip">La mesa juega en difícil. Tras tirar tienes 5 segundos: si se pasan, se coloca un 1 y pierdes el turno. Subir añade ${RAISE} y la mesa iguala, hasta 100. Si no llega, se retira y el bote es tuyo.</p>
       <p class="tip">Más adelante: dados de evento con un detalle propio. En estas partidas todos los dados valen igual.</p>
     </section>
   `;
@@ -2567,7 +2590,7 @@ function renderMatch(): string {
   const foeLabel = table.duo
     ? table.duo.foe.join(' · ')
     : mode === 'npc'
-      ? (eventStake ? 'Mesa' : ranked ? `CPU · ${cpuBlurb(cpuLevel, cpuLegend)}` : 'Rival')
+      ? (eventStake ? 'Mesa · Difícil' : ranked ? `CPU · ${cpuBlurb(cpuLevel, cpuLegend)}` : 'Rival')
       : (room?.role === 'host' ? (room.guestName || 'Rival') : (room?.hostName || 'Rival'));
   const youLabel = table.duo ? table.duo.you.join(' · ') : ranked ? `Tú · ${rankFor(player.trophies).name}` : 'Tú';
   const champ = table.series ? seriesWinner(table) : null;

@@ -1,8 +1,7 @@
 export const CLASSIC_ENTRY = 20;
 export const RANDOM_ENTRY = 25;
 export const RAISE = 10;
-export const CPU_PURSE = 40;
-export const MAX_RAISES = 3;
+export const CPU_CAP = 100;
 export const AD_COINS = 20;
 export const AD_SECONDS = 6;
 const OWNED_BONUS = 15;
@@ -58,14 +57,18 @@ export function openStake(kind: EventKind): Stake {
     entry,
     pot: entry * 2,
     youIn: entry,
-    cpuBank: CPU_PURSE - entry,
+    cpuBank: CPU_CAP - entry,
     raises: 0,
     folded: false,
   };
 }
 
+export function cpuStake(stake: Stake): number {
+  return stake.pot - stake.youIn;
+}
+
 export function canRaise(stake: Stake): boolean {
-  return !stake.folded && stake.raises < MAX_RAISES;
+  return !stake.folded && cpuStake(stake) + RAISE <= CPU_CAP;
 }
 
 export function callRaise(stake: Stake): { stake: Stake; folded: boolean; note: string } {
