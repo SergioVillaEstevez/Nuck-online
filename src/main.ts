@@ -2060,7 +2060,7 @@ function renderPick(): string {
         </button>
         <button type="button" class="mode event" data-act="events">
           <span class="kicker">Apuesta</span>
-          <strong>Eventos</strong>
+          <strong>${coinMark()} Eventos</strong>
           <small>Entrada, bote y cosméticos</small>
         </button>
         <button type="button" class="mode shop" data-act="shop">
@@ -2150,32 +2150,43 @@ function localRankTip(): string {
   return `Victoria +3 trofeos, derrota −1. ${band.name}: CPU ${band.blurb}. ${clock} En la aleatoria sale un dado en 3D.`;
 }
 
+function coinMark(): string {
+  return '<i class="coin-ico" aria-hidden="true"></i>';
+}
+
 function renderEvents(): string {
   const short = locker.coins < CLASSIC_ENTRY;
+  const coin = coinMark();
   return `
     <section class="lobby desk events-screen">
       <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('event', 'Eventos', 'Pagas la entrada. Si subes, la mesa tiene que igualar.')}
-      <p class="purse"><span>Bolsa</span><strong>${locker.coins}</strong></p>
+      <header class="gate event">
+        <span class="coin-stack" aria-hidden="true">${coin}${coin}${coin}</span>
+        <h2>Eventos</h2>
+        <p>Apuestas. La entrada va al bote y la mesa iguala.</p>
+      </header>
+      <p class="purse bet-purse"><span>Tu bolsa</span><strong>${coin}${locker.coins}</strong></p>
       <div class="modes">
-        <button type="button" class="mode machine" data-act="event-play" data-kind="classic">
-          <span class="kicker">Entrada ${CLASSIC_ENTRY}</span>
+        <button type="button" class="mode bet" data-act="event-play" data-kind="classic">
+          <span class="kicker">Clásica</span>
           <strong>Tradicional</strong>
-          <small>Partida clásica. El bote es para quien gane.</small>
+          <small>El bote se lo lleva quien gane.</small>
+          <em class="buy-in">${coin}${CLASSIC_ENTRY}</em>
         </button>
-        <button type="button" class="mode fx" data-act="event-play" data-kind="random">
-          <span class="kicker">Entrada ${RANDOM_ENTRY}</span>
+        <button type="button" class="mode bet" data-act="event-play" data-kind="random">
+          <span class="kicker">El dado elige</span>
           <strong>Aleatorio</strong>
-          <small>El dado elige el modo. También hay cosmético.</small>
+          <small>Modo al azar y un cosmético.</small>
+          <em class="buy-in">${coin}${RANDOM_ENTRY}</em>
         </button>
-        <button type="button" class="mode shop" data-act="watch-ad">
-          <span class="kicker">${short ? 'Te faltan monedas' : 'Cuando te quedes a cero'}</span>
+        <button type="button" class="mode bet ad" data-act="watch-ad">
+          <span class="kicker">${short ? 'Te faltan monedas' : 'Si te quedas a cero'}</span>
           <strong>Ver anuncio</strong>
-          <small>+${AD_COINS} monedas</small>
+          <small>Míralo y cobras.</small>
+          <em class="buy-in">${coin}+${AD_COINS}</em>
         </button>
       </div>
-      <p class="tip">La mesa juega en difícil. Tras tirar tienes 5 segundos: si se pasan, se coloca un 1 y pierdes el turno. Subir añade ${RAISE} y la mesa iguala, hasta 100. Si no llega, se retira y el bote es tuyo.</p>
-      <p class="tip">Más adelante: dados de evento con un detalle propio. En estas partidas todos los dados valen igual.</p>
+      <p class="tip">La mesa juega en difícil. Tras tirar tienes 5 segundos: si se pasan, se coloca un 1. Subir añade ${RAISE} y la mesa iguala, hasta 100.</p>
     </section>
   `;
 }
@@ -2720,7 +2731,7 @@ function renderMatch(): string {
         ${bits}
         <strong>${title}</strong>
         <span>${scoreBoards(table.rules, table.gold, table.you, table.foe).you} — ${scoreBoards(table.rules, table.gold, table.you, table.foe).foe}</span>
-        ${purseNote ? `<em class="loot">+${purseNote} monedas</em>` : ''}
+        ${purseNote ? `<em class="loot">${eventStake ? coinMark() : ''}+${purseNote}${eventStake ? '' : ' monedas'}</em>` : ''}
         ${eventNote ? `<p class="cup-rise">${escapeHtml(eventNote)}</p>` : ''}
         ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
         ${cupNote ? `<p class="cup-rise">${escapeHtml(cupNote)}</p>` : ''}
@@ -2743,8 +2754,9 @@ function renderMatch(): string {
     const hand = table.offer && !impact
       ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
       : '';
+    const stakeCoin = coinMark();
     const stake = eventStake && !folded
-      ? `<div class="stake"><b>Bote ${eventStake.pot}</b>${canRoll ? (canRaise(eventStake) ? (locker.coins >= RAISE ? `<button type="button" data-act="event-raise">Subir ${RAISE}</button>` : `<button type="button" data-act="watch-ad">Anuncio +${AD_COINS}</button>`) : '<span>Tope</span>') : ''}</div>`
+      ? `<div class="stake"><b>${stakeCoin} Bote ${eventStake.pot}</b>${canRoll ? (canRaise(eventStake) ? (locker.coins >= RAISE ? `<button type="button" data-act="event-raise">${stakeCoin} Subir ${RAISE}</button>` : `<button type="button" data-act="watch-ad">${stakeCoin} +${AD_COINS}</button>`) : `<span>Tope ${stakeCoin}100</span>`) : ''}</div>`
       : '';
     well = `
       ${stake}
@@ -3052,9 +3064,9 @@ function adHtml(): string {
       <article class="teach-card ad-card" role="dialog" aria-label="Anuncio">
         <p class="ad-kicker">Anuncio</p>
         <h2>Mesa de Nuck</h2>
-        <p>Míralo entero. Al terminar, ${AD_COINS} monedas.</p>
+        <p>Míralo entero. Al terminar, ${coinMark()} ${AD_COINS}.</p>
         <strong class="ad-count">${left ? left : 'Listo'}</strong>
-        <button type="button" class="gold" data-act="claim-ad" ${left ? 'disabled' : ''}>Recoger ${AD_COINS}</button>
+        <button type="button" class="gold" data-act="claim-ad" ${left ? 'disabled' : ''}>Recoger ${coinMark()} ${AD_COINS}</button>
         <button type="button" class="back-party wide" data-act="ad-close">Cerrar</button>
       </article>
     </div>`;
