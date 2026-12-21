@@ -2867,21 +2867,6 @@ button.sound.off::after {
   gap: 2px;
 }
 
-.well::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 54%;
-  width: 132px;
-  height: 42px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  border: 1px solid #ffffff55;
-  box-shadow: 0 0 18px #ffffff33;
-  pointer-events: none;
-}
-
 .stage .well .hint {
   color: #f8e7b0;
   text-shadow: 0 1px 2px #000a;
