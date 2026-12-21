@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  applyNuckMove, applySkull, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
+  applyNuckMove, applySkull, bestScoringDie, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
   type CpuLevel,
   isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner,
   type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
@@ -38,6 +38,20 @@ type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
 
 interface Hit { side: NuckSide; col: number; row: number; }
+
+interface SkullFx {
+  at: number;
+  side: NuckSide;
+  col: number;
+  row: number;
+  face: NuckFace;
+  worth: number;
+  phase: 'mark' | 'break' | 'hold';
+  you: NuckBoard;
+  foe: NuckBoard;
+  afterYou: NuckBoard;
+  afterFoe: NuckBoard;
+}
 
 interface Impact {
   at: number;
@@ -117,6 +131,8 @@ let timers: number[] = [];
 let unsub: (() => void) | null = null;
 let impact: Impact | null = null;
 let impactTimer = 0;
+let skullFx: SkullFx | null = null;
+let skullTimer = 0;
 let settle: Settle | null = null;
 let watch: Watch | null = null;
 let rollSerial = 0;
@@ -235,6 +251,12 @@ function clearImpact(): void {
   settle = null;
 }
 
+function clearSkullFx(): void {
+  if (skullTimer) window.clearTimeout(skullTimer);
+  skullTimer = 0;
+  skullFx = null;
+}
+
 function clearShot(): void {
   shotUntil = 0;
   shotKey = '';
@@ -332,6 +354,7 @@ function syncPlayer(): void {
 function resetVisuals(): void {
   clearTimers();
   clearImpact();
+  clearSkullFx();
   clearShot();
   rolling = false;
   watch = null;
@@ -1214,6 +1237,7 @@ function playRoll(commit: () => void): void {
 
 function foeDelay(): number {
   if (reduceMotion.matches) return 80;
+  if (skullFx) return 360;
   if (!impact) return 420;
   const left = Math.max(0, impact.at + impact.dur - performance.now());
   return left + (impact.cleared ? 420 : 260);
@@ -1270,13 +1294,8 @@ function foeKeep(): void {
 }
 
 function foePlace(): void {
-  if (!local || local.over || local.turn !== 'foe' || local.die === null || rolling || impact) return;
-  if (local.die === 'skull') {
-    local = applySkull(local);
-    render();
-    scheduleFoe();
-    return;
-  }
+  if (!local || local.over || local.turn !== 'foe' || local.die === null || rolling || impact || skullFx) return;
+  if (local.die === 'skull') return;
   if (local.die === 'star') {
     local = chooseNumber(local, foeBestFace(local, npcLevel()));
     render();
@@ -1297,7 +1316,7 @@ function localPlay(): boolean {
 
 function roll(): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || table.die !== null || kitOf(table).aim) return;
+  if (impact || skullFx || !table || rolling || table.over || table.die !== null || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
@@ -1325,7 +1344,7 @@ function roll(): void {
 
 function keepFace(index: 0 | 1): void {
   const table = viewTable();
-  if (impact || !table || rolling || !table.offer) return;
+  if (impact || skullFx || !table || rolling || !table.offer) return;
   if (!duoLocal && table.turn !== 'you') return;
   if (localPlay()) {
     if (!local) return;
@@ -1339,7 +1358,7 @@ function keepFace(index: 0 | 1): void {
 
 function chooseFace(face: NuckFace): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.die !== 'star') return;
+  if (impact || skullFx || !table || rolling || table.die !== 'star') return;
   if (!duoLocal && table.turn !== 'you') return;
   if (localPlay()) {
     if (!local) return;
@@ -1352,7 +1371,7 @@ function chooseFace(face: NuckFace): void {
 
 function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil' } | { kind: 'ward'; col: number } | { kind: 'smash'; col: number }): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over) return;
+  if (impact || skullFx || !table || rolling || table.over) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
@@ -1370,7 +1389,7 @@ function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil'
 
 function place(col: number): void {
   const table = viewTable();
-  if (impact || !table || rolling || table.over || !isPip(table.die) || kitOf(table).aim) return;
+  if (impact || skullFx || !table || rolling || table.over || !isPip(table.die) || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
   const board = table.turn === 'you' ? table.you : table.foe;
   if (!openColumns(board, table.rules).includes(col)) return;
@@ -1496,7 +1515,9 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
     const cells = [2, 1, 0].map((row) => {
       if (row >= cap) return `<span class="slot shut"></span>`;
       const face = board[col][row];
-      const smash = impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false;
+      const doomed = !!skullFx && skullFx.side === side && skullFx.col === col && skullFx.row === row && skullFx.phase === 'mark';
+      const skullBreak = !!skullFx && skullFx.side === side && skullFx.col === col && skullFx.row === row && skullFx.phase === 'break';
+      const smash = skullBreak || (impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false);
       const born = !!impact && impact.bornSide === side && impact.bornCol === col && impact.bornRow === row;
       const dropped = !!face && !!opts.stamp && opts.stamp.col === col
         && (side === opts.stamp.actor || side === opts.stamp.victim);
@@ -1505,7 +1526,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
         const ghost = can && opts.die !== null && !smashing && !warding && nextSlot(board, col, cap) === row;
         return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin) : ''}</span>`;
       }
-      const fx = [heatOf(board[col], face), smash ? 'smash' : '', born ? 'land' : '', dropped ? 'settle' : '']
+      const fx = [heatOf(board[col], face), smash ? 'smash' : '', skullBreak ? 'slow' : '', doomed ? 'doomed' : '', born ? 'land' : '', dropped ? 'settle' : '']
         .filter(Boolean)
         .join(' ');
       const lag = smash
@@ -1513,7 +1534,8 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
         : 0;
       return `<span class="slot filled">${dieHtml(face, fx, lag, opts.skin)}</span>`;
     }).join('');
-    const blast = !!impact?.cleared && impact.col === col && impact.dying.some((hit) => hit.side === side);
+    const skullCol = !!skullFx && skullFx.side === side && skullFx.col === col && skullFx.phase !== 'hold';
+    const blast = skullCol && skullFx?.phase === 'break' || (!!impact?.cleared && impact.col === col && impact.dying.some((hit) => hit.side === side));
     const glow = !!impact && impact.bornSide === side && impact.bornCol === col;
     const cls = [
       'column',
@@ -1523,11 +1545,12 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       smashing ? 'smashable' : '',
       warding ? 'ward-pick' : '',
       can ? 'open' : '',
-      blast ? (impact?.actor === 'you' ? 'blast blast-gold' : 'blast blast-red') : '',
+      skullCol ? 'skull-col' : '',
+      blast ? (skullCol || impact?.actor !== 'you' ? 'blast blast-red' : 'blast blast-gold') : '',
       glow ? 'glow' : '',
     ].filter(Boolean).join(' ');
-    const boom = blast && impact
-      ? `<em class="boom">${boomText(impact)}</em><span class="burst" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`
+    const boom = blast && (skullCol || impact)
+      ? `<em class="boom">${skullCol ? '¡FUERA!' : boomText(impact!)}</em><span class="burst" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`
       : '';
     const mult = glow && impact && impact.mult >= 2 ? `<em class="mult">×${impact.mult}</em>` : '';
     const ward = opts.guard === col ? '<em class="ward">Blindada</em>' : '';
@@ -1573,29 +1596,103 @@ function heroHtml(spinning: boolean, face: EffectFace | null, toss: NuckSide | n
   return `<div class="cube-scene ${skin}${motion}" role="img" aria-label="${label}"><div class="${cube}" style="--reveal:${reveal}">${faces}</div></div>`;
 }
 
-function armSkull(table: NuckTable): void {
-  if (table.die !== 'skull') {
-    skullKey = '';
+function packedSkull(table: NuckTable, col: number, row: number): { you: NuckBoard; foe: NuckBoard } {
+  const side = table.turn;
+  const own = cloneBoard(table[side]);
+  own[col]![row] = null;
+  const packed = own[col]!.filter((face) => face !== null);
+  while (packed.length < 3) packed.push(null);
+  own[col] = packed as NuckColumn;
+  return side === 'you' ? { you: own, foe: cloneBoard(table.foe) } : { you: cloneBoard(table.you), foe: own };
+}
+
+function beginSkullFx(table: NuckTable): void {
+  if (skullFx || table.die !== 'skull') return;
+  const hit = bestScoringDie(table[table.turn]);
+  if (!hit) {
+    skullFx = {
+      at: performance.now(),
+      side: table.turn,
+      col: 0,
+      row: 0,
+      face: 1,
+      worth: 0,
+      phase: 'hold',
+      you: cloneBoard(table.you),
+      foe: cloneBoard(table.foe),
+      afterYou: cloneBoard(table.you),
+      afterFoe: cloneBoard(table.foe),
+    };
+    finishSkullFx();
     return;
   }
-  if (impact || rolling) return;
+  const after = packedSkull(table, hit.col, hit.row);
+  skullFx = {
+    at: performance.now(),
+    side: table.turn,
+    col: hit.col,
+    row: hit.row,
+    face: hit.face,
+    worth: hit.worth,
+    phase: 'mark',
+    you: cloneBoard(table.you),
+    foe: cloneBoard(table.foe),
+    afterYou: after.you,
+    afterFoe: after.foe,
+  };
+  render();
+  const mark = reduceMotion.matches ? 280 : 1500;
+  const brk = reduceMotion.matches ? 240 : 1700;
+  skullTimer = window.setTimeout(() => {
+    if (!skullFx || skullFx.phase !== 'mark') return;
+    skullFx = { ...skullFx, phase: 'break', at: performance.now() };
+    fxBreak(1);
+    render();
+    skullTimer = window.setTimeout(() => finishSkullFx(), brk);
+  }, mark);
+}
+
+function finishSkullFx(): void {
+  skullTimer = 0;
+  const fx = skullFx;
+  if (!fx) return;
+  if (localPlay() && local?.die === 'skull') {
+    local = applySkull(local);
+    skullFx = null;
+    render();
+    scheduleFoe();
+    return;
+  }
+  const table = viewTable();
+  const mine = duoLocal || table?.turn === 'you';
+  if (mine && table?.die === 'skull' && room && !room.act({ kind: 'skull' })) {
+    skullKey = '';
+    skullFx = null;
+    render();
+    return;
+  }
+  skullFx = { ...fx, phase: 'hold' };
+  render();
+}
+
+function armSkull(table: NuckTable): void {
+  if (table.die !== 'skull') {
+    if (!skullFx) skullKey = '';
+    return;
+  }
+  if (impact || rolling || skullFx) return;
   const raw = rawTable();
   if (!raw || raw.die !== 'skull') return;
   const key = `${rollSerial}:${raw.turn}:skull`;
   if (skullKey === key) return;
-  // La mesa en pantalla ya está girada: tu turno es 'you' aunque en la sala seas el invitado.
-  const mine = duoLocal || raw.turn === 'you';
-  if (!mine) return;
   skullKey = key;
+  // La mesa en pantalla ya está girada: tu turno es 'you' aunque en la sala seas el invitado.
+  const wait = reduceMotion.matches ? 80 : 900;
   timers.push(window.setTimeout(() => {
-    if (localPlay() && local?.die === 'skull') {
-      local = applySkull(local);
-      render();
-      scheduleFoe();
-      return;
-    }
-    if (!room?.act({ kind: 'skull' })) skullKey = '';
-  }, reduceMotion.matches ? 80 : 720));
+    const now = viewTable();
+    if (!now || now.die !== 'skull' || skullFx) return;
+    beginSkullFx(now);
+  }, wait));
 }
 
 function tutorialButton(kind: 'panel' | 'tiny'): string {
@@ -1620,7 +1717,7 @@ function tutorialHtml(): string {
       <div class="teach-card" data-act="teach-card" role="dialog" aria-modal="true" aria-labelledby="teach-title">
         <h2 id="teach-title">Cómo se juega</h2>
         <ol>
-          ${step(dieHtml(5), 'Tira y coloca', 'Tira el dado y tócalo en una columna de tu tablero, el verde de abajo. Hay tres columnas y en cada una caben tres dados.')}
+          ${step(dieHtml(5), 'Tira y coloca', 'Toca o desliza el dado para tirarlo. Luego tócalo en una columna de tu tablero, el verde de abajo. Hay tres columnas y en cada una caben tres dados.')}
           ${step(`${dieHtml(4, 'pair')}${dieHtml(4, 'pair')}`, 'Las iguales multiplican', 'La misma cara en la misma columna vale más. Dos 4 no suman 8: cada uno vale 4×2, así que la columna suma 16. Con tres iguales, el triple.')}
           ${step(dieHtml(6), 'Rompes al rival', 'Si el rival tiene esa cara en la misma columna, se la quitas. Esos dados dejan de puntuar.')}
           ${step(dieHtml(1), 'Gana la suma', 'Cuando los dos tableros se llenan, gana quien sume más. El rival juega en el tablero de arriba.')}
@@ -2581,11 +2678,14 @@ function renderMatch(): string {
   if (mode === 'online') trackRival(raw);
   const table = viewTable();
   if (!table) return '';
+  if (skullFx?.phase === 'hold' && table.die !== 'skull') skullFx = null;
 
   const stamp = impact ? null : settle;
   if (!impact) settle = null;
 
-  const boards = impact ? { you: impact.you, foe: impact.foe } : { you: table.you, foe: table.foe };
+  const boards = skullFx
+    ? (skullFx.phase === 'hold' ? { you: skullFx.afterYou, foe: skullFx.afterFoe } : { you: skullFx.you, foe: skullFx.foe })
+    : impact ? { you: impact.you, foe: impact.foe } : { you: table.you, foe: table.foe };
   const scored = scoreBoards(table.rules, table.gold, boards.you, boards.foe);
   const youScore = scored.you;
   const foeScore = scored.foe;
@@ -2593,9 +2693,9 @@ function renderMatch(): string {
   const spinning = (rolling || table.rolling) && !impact;
   const acting = duoLocal || table.turn === 'you';
   const kit = kitOf(table);
-  const aiming = !impact && !table.over && acting && kit.aim === table.turn;
-  const canRoll = !folded && !impact && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
-  const canPlace = !impact && !table.over && acting && isPip(table.die) && !rolling && !kit.aim;
+  const aiming = !impact && !skullFx && !table.over && acting && kit.aim === table.turn;
+  const canRoll = !folded && !impact && !skullFx && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
+  const canPlace = !impact && !skullFx && !table.over && acting && isPip(table.die) && !rolling && !kit.aim;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
   const foeLabel = table.duo
@@ -2607,7 +2707,7 @@ function renderMatch(): string {
   const champ = table.series ? seriesWinner(table) : null;
   let endAction = 'leave';
   let endLabel = 'Menú';
-  const rise = intent === 'cup' && table.over && !impact
+  const rise = intent === 'cup' && table.over && !impact && !skullFx
     ? (table.draw ? 'draw' : table.youWin ? (cupAt >= CUP_ROUNDS.length - 1 ? 'champ' : 'up') : 'out')
     : '';
   if (rise) {
@@ -2641,7 +2741,7 @@ function renderMatch(): string {
     endLabel = 'A eventos';
   }
   if (!table.over && !folded && room?.status !== 'ended') rewarded = false;
-  else if ((table.over || folded) && !impact) {
+  else if ((table.over || folded) && !impact && !skullFx) {
     if (eventStake) {
       settleEvent(folded || table.youWin, !folded && table.draw);
     } else {
@@ -2663,13 +2763,17 @@ function renderMatch(): string {
       }
     }
   }
-  const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : 0;
-  const heroFace: EffectFace | null = spinning ? null : (impact?.face ?? table.die);
+  const age = impact ? Math.max(0, Math.round(performance.now() - impact.at)) : skullFx ? Math.max(0, Math.round(performance.now() - skullFx.at)) : 0;
+  const heroFace: EffectFace | null = spinning ? null : (impact?.face ?? (skullFx && table.die !== 'skull' ? 'skull' : table.die));
   if (!impact && !rolling) armSkull(table);
   const toss = impact && !spinning ? impact.actor : null;
 
   let hint = '';
-  if (impact) {
+  if (skullFx && skullFx.phase !== 'hold') {
+    hint = skullFx.phase === 'mark'
+      ? `Calavera: se va el ${skullFx.face} de la columna ${skullFx.col + 1}`
+      : `Se elimina el ${skullFx.face}`;
+  } else if (impact) {
     hint = impact.cleared
       ? (impact.actor === 'you' ? 'Le rompes la columna' : 'Te rompe un dado')
       : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
@@ -2678,7 +2782,7 @@ function renderMatch(): string {
   else if (table.die === 'skull') hint = 'La calavera elige un dado';
   else if (aiming) hint = 'Toca la columna del rival';
   else if (armingWard && acting) hint = 'Toca la columna que quieres blindar';
-  else if (canRoll) hint = 'Desliza el dado';
+  else if (canRoll) hint = 'Toca o desliza el dado';
   else if (canPlace) hint = 'Toca una columna libre';
   else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
 
@@ -2720,7 +2824,7 @@ function renderMatch(): string {
   };
 
   let well = '';
-  if ((table.over || folded) && !impact) {
+  if ((table.over || folded) && !impact && !skullFx) {
     const title = folded ? 'Se retiran' : champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
     const mood = folded || table.youWin ? 'win' : table.draw ? 'draw' : 'lose';
     const bits = table.youWin
@@ -2739,7 +2843,7 @@ function renderMatch(): string {
         ${endAction ? `<button type="button" class="gold" data-act="${endAction}">${endLabel}</button>` : `<p class="hint">${endLabel}</p>`}
         ${rematchButton(table)}
       </div>`;
-  } else if (room?.status === 'ended' && !impact) {
+  } else if (room?.status === 'ended' && !impact && !skullFx) {
     well = `
       <div class="verdict win">
         <strong>Victoria</strong>
@@ -2748,10 +2852,10 @@ function renderMatch(): string {
         <button type="button" class="gold" data-act="leave">Menú</button>
       </div>`;
   } else {
-    const picker = table.die === 'star' && acting && !impact
+    const picker = table.die === 'star' && acting && !impact && !skullFx
       ? `<div class="faces">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" data-act="choose" data-face="${n}">${n}</button>`).join('')}</div>`
       : '';
-    const hand = table.offer && !impact
+    const hand = table.offer && !impact && !skullFx
       ? `<div class="hand-pick">${table.offer.map((face, index) => `<button type="button" data-act="keep" data-index="${index}" ${acting ? '' : 'disabled'}>${dieHtml(face, '', 0, sideDie(table.turn))}</button>`).join('')}</div>`
       : '';
     const stakeCoin = coinMark();
@@ -3187,7 +3291,8 @@ function releaseFlick(event: PointerEvent): void {
     die.classList.remove('holding');
     die.style.transform = '';
   }
-  if (Math.hypot(dx, dy) >= 42) roll();
+  const dist = Math.hypot(dx, dy);
+  if (dist < 14 || dist >= 42) roll();
 }
 
 app.addEventListener('pointerup', releaseFlick);

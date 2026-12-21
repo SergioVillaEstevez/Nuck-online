@@ -1780,6 +1780,31 @@ label {
   animation-delay: calc(var(--lag, 0ms) - (var(--age) * 1ms));
 }
 
+.die.smash.slow {
+  animation-duration: 1.55s;
+}
+
+.die.smash.slow .crack,
+.die.smash.slow::after,
+.die.smash.slow .shard {
+  animation-duration: 1.25s;
+}
+
+.die.doomed {
+  z-index: 4;
+  animation: doomed 0.7s ease-in-out infinite;
+  box-shadow: 0 0 0 3px #ff4d6d, 0 0 18px #ff4d6dcc;
+}
+
+.column.skull-col {
+  box-shadow: inset 0 0 0 2px #ff4d6d, 0 0 16px #ff4d6d88;
+}
+
+@keyframes doomed {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.12); filter: brightness(1.35); }
+}
+
 .die.settle { animation: settle 0.36s cubic-bezier(.2, .8, .2, 1); }
 
 .crack {

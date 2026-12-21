@@ -647,7 +647,7 @@ function bumpDuo(table: NuckTable): NuckDuo | null {
   return { ...table.duo, foeAt: table.duo.foeAt === 0 ? 1 : 0 };
 }
 
-function bestScoringDie(board: NuckBoard): { col: number; row: number; face: NuckFace; worth: number } | null {
+export function bestScoringDie(board: NuckBoard): { col: number; row: number; face: NuckFace; worth: number } | null {
   let best: { col: number; row: number; face: NuckFace; worth: number } | null = null;
   for (let col = 0; col < 3; col += 1) {
     const counts = new Map<NuckFace, number>();
