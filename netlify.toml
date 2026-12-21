@@ -12,6 +12,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/nuck-player"
+  to = "/.netlify/functions/nuck-player"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
