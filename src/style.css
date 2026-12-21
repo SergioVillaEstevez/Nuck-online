@@ -2858,7 +2858,7 @@ button.sound.off::after {
 }
 
 .well {
-  --cube: clamp(58px, 11dvh, 84px);
+  --cube: clamp(50px, 9.4dvh, 72px);
   flex: none;
   position: relative;
   display: grid;
@@ -3297,7 +3297,7 @@ button.sound.off::after {
   }
   .lane.foe { --die: clamp(26px, 4.4dvh, 36px); }
   .lane.you { --die: clamp(30px, 5dvh, 44px); }
-  .well { --cube: clamp(48px, 9dvh, 64px); }
+  .well { --cube: clamp(42px, 8dvh, 56px); }
   .logo { font-size: 20px; }
 }
 
@@ -3307,7 +3307,7 @@ button.sound.off::after {
   .colscores { display: none; }
   .lane.foe { --die: 24px; }
   .lane.you { --die: 30px; }
-  .well { --cube: 44px; }
+  .well { --cube: 40px; }
   .hint { display: none; }
 }
 
