@@ -1,5 +1,5 @@
 import { getStore } from '@netlify/blobs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyNuckMove, newNuck, rulesFromSeed, serverRoll } from '../../src/game/nuck.ts';
 import { clipTaunt } from '../../src/game/emotes.ts';
 
@@ -185,10 +185,26 @@ async function updateRoom(store, code, change) {
   return { conflict: true };
 }
 
+function sameToken(given, stored) {
+  const left = Buffer.from(String(given || ''));
+  const right = Buffer.from(String(stored || ''));
+  if (!stored || left.length < 16 || left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
 function sideFor(room, token) {
-  if (token && token === room.hostToken) return 'you';
-  if (token && token === room.guestToken) return 'foe';
+  if (sameToken(token, room.hostToken)) return 'you';
+  if (sameToken(token, room.guestToken)) return 'foe';
   return null;
+}
+
+async function snapshot(store, code, token) {
+  if (!code) return ok(400, { error: 'Código inválido.' });
+  const fresh = await readRoom(store, code);
+  if (!fresh) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
+  const side = sideFor(fresh.room, token);
+  if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
+  return ok(200, publicRoom(fresh.room));
 }
 
 export async function handler(event) {
@@ -204,15 +220,7 @@ export async function handler(event) {
       : getStore({ name: 'nuck-rooms', consistency: 'strong' });
 
     if (event.httpMethod === 'GET') {
-      const params = event.queryStringParameters || {};
-      const code = normalizeCode(params.code);
-      const token = params.token || '';
-      if (!code) return ok(400, { error: 'Código inválido.' });
-      const fresh = await readRoom(store, code);
-      if (!fresh) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
-      const side = sideFor(fresh.room, token);
-      if (!side) return ok(403, { error: 'No perteneces a esta sala.' });
-      return ok(200, publicRoom(fresh.room));
+      return ok(405, { error: 'La sala se consulta sin poner la clave en el enlace.' });
     }
 
     if (event.httpMethod !== 'POST') return ok(405, { error: 'Método no permitido.' });
@@ -220,6 +228,10 @@ export async function handler(event) {
     const body = JSON.parse(event.body || 'null');
     if (!body || typeof body !== 'object') return ok(400, { error: 'Petición inválida.' });
     const action = body.action;
+
+    if (action === 'sync') {
+      return snapshot(store, normalizeCode(body.code), String(body.token || ''));
+    }
 
     if (action === 'create') {
       for (let attempt = 0; attempt < 8; attempt += 1) {
