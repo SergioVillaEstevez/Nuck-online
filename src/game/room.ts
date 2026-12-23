@@ -302,7 +302,7 @@ export class NuckRoom {
       this.apply(data);
     }).catch(async () => {
       try {
-        const fresh = await api<Snapshot>({ method: 'GET', query: { code: this.code, token: this.token } });
+        const fresh = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'sync', code: this.code, token: this.token }) });
         this.apply(fresh);
       } catch (error) {
         this.notice = error instanceof Error ? error.message : 'No se pudo sincronizar.';
@@ -351,7 +351,7 @@ export class NuckRoom {
   private async poll(): Promise<void> {
     if (this.closed || !this.token) return;
     try {
-      const data = await api<Snapshot>({ method: 'GET', query: { code: this.code, token: this.token } });
+      const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'sync', code: this.code, token: this.token }) });
       this.apply(data);
     } catch (error) {
       const line = error instanceof Error ? error.message : 'Se perdió la sala.';

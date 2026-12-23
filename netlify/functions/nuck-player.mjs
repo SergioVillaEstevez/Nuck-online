@@ -1,5 +1,5 @@
 import { getStore } from '@netlify/blobs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 6;
@@ -26,6 +26,13 @@ function makeCode() {
 
 function makeToken() {
   return randomBytes(16).toString('hex');
+}
+
+function sameToken(given, stored) {
+  const left = Buffer.from(String(given || ''));
+  const right = Buffer.from(String(stored || ''));
+  if (left.length < 16 || left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
 }
 
 function normalizeCode(raw) {
@@ -321,7 +328,7 @@ export async function handler(event) {
     async function own() {
       if (!code || !token) return null;
       const player = await readPlayer(store, code);
-      if (!player || player.token !== token) return null;
+      if (!player || !sameToken(token, player.token)) return null;
       return player;
     }
 
@@ -331,7 +338,10 @@ export async function handler(event) {
         const done = await finishHello(store, current, body);
         return ok(200, { ...reply(current, done.friends), reward: done.reward });
       }
-      let nextCode = code && !(await readPlayer(store, code)) ? code : '';
+      if (code && await readPlayer(store, code)) {
+        return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
+      }
+      let nextCode = code || '';
       if (!nextCode) {
         for (let attempt = 0; attempt < 8; attempt += 1) {
           const candidate = makeCode();
