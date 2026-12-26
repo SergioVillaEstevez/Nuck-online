@@ -462,3 +462,40 @@ export function fxBlaze(board: Spot, level: number, wait: number): void {
   const tones = level >= 4 ? ['#8fe3ff', '#5a7bff', '#fff'] : level === 3 ? ['#ff3b3b', '#ff8a2a', '#ffd23a'] : ['#ff8a2a', '#ffd23a', '#fff0a0'];
   for (let i = 0; i < 24 + level * 12; i++) add({ shape: i % 4 ? 'dot' : 'star', x: board.x + rnd(0, board.w), y: board.y + board.h, vx: rnd(-40, 40), vy: rnd(-420, -140), drag: 0.6, wait: wait + rnd(0, 380), life: rnd(560, 1050), size: rnd(4, 10), color: pick(tones) });
 }
+
+/* ---------- los emojis ---------- */
+
+type Throw = [Shape, string[], ('up' | 'fall' | 'burst')?];
+const FIRE: Throw = ['flame', ['#ff5a1f', '#ffb01f', '#ffe14a'], 'up'];
+const TEARS: Throw = ['drop', ['#58c4ff', '#bfefff'], 'fall'];
+const SNOW: Throw = ['flake', ['#fff', '#9fe0ff'], 'fall'];
+const FUME: Throw = ['smoke', ['#fff', '#d9c8e8'], 'up'];
+const GOLD: Throw = ['coin', ['#ffc928']];
+const STARS: Throw = ['star', ['#ffd23a', '#fff', '#ff8ad1']];
+const PAPER: Throw = ['paper', ['#ffd23a', '#ff4d8d', '#7ecbff', '#7ff0a4']];
+const BOLTS: Throw = ['bolt', ['#ffe14a', '#fff', '#8fe3ff']];
+const THROWS: Record<string, Throw> = {
+  jaja: TEARS, lloron: TEARS, triston: TEARS, lloro: TEARS, fuego: FIRE, llamas: FIRE, chile: FIRE, bomba: FIRE,
+  beso: ['heart', ['#ff3b6b', '#ff8ab5', '#fff'], 'up'], lengua: ['drop', ['#ff8ab5', '#bfefff']],
+  sueno: ['note', ['#c7b6ff', '#fff'], 'up'], siesta: ['bubble', ['#bfefff', '#fff'], 'up'],
+  gafas: SNOW, hielo: SNOW, escarcha: SNOW, noel: SNOW, corona: ['gem', ['#ff3b6b', '#3fc4ff', '#ffd23a']],
+  tomate: ['drop', ['#e0263a', '#ff6a4a']], rabia: FUME, furia: FUME, palma: FUME, caca: ['smoke', ['#9cc24a', '#7a9c2f'], 'up'],
+  calaca: ['bat', ['#1d0c30']], buu: ['bat', ['#2a1244']], diablo: FIRE, rayo: BOLTS, trueno: BOLTS, grito: BOLTS,
+  ninja: ['shard', ['#dfe6f2', '#8d97b8']], grieta: ['shard', ['#f6e6c8', '#c9a272']],
+  pirata: GOLD, corsario: GOLD, cofre: GOLD, ruleta: GOLD, fiesta: PAPER, canon: PAPER, bola: PAPER, fuegos: PAPER,
+  arriba: ['heart', ['#7ff0a4', '#fff'], 'up'], ogro: ['petal', ['#8fd94f', '#4f9c2f']], suerte: ['petal', ['#3fd46a', '#ffd23a']],
+};
+
+/** Lo que salta alrededor del emoji cuando aparece. */
+export function fxTaunt(id: string, spot: Spot): void {
+  if (!wake()) return;
+  const [shape, colors, way = 'burst'] = THROWS[id] ?? STARS;
+  const x = midX(spot);
+  const y = midY(spot);
+  addRing({ x, y, wait: 90, life: 420, from: 20, to: 120, wide: 12, color: '#fff' });
+  spray(shape, x, y, 18, colors, 110, 460, { up: 60, pull: way === 'up' ? -120 : 420, size: [7, 14], life: [520, 1000] });
+  for (let i = 0; i < 18 && way !== 'burst'; i++) {
+    const rise = way === 'up';
+    add({ shape, x: x + rnd(-90, 90), y: rise ? y + rnd(20, 70) : y - rnd(60, 110), vx: rnd(-24, 24), vy: rise ? rnd(-170, -70) : rnd(80, 190), drag: 0.2, wait: rnd(260, 1500), life: rnd(620, 1050), size: rnd(6, 12), color: pick(colors) });
+  }
+}

@@ -5825,14 +5825,14 @@ button.pg-card:active { transform: translateY(2px); }
 }
 
 /* Rachas: el tablero arde */
-.blaze { position: absolute; z-index: 0; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; animation: blaze-in 0.4s ease-out var(--in) backwards; --hot: #ff6a1f; --core: #ffd23a; }
-.blaze::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--hot), inset 0 -30px 50px -8px var(--hot); }
-.blaze.b3 { --hot: #ff2d3f; --core: #ff9a1f; }
-.blaze.b4 { --hot: #3f6bff; --core: #bff0ff; }
-.blaze i { position: absolute; bottom: -8px; left: calc(var(--i) * 9.4% - 4%); width: 14%; transform-origin: 50% 100%; animation: blaze-lick 0.62s ease-in-out calc(var(--ph) - var(--i) * 170ms) infinite alternate; }
-.blaze.b3 i { width: 17%; }
-.blaze.b4 i { width: 20%; }
-.blaze svg { display: block; width: 100%; }
+.on-fire { position: absolute; z-index: 0; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; animation: blaze-in 0.4s ease-out var(--in) backwards; --hot: #ff6a1f; --core: #ffd23a; }
+.on-fire::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--hot), inset 0 -30px 50px -8px var(--hot); }
+.on-fire.b3 { --hot: #ff2d3f; --core: #ff9a1f; }
+.on-fire.b4 { --hot: #3f6bff; --core: #bff0ff; }
+.on-fire i { position: absolute; bottom: -8px; left: calc(var(--i) * 9.4% - 4%); width: 14%; transform-origin: 50% 100%; animation: blaze-lick 0.62s ease-in-out calc(var(--ph) - var(--i) * 170ms) infinite alternate; }
+.on-fire.b3 i { width: 17%; }
+.on-fire.b4 i { width: 20%; }
+.on-fire svg { display: block; width: 100%; }
 .fl-a { fill: var(--hot, #ff6a1f); }
 .fl-b { fill: var(--core, #ffd23a); }
 @keyframes blaze-lick { from { transform: scale(1, 0.7) skewX(5deg); } to { transform: scale(0.86, 1.2) skewX(-6deg); } }
@@ -5888,7 +5888,7 @@ button.pg-card:active { transform: translateY(2px); }
 .verdict .ty-side > span { max-width: 100%; overflow: hidden; color: #fff; font: 600 14px/1.2 "IBM Plex Sans", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .blaze, .blaze i, .verdict.win .vd-art .doll { animation: none; }
+  .on-fire, .on-fire i, .verdict.win .vd-art .doll { animation: none; }
 }
 /* El resultado se guarda hasta el recuento. */
 .stage.secret .colscores { visibility: hidden; }
@@ -5920,3 +5920,106 @@ button.pg-card:active { transform: translateY(2px); }
 .pg-swap .edit-pen path { fill: #ffd23a; }
 /* Sin caja de scroll propia, la vista previa puede quedarse fija arriba. */
 #app:has(.gear) { overflow: clip visible; }
+
+/* Emojis: pegatina, estallido y grito */
+.emote { overflow: visible; }
+.mood-art { position: absolute; inset: 4%; width: 92%; height: 92%; overflow: visible; }
+.taunt-pop { top: 3%; width: 190px; margin-left: -95px; }
+.taunt-pop .burst { position: absolute; left: 50%; top: 62px; width: 210px; height: 210px; margin: -105px 0 0 -105px; animation: burst-in 2.4s cubic-bezier(.2, 1.3, .4, 1) calc(var(--pop) * -1ms) both; }
+.taunt-pop .emote { position: relative; filter: none; }
+.taunt-pop b {
+  position: relative;
+  display: flex;
+  margin-top: -14px;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: none;
+  -webkit-text-stroke: 9px #1a120e;
+  paint-order: stroke fill;
+  rotate: -5deg;
+  animation: none;
+}
+.taunt-pop b span { animation: shout-in 2.4s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i) * 45ms + 120ms - var(--pop) * 1ms) both; }
+.taunt-pop b span:nth-child(even) { color: #ffe14a; }
+.lane:has(.taunt-pop) { z-index: 9; }
+@keyframes burst-in { 0% { opacity: 0; transform: scale(0.1) rotate(-50deg); } 13% { opacity: 1; transform: scale(1.12) rotate(6deg); } 20%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.5) rotate(20deg); } }
+@keyframes shout-in { 0% { opacity: 0; transform: translateY(26px) scale(0.2) rotate(-30deg); } 10% { opacity: 1; transform: translateY(-12px) scale(1.25) rotate(8deg); } 18%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes stay-in { 0% { opacity: 0; transform: scale(0.15) rotate(-20deg); } 60% { opacity: 1; transform: scale(1.14) rotate(5deg); } 100% { transform: none; } }
+
+/* Los gestos solo corren en grande y en los cuatro elegidos: cuarenta a la vez cansan y gastan batería. */
+.emote g[class^="em-"] { transform-box: fill-box; transform-origin: center; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-tear { animation: em-tear 0.8s ease-in infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-flick { transform-origin: 50% 100%; animation: em-flick 0.3s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-wag { transform-origin: 50% 0; animation: em-wag 0.35s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-beat { animation: em-beat 0.5s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-flow { animation: em-flow 0.5s linear infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-rise { animation: em-rise 1.4s ease-in-out infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-steam { animation: em-steam 0.7s ease-out infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-peek { animation: em-peek 1.4s ease-in-out infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-jaw { animation: em-jaw 0.2s linear infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-float { animation: em-float 1s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-nod { animation: em-float 0.4s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-hop { animation: em-hop 0.4s ease-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-shake { transform-origin: 50% 100%; animation: em-shake 0.16s linear infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-recoil { animation: em-recoil 0.7s ease-out infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-blow { transform-origin: 0 50%; animation: em-blow 0.5s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-puff { transform-origin: 0 50%; animation: em-puff 1.2s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-orbit { animation: em-orbit 0.6s ease-in-out infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-clap-l { animation: em-clap-l 0.17s ease-in infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-clap-r { animation: em-clap-r 0.17s ease-in infinite alternate; }
+:is(.taunt-pop, .stand, .taunt-flight, .die-card) .em-spin { transform-box: fill-box; transform-origin: center; animation: emote-spin 0.9s linear infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-spin-b { animation: emote-spin 0.5s linear infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-spin-c { animation: emote-spin 1.6s linear infinite; }
+:is(.taunt-pop, .stand, .taunt-flight) .em-hue { animation: em-hue 0.6s steps(3) infinite; }
+@keyframes em-tear { from { transform: translateY(-5px) scale(0.7); } 70% { opacity: 1; } to { opacity: 0; transform: translateY(12px) scale(1.1); } }
+@keyframes em-flick { from { transform: scale(1.04, 0.95) skewX(3deg); } to { transform: scale(0.96, 1.08) skewX(-3deg); } }
+@keyframes em-wag { from { transform: rotate(-7deg); } to { transform: rotate(8deg) scaleY(1.1); } }
+@keyframes em-beat { from { transform: scale(0.85); } to { transform: scale(1.2); } }
+@keyframes em-flow { from { transform: translateY(-5px); } to { transform: translateY(7px); } }
+@keyframes em-rise { from { opacity: 0; transform: translate(-6px, 8px) scale(0.6); } 50% { opacity: 1; } to { opacity: 0; transform: translate(5px, -9px) scale(1.15); } }
+@keyframes em-steam { from { opacity: 1; transform: translateY(3px) scale(0.8); } to { opacity: 0; transform: translateY(-9px) scale(1.2); } }
+@keyframes em-peek { 0%, 40% { transform: none; } 50%, 90% { transform: translateX(-9px); } }
+@keyframes em-jaw { from { transform: scaleY(0.9); } to { transform: scale(1.1, 1.08); } }
+@keyframes em-float { from { transform: translateY(2px) rotate(-3deg); } to { transform: translateY(-4px) rotate(4deg); } }
+@keyframes em-hop { from { transform: none; } to { transform: translateY(-9px) rotate(9deg); } }
+@keyframes em-shake { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes em-recoil { 0%, 100% { transform: none; } 12% { transform: translate(-6px, 4px); } }
+@keyframes em-blow { from { transform: scaleX(0.7); } to { transform: scaleX(1.08); } }
+@keyframes em-puff { from { transform: scale(0.35); } to { transform: scale(1.2); } }
+@keyframes em-orbit { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes em-clap-l { from { transform: translateX(-5px) rotate(-7deg); } to { transform: translateX(1px); } }
+@keyframes em-clap-r { from { transform: translateX(5px) rotate(7deg); } to { transform: translateX(-1px); } }
+@keyframes em-hue { to { filter: hue-rotate(360deg); } }
+
+/* Fichas: cada emoji sobre su color */
+.sh-card.emo { gap: 6px; padding: 0 0 8px; overflow: hidden; }
+.sh-card.emo .sh-face, .sh-card.emo.show .sh-face { width: 100%; height: 78px; background: radial-gradient(circle at 50% 45%, var(--lit), var(--dim) 82%); }
+.sh-face > .emote { width: 60px; height: 60px; }
+.sh-card.emo strong { padding: 0 3px; }
+.pg .poke-slots { gap: 10px; padding: 14px 10px 18px; border: 3px solid #ffd23a; border-radius: 22px; background: radial-gradient(ellipse at 50% 0, #6b41a0, #24143a 75%); box-shadow: 0 5px 0 #160c1e; }
+.pg .poke-slots button { flex: 1 1 0; width: auto; min-width: 0; max-width: 84px; height: auto; aspect-ratio: 1; padding: 6px; border: 3px solid #1a120e; border-radius: 20px; background: radial-gradient(circle at 50% 40%, var(--lit), var(--dim) 85%); }
+.pg .poke-slots button.on { border-color: #fff; background: radial-gradient(circle at 50% 40%, var(--lit), var(--dim) 85%); box-shadow: 0 0 0 3px #ffd23a, 0 5px 14px #000a; }
+.pg .poke-slots .emote { width: 88%; height: 88%; }
+.pg .poke-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+.pg .poke-grid button { gap: 7px; padding: 0 0 8px; overflow: hidden; }
+.pg .poke-grid .emote { box-sizing: border-box; width: 100%; height: 72px; padding: 8px 0; background: radial-gradient(circle at 50% 45%, var(--lit), var(--dim) 85%); }
+.pg .poke-grid button.used { border-color: #7ff0a4; background: linear-gradient(180deg, #2f7a52, #1f4a3a); }
+.pg .poke-grid button.locked .emote { opacity: 1; filter: saturate(0.35) brightness(0.62); }
+.poke-faces .emote { width: 36px; height: 36px; }
+.stage .lane .poke-tray button { border: 2px solid #1a120e; background: radial-gradient(circle at 50% 35%, var(--lit), var(--dim) 90%); box-shadow: 0 3px 0 #0006; transition: transform 0.12s; }
+.stage .lane .poke-tray button:active { transform: scale(0.86); }
+.stage .lane .poke-tray .emote { width: 94%; height: 94%; }
+.preview-stage { border-radius: 20px; background: radial-gradient(ellipse 80% 60% at 50% 40%, #8a4fd9, #24143f 80%); }
+.taunt-pop.stay { top: 50%; translate: 0 -54%; }
+.taunt-pop.stay .burst { top: 74px; width: 270px; height: 270px; margin: -135px 0 0 -135px; }
+.taunt-pop.stay .emote { width: 148px; height: 148px; }
+.taunt-pop.stay :is(.burst, .emote, b span) { animation: stay-in 0.55s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i, 0) * 45ms - var(--pop) * 1ms) both; }
+
+@media (max-width: 350px) { .pg-title:has(.pg-back) { font-size: 17px; white-space: normal; } .sh-card.emo .sh-face { height: 64px; } .sh-face > .emote { width: 50px; height: 50px; } }
+@media (max-height: 700px) {
+  .lane .taunt-pop .emote { width: 88px; height: 88px; }
+  .lane .taunt-pop .burst { top: 48px; width: 170px; height: 170px; margin: -85px 0 0 -85px; }
+  .lane .taunt-pop b { font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) { .taunt-pop .burst, .taunt-pop b span, .emote g[class^="em-"], .mood-art g[class^="em-"] { animation: none !important; } }

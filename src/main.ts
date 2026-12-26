@@ -9,7 +9,7 @@ import {
   NuckRoom, cancelSeek, claimRoom, drawFace, forgetSeat, inviteUrl, normalizeRoomCode, savedSeat, seekMatch, whatsAppUrl,
   type RoomKind,
 } from './game/room';
-import { fxHeart, fxStreak, fxTally, fxWorldSound, fxZap, setHeat, fxBreak, fxClang, fxCoinEnd, fxCoinToss, fxCount, fxDrop, fxFull, fxUnveil, fxVeil, fxWard, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxPoke, type PokeNoise, fxHeart, fxStreak, fxTally, fxWorldSound, fxZap, setHeat, fxBreak, fxClang, fxCoinEnd, fxCoinToss, fxCount, fxDrop, fxFull, fxUnveil, fxVeil, fxWard, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   ALL_BOARDS, ALL_DICE,
@@ -17,7 +17,7 @@ import {
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker, spendCoins,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
+import { EMOTES, clipTaunt, popHtml, tintOf, dieCubeHtml, emoteById, emoteOwned, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
 import { DOLLS, PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, adoptCard, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -28,7 +28,7 @@ import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { aimSvg, bigEyeSvg, coinHtml, fogHtml, shieldSvg } from './game/powers';
-import { fxBlaze, fxCrown, fxDie, fxGoldRain, fxLightning, fxPoof, fxStarUp, fxWorld, hasWorld, WORLD_HIT, worldHits, worldNoise } from './game/spectacle';
+import { fxTaunt, fxBlaze, fxCrown, fxDie, fxGoldRain, fxLightning, fxPoof, fxStarUp, fxWorld, hasWorld, WORLD_HIT, worldHits, worldNoise } from './game/spectacle';
 import { clearFx, fxBlock, fxCoinLand, fxCombo, fxComet, fxCurse, fxEye, fxFog, fxParty, fxCanvas, fxShatter, fxShield, fxThump, fxWord, type Spot } from './game/fx';
 import { paintBoards } from './game/worlds';
 import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, podiumSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
@@ -212,6 +212,13 @@ let emotePreview = '';
 let previewAt = 0;
 let liveTaunt: { side: NuckSide; id: string; at: number; avatar: string } | null = null;
 let liveTauntTimer = 0;
+let tauntShown = 0;
+const POKE_NOISE: Record<string, PokeNoise> = {
+  jaja: 'giggle', lengua: 'giggle', calaca: 'giggle', diablo: 'giggle', lloron: 'sob', triston: 'sob', lloro: 'sob', abajo: 'sob',
+  fuego: 'fire', chile: 'fire', llamas: 'fire', bomba: 'boom', canon: 'boom', tomate: 'boom', grieta: 'boom', cometa: 'boom',
+  beso: 'kiss', rabia: 'growl', furia: 'growl', ogro: 'growl', pirata: 'growl', corsario: 'growl', buu: 'ghost', sueno: 'ghost', siesta: 'ghost', mareo: 'ghost', grito: 'ghost',
+  rayo: 'zap', trueno: 'zap', corona: 'chime', estrella: 'chime', arriba: 'chime', guino: 'chime', gafas: 'chime', suerte: 'chime', cofre: 'chime', ruleta: 'chime', bola: 'chime', fiesta: 'chime', fuegos: 'chime', noel: 'chime', hielo: 'chime', escarcha: 'chime',
+};
 let seenTauntAt = 0;
 const TAUNT_MS = 2600;
 const SHOW_MS = 3600;
@@ -781,6 +788,7 @@ function clearLiveTaunt(): void {
 
 function armLiveTaunt(side: NuckSide, id: string, at: number, avatar = 'pipo'): void {
   liveTaunt = { side, id, at, avatar };
+  fxPoke(POKE_NOISE[id] ?? 'pop');
   if (liveTauntTimer) window.clearTimeout(liveTauntTimer);
   const left = Math.max(280, tauntMs(id) - Math.max(0, Date.now() - at));
   liveTauntTimer = window.setTimeout(() => {
@@ -1936,6 +1944,11 @@ function matchFx(): void {
       fxWord(column, hush ? '¡ROTA!' : `−${columnScore(power.dice)}`, power.side === 'foe' ? '#ffd23a' : '#ff8d9d', 40, hit + 120);
     }
   });
+  if (liveTaunt && tauntShown !== liveTaunt.at) {
+    tauntShown = liveTaunt.at;
+    const spot = spotOf('.taunt-pop .emote');
+    if (spot) fxTaunt(liveTaunt.id, spot);
+  }
   if (coinUntil > performance.now() && coinShown !== coinKey) {
     coinShown = coinKey;
     const spot = spotOf('.coin-overlay .pw-coin');
@@ -2022,7 +2035,7 @@ function blazeHtml(side: NuckSide): string {
   if (level < 2) return '';
   const phase = Math.round(performance.now() % 4000);
   const wait = impact?.actor === side && level === streak[side] && level === 2 ? impact.blast + 300 - (performance.now() - impact.at) : 0;
-  return `<div class="blaze b${level}" style="--ph:${-phase}ms;--in:${Math.round(Math.max(0, wait))}ms" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<i style="--i:${i}">${flameSvg()}</i>`).join('')}</div>`;
+  return `<div class="on-fire b${level}" style="--ph:${-phase}ms;--in:${Math.round(Math.max(0, wait))}ms" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<i style="--i:${i}">${flameSvg()}</i>`).join('')}</div>`;
 }
 
 /** El muñeco salta, se ríe, se enfada o se lleva las manos a la cabeza. */
@@ -2415,7 +2428,7 @@ function emoteCard(itemId: string): string {
   const emote = emoteById(itemId);
   const { worn, owned } = emoteState(emote.id);
   const show = isDieShow(emote.flight);
-  return `<button type="button" class="sh-card emo${worn ? ' on' : ''}" data-act="emote-preview" data-id="${emote.id}">
+  return `<button type="button" class="sh-card emo${show ? ' show' : ''}${worn ? ' on' : ''}" style="${tintOf(emote.id)}" data-act="emote-preview" data-id="${emote.id}">
       <span class="sh-face${show ? ` die-card ${emote.flight}` : ''}" aria-hidden="true">${show ? dieCubeHtml(emote.flight || 'weep') : emote.svg}</span>
       <strong>${escapeHtml(emote.name)}</strong>${shopTag(emote.shop, emote.price || 0, worn, owned)}
     </button>`;
@@ -2428,7 +2441,7 @@ function emotePreviewHtml(): string {
   const age = Math.max(0, Date.now() - previewAt);
   const show = emote.flight
     ? flightHtml(emote.flight, 'you', age)
-    : `<div class="preview-face" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+    : `<div class="taunt-pop stay" style="--pop:${age}">${popHtml(emote)}</div>`;
   const { worn, owned } = emoteState(emote.id);
   return `
     <div class="teach emote-preview" data-act="emote-preview-close">
@@ -2662,7 +2675,7 @@ function renderEmotes(): string {
     const mark = chosen.includes(id) ? ' used' : '';
     const lock = owned ? '' : ' locked';
     const tag = owned ? emote.name : 'Tienda';
-    return `<button type="button" class="${mark}${lock}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${emote.svg}<small>${escapeHtml(tag)}</small></button>`;
+    return `<button type="button" class="${mark}${lock}" style="${tintOf(emote.id)}" data-act="emote-pick" data-id="${emote.id}" aria-label="${escapeAttr(owned ? emote.name : `${emote.name}, en la tienda`)}">${emote.svg}<small>${escapeHtml(tag)}</small></button>`;
   };
   const free = EMOTES.filter((emote) => !emote.shop).map((emote) => cell(emote.id)).join('');
   const bought = EMOTES.filter((emote) => emote.shop).map((emote) => cell(emote.id)).join('');
@@ -2670,8 +2683,8 @@ function renderEmotes(): string {
     <section class="lobby pg">
       <h1 class="pg-title"><button type="button" class="pg-back" data-act="profile" aria-label="Volver a Perfil">←</button>Para picar</h1>
       <p class="tip">Elige los 4. Al pulsar uno sale en grande y tu rival lo ve al momento.</p>
-      <div class="poke-slots">
-        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
+      <div class="poke-slots stand">
+        ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" style="${tintOf(id)}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
       </div>
       <h2>De serie</h2>
       <div class="poke-grid">${free}</div>
@@ -3647,13 +3660,13 @@ function tauntPop(side: NuckSide): string {
   const emote = emoteById(liveTaunt.id);
   const age = Math.max(0, Date.now() - liveTaunt.at);
   if (age > tauntMs(liveTaunt.id)) return '';
-  return `<div class="taunt-pop" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+  return `<div class="taunt-pop" style="--pop:${age}">${popHtml(emote)}</div>`;
 }
 
 function pokeTray(): string {
   return `<div class="poke-tray">${chosenPokes().map((id) => {
     const emote = emoteById(id);
-    return `<button type="button" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
+    return `<button type="button" style="${tintOf(emote.id)}" data-act="taunt" data-id="${emote.id}" aria-label="${escapeAttr(emote.name)}">${emote.svg}</button>`;
   }).join('')}</div>`;
 }
 

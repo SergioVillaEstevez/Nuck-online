@@ -2,7 +2,7 @@
 
 export interface Spot { x: number; y: number; w: number; h: number; }
 
-export type Shape = 'petal' | 'bolt' | 'gem' | 'bubble' | 'flake' | 'note' | 'bat' | 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin' | 'hex';
+export type Shape = 'heart' | 'drop' | 'flame' | 'petal' | 'bolt' | 'gem' | 'bubble' | 'flake' | 'note' | 'bat' | 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin' | 'hex';
 
 interface Bit {
   shape: Shape; x: number; y: number; vx: number; vy: number;
@@ -124,6 +124,20 @@ function drawBit(ctx: CanvasRenderingContext2D, bit: Bit): void {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#8a5208';
     ctx.stroke();
+  } else if (bit.shape === 'heart') {
+    ctx.rotate(Math.sin(bit.turn) * 0.3);
+    ctx.beginPath();
+    ctx.moveTo(0, s);
+    ctx.bezierCurveTo(-s * 1.5, 0, -s * 0.9, -s * 1.1, 0, -s * 0.35);
+    ctx.bezierCurveTo(s * 0.9, -s * 1.1, s * 1.5, 0, 0, s);
+    ctx.fill();
+  } else if (bit.shape === 'drop' || bit.shape === 'flame') {
+    const wide = s * (bit.shape === 'flame' ? 0.8 * (1 - t * 0.7) : 0.7);
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.3);
+    ctx.quadraticCurveTo(wide * 1.7, s * 0.6, 0, s * 0.8);
+    ctx.quadraticCurveTo(-wide * 1.7, s * 0.6, 0, -s * 1.3);
+    ctx.fill();
   } else if (bit.shape === 'petal') {
     ctx.rotate(bit.turn * 0.5);
     ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(bit.turn * 0.8)));

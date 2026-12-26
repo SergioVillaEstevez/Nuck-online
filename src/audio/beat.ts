@@ -434,6 +434,30 @@ export function fxWorldSound(kind: 'boom' | 'ice' | 'ghost' | 'bells' | 'wind' |
   });
 }
 
+export type PokeNoise = 'giggle' | 'sob' | 'fire' | 'boom' | 'kiss' | 'chime' | 'growl' | 'ghost' | 'zap' | 'pop';
+export function fxPoke(kind: PokeNoise): void {
+  sound(0, (time) => {
+    slide(time, 260, 760, 0.11, 0.2);
+    const t = time + 0.12;
+    if (kind === 'giggle') [620, 700, 590, 680, 560].forEach((freq, i) => slide(t + i * 0.1, freq, freq * 0.72, 0.08, 0.17, 'triangle'));
+    else if (kind === 'sob') [660, 560, 470].forEach((freq, i) => slide(t + i * 0.2, freq, freq * 0.6, 0.19, 0.15));
+    else if (kind === 'fire') burst(t, 0.6, 850, 0.6, 0.32, 'bandpass');
+    else if (kind === 'boom') {
+      burst(t, 0.6, 240, 0.7, 0.6, 'lowpass');
+      slide(t, 150, 38, 0.5, 0.42);
+    } else if (kind === 'kiss') {
+      slide(t, 480, 1500, 0.09, 0.24);
+      burst(t + 0.09, 0.05, 2600, 1, 0.24, 'bandpass');
+    } else if (kind === 'growl') [0, 0.13, 0.26].forEach((lag) => slide(t + lag, 130, 78, 0.12, 0.13, 'sawtooth'));
+    else if (kind === 'ghost') slide(t, 320, 640, 0.6, 0.15);
+    else if (kind === 'zap') {
+      burst(t, 0.09, 4200, 0.7, 0.3, 'highpass');
+      slide(t, 1700, 110, 0.2, 0.14, 'sawtooth');
+    } else if (kind === 'chime') [784, 988, 1318].forEach((freq, i) => bell(t + i * 0.07, freq, 0.17));
+    else bell(t, 880, 0.18);
+  });
+}
+
 export function playCasinoDice(): void {
   if (muted) return;
   const el = document.querySelector<HTMLAudioElement>('#dice-throw');
