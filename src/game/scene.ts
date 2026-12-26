@@ -55,14 +55,10 @@ function die(cx: number, cy: number, size: number, turn: number, face: number, t
 }
 
 function letter(char: string, x: number, y: number, turn: number, index: number): string {
-  const crack = char === 'K'
-    ? `<path d="M8-39 3-29l11 6-6 11M14-23l9-5" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`
-    : '';
   return `<g transform="translate(${x} ${y}) rotate(${turn})"><g class="hm-letter" style="--i:${index}">
     <rect x="-39" y="-29" width="78" height="78" rx="17" fill="#8d6a46" stroke="${INK}" stroke-width="4"/>
     <rect x="-39" y="-39" width="78" height="78" rx="17" fill="url(#hm-bone)" stroke="${INK}" stroke-width="4"/>
     <rect x="-33" y="-34" width="66" height="8" rx="4" fill="#fff" opacity=".75"/>
-    ${crack}
     <text x="0" y="23" text-anchor="middle" font-family="Bungee, sans-serif" font-size="62" fill="#e0355f" stroke="${INK}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${char}</text>
   </g></g>`;
 }

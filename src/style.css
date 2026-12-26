@@ -6396,6 +6396,11 @@ body.mode-throwing .well .cube-scene { visibility: hidden; }
 @media (max-width: 379px) {
   .hm-who strong { font-size: 13px; }
   .hm-top { gap: 0; }
+  .hm-go { padding-left: 14px; }
+}
+
+@media (max-width: 340px) {
+  .hm-go.net .doll + .doll { display: none; }
 }
 
 @media (max-height: 700px) and (max-width: 899px) {
