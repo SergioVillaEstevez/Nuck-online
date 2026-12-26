@@ -192,9 +192,9 @@ export function loadLocker(): Locker {
       ? data.passClaimed.filter((id) => TIERS.some((tier) => tier.id === id))
       : [];
     const unlocks = new Set([...PASS_DOLLS, ...PASS_PETS].map((entry) => entry.id));
-    const dolls = Array.isArray(data.dolls)
-      ? data.dolls.filter((id) => unlocks.has(id))
-      : [];
+    // Si un muñeco cambia de nivel, quien ya recogió ese nivel se lo queda igual.
+    const reached = [...PASS_DOLLS, ...PASS_PETS].filter((entry) => claimed.includes(`plus-${entry.level}`)).map((entry) => entry.id);
+    const dolls = [...new Set([...(Array.isArray(data.dolls) ? data.dolls.filter((id) => unlocks.has(id)) : []), ...reached])];
     const shopIds = new Set(EMOTES.filter((emote) => emote.shop).map((emote) => emote.id));
     const ownedEmotes = Array.isArray(data.ownedEmotes)
       ? [...new Set(data.ownedEmotes.map((id) => remapEmote(id)).filter((id) => shopIds.has(id)))]

@@ -6023,3 +6023,9 @@ button.pg-card:active { transform: translateY(2px); }
   .lane .taunt-pop b { font-size: 27px; }
 }
 @media (prefers-reduced-motion: reduce) { .taunt-pop .burst, .taunt-pop b span, .emote g[class^="em-"], .mood-art g[class^="em-"] { animation: none !important; } }
+
+/* Premio final del pase: el Robot */
+.sh-prize.top-prize { border-color: #5df2ff; background: radial-gradient(circle at 50% 35%, #5df2ff, #2b3f9c 70%); box-shadow: 0 0 14px #5df2ff66; }
+.sh .sh-pass .sh-goal { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; border: 2px solid #5df2ff80; border-radius: 14px; background: #24183a; color: #d9e6f5; text-align: left; font-size: 14px; line-height: 1.3; }
+.sh-goal .doll { flex: none; width: 48px; height: 60px; }
+.sh-goal b { display: block; color: #5df2ff; font-size: 15px; }

@@ -15,7 +15,23 @@ test('cada mundo del pase tiene su nivel y no pisa otro premio', () => {
     assert.equal(tiers.length, 1);
     assert.equal(tiers[0]!.board, world.id);
   }
-  assert.equal(TIERS.filter((tier) => tier.doll).length, 22);
+  assert.equal(TIERS.filter((tier) => tier.doll).length, 23);
+});
+
+test('el Robot es el premio del último nivel del pase', () => {
+  const last = TIERS.filter((tier) => tier.premium).at(-1)!;
+  assert.equal(last.level, 70);
+  assert.equal(last.doll, 'robot');
+  const locker = { ...freshLocker(), pass: true, seasonGames: 69 };
+  assert.equal(claimTier(locker, last.id).locker, locker);
+  assert.equal(claimTier({ ...locker, pass: false, seasonGames: 70 }, last.id).locker.dolls.length, 0);
+  assert.ok(claimTier({ ...locker, seasonGames: 70 }, last.id).locker.dolls.includes('robot'));
+  assert.ok(loadLocker().dolls.includes('robot'));
+});
+
+test('quien ya recogió los niveles 69 y 70 de antes tiene a Trono y al Robot', () => {
+  store.set('nuck-locker', JSON.stringify({ ...freshLocker(), pass: true, seasonGames: 70, passClaimed: ['plus-69', 'plus-70'], dolls: ['trono'] }));
+  assert.deepEqual([...loadLocker().dolls].sort(), ['robot', 'trono']);
 });
 
 test('comprar el pase no regala los mundos: salen por nivel', () => {

@@ -19,20 +19,9 @@ function rect(x: number, y: number, w: number, h: number, fill: string): string 
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 }
 
-/** El rival de la IA, con la misma rejilla de 16×20 que los muñecos. */
-export function robotSvg(): string {
-  const body = [
-    rect(4, 19, 8, 1, '#00000044'),
-    rect(7, 0, 2, 1, '#ff4d8d'), rect(7, 1, 1, 2, '#8fa0b8'), rect(8, 1, 1, 2, '#64748c'),
-    rect(3, 3, 10, 7, '#c9d6e6'), rect(3, 9, 10, 1, '#8fa0b8'), rect(2, 5, 1, 3, '#64748c'), rect(13, 5, 1, 3, '#64748c'),
-    rect(4, 4, 8, 4, '#24183a'), rect(5, 5, 2, 2, '#5df2ff'), rect(9, 5, 2, 2, '#5df2ff'),
-    rect(6, 8, 4, 1, '#64748c'),
-    rect(4, 10, 8, 6, '#e0486e'), rect(4, 15, 8, 1, '#a82a4c'), rect(3, 11, 1, 3, '#e0486e'), rect(12, 11, 1, 3, '#e0486e'),
-    rect(2, 14, 2, 1, '#c9d6e6'), rect(12, 14, 2, 1, '#c9d6e6'),
-    rect(6, 11, 4, 3, '#24183a'), rect(7, 12, 2, 1, '#ffd23a'),
-    rect(5, 16, 2, 3, '#64748c'), rect(9, 16, 2, 3, '#64748c'), rect(4, 18, 3, 1, INK), rect(9, 18, 3, 1, INK),
-  ].join('');
-  return `<svg class="doll" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+/** El rival de la IA. Si ya llevas tú al Robot, la máquina sale con otro muñeco para no jugar contra tu doble. */
+export function robotSvg(avatar = ''): string {
+  return dollSvg(avatar === 'robot' ? 'noche' : 'robot');
 }
 
 function seat(svg: string, x: number, y: number, w: number): string {
@@ -96,7 +85,7 @@ export function sceneSvg(avatar: string): string {
       <path d="M264 120l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>
     </g>
     <g class="hm-you">${seat(dollSvg(avatar), 40, 116, 92)}</g>
-    <g class="hm-foe">${seat(robotSvg(), 268, 116, 92)}</g>
+    <g class="hm-foe">${seat(robotSvg(avatar), 268, 116, 92)}</g>
     ${TABLE}
     ${chip(76, 238, '#7b5cff', 3)}
     ${chip(108, 248, '#ffd23a', 2)}
@@ -265,7 +254,7 @@ export function localSvg(avatar: string): string {
       <circle cx="40" cy="111" r="4" fill="#fffdf8"/><circle cx="62" cy="111" r="4" fill="#ffd23a"/><circle cx="332" cy="111" r="4" fill="#fffdf8"/><circle cx="354" cy="111" r="4" fill="#ffd23a"/>
       <path d="M170 26h60l96 180H74z" fill="url(#lo-lamp)"/>
       <path d="M200-4v14" stroke="${INK}" stroke-width="5"/><path d="M182 10h36l18 20h-72z" fill="#ffd23a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
-      <g class="hm-foe">${seat(robotSvg(), 151, 32, 98)}</g>
+      <g class="hm-foe">${seat(robotSvg(avatar), 151, 32, 98)}</g>
       <path d="M-8 156q208-34 416 0v90H-8z" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
       <path d="M8 164q192-30 384 0v80H8z" fill="url(#hm-felt)" stroke="#ffd23a" stroke-width="3"/>
       ${mat(104, 188, '#ff5d6c', '#8e1424', [0, 4, 0, 2, 4, 0, 6, 1, 5])}
@@ -535,7 +524,7 @@ export function wheelSvg(avatar: string): string {
       </g>
       <path d="M184 4h32l-16 34z" fill="#fffdf8" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
       <g class="hm-you">${seat(dollSvg(avatar), 2, 122, 84)}</g>
-      <g class="hm-foe">${seat(robotSvg(), 314, 122, 84)}</g>
+      <g class="hm-foe">${seat(robotSvg(avatar), 314, 122, 84)}</g>
     </g>
   </svg>`;
 }

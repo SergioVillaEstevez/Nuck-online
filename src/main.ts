@@ -2059,7 +2059,7 @@ function moodMark(kind: Mood): string {
 
 function laneFace(side: NuckSide): string {
   if (side === 'you') return dollSvg(player.avatar);
-  return mode === 'npc' && !duoLocal ? robotSvg() : dollSvg(rivalDoll());
+  return mode === 'npc' && !duoLocal ? robotSvg(player.avatar) : dollSvg(rivalDoll());
 }
 
 function headPop(side: NuckSide, stamp: Settle | null): string {
@@ -2486,7 +2486,7 @@ function prizeHtml(tier: (typeof TIERS)[number]): string {
   const art = tier.board ? `<span class="felt sh-mat ${boardSkinClass(tier.board)}" aria-hidden="true">${'<span><i></i><i></i></span>'.repeat(3)}</span>` : tier.doll ? dollSvg(tier.doll) : tier.gems ? gemMark() : `<span class="sh-pile">${coinMark().repeat(3)}</span>`;
   const label = tier.doll || tier.board ? escapeHtml(tier.label) : String(tier.gems || tier.coins || '');
   const state = claimed ? 'Recogido' : shut ? 'Con el pase' : ready ? 'Recoger' : `Nivel ${tier.level}`;
-  const cls = `sh-prize${tier.premium ? ' plus' : ''}${claimed ? ' done' : ''}${ready ? ' ready' : ''}${shut ? ' shut' : ''}${tier.doll ? ' doll-prize' : ''}${tier.board ? ' world-prize' : ''}`;
+  const cls = `sh-prize${tier.premium ? ' plus' : ''}${claimed ? ' done' : ''}${ready ? ' ready' : ''}${shut ? ' shut' : ''}${tier.doll ? ' doll-prize' : ''}${tier.board ? ' world-prize' : ''}${tier.doll === 'robot' ? ' top-prize' : ''}`;
   return `<button type="button" class="${cls}" data-act="pass-claim" data-id="${tier.id}" aria-label="${escapeAttr(tier.label)}, ${tier.premium ? 'del pase' : 'gratis'}. ${state}"${ready ? '' : ' disabled'}>
       ${art}<b>${label}</b><small>${ready ? 'Recoger' : claimed ? '✓' : shut ? '<svg class="sh-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/></svg>' : ''}</small>
     </button>`;
@@ -2511,6 +2511,7 @@ function passBody(): string {
         <div><strong>Pase Fiesta</strong><b>Nivel ${at}<small> de ${PASS_MAX}</small></b></div>
         <span class="pg-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><i style="width:${(at / PASS_MAX) * 100}%"></i></span>
         <p>Subes un nivel con cada partida, ganes o pierdas.${locker.pass ? '' : ' Con el pase recoges también la fila de abajo, con mundos, muñecos y mascotas.'}</p>
+        ${dollOwned(locker, 'robot') ? '' : `<p class="sh-goal">${dollSvg('robot')}<span><b>Premio final: el Robot</b>Llega al nivel ${PASS_MAX} con el pase y póntelo en el perfil.</span></p>`}
         ${cta}
       </article>
       <section class="sh-shelf"><h2>Premios</h2>
@@ -2764,7 +2765,7 @@ function renderPick(): string {
       <div class="hm-play">
         <button type="button" class="hm-go solo" data-act="local">
           <span><strong>Partida local</strong><small>Juega ya contra la IA</small></span>
-          <span class="hm-cast" aria-hidden="true">${robotSvg()}</span>
+          <span class="hm-cast" aria-hidden="true">${robotSvg(player.avatar)}</span>
         </button>
         <button type="button" class="hm-go net" data-act="online">
           <span><strong>Online</strong><small>Con un amigo o un rival</small></span>
@@ -3641,7 +3642,7 @@ function coinLayer(table: NuckTable): string {
   return `<div class="coin-overlay toss ${ok === mine ? 'good' : 'bad'}" style="--pa:${age}" role="dialog" aria-label="Moneda">
     <i class="pw-rays" aria-hidden="true"></i>
     <small>${mine ? 'Has pedido' : 'El rival pide'} ${flip.call}</small>
-    ${coinHtml(flip.face, dollSvg(mine || duoLocal ? player.avatar : mode === 'npc' ? 'noche' : rivalDoll()), age)}
+    ${coinHtml(flip.face, mine || duoLocal ? dollSvg(player.avatar) : laneFace('foe'), age)}
     <p class="pw-result"><span>${flip.face === 'cara' ? '¡Cara!' : '¡Cruz!'}</span><small>${told}</small></p>
   </div>`;
 }

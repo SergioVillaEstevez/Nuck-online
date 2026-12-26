@@ -5,7 +5,7 @@ export interface Doll {
   hair: string;
   shirt: string;
   pants: string;
-  style: 'spike' | 'bob' | 'puff' | 'bun' | 'hood' | 'cap' | 'long' | 'crown' | 'mohawk' | 'twin' | 'braid' | 'helmet' | 'mask' | 'beard';
+  style: 'spike' | 'bob' | 'puff' | 'bun' | 'hood' | 'cap' | 'long' | 'crown' | 'mohawk' | 'twin' | 'braid' | 'helmet' | 'mask' | 'beard' | 'robot';
   eyes: 'open' | 'happy' | 'wink';
   mark: 'dice' | 'star' | 'heart' | 'none' | 'bolt' | 'moon' | 'gem';
 }
@@ -39,7 +39,8 @@ export const PASS_DOLLS: PassDoll[] = [
   { id: 'zafiro', name: 'Zafiro', level: 49, skin: '#e7b898', hair: '#1a3f8a', shirt: '#2f6bff', pants: '#0a1630', style: 'bob', eyes: 'open', mark: 'gem' },
   { id: 'volcan', name: 'Volcán', level: 56, skin: '#c98868', hair: '#3a2412', shirt: '#d1253c', pants: '#1a120e', style: 'beard', eyes: 'wink', mark: 'none' },
   { id: 'marea', name: 'Marea', level: 63, skin: '#f0c8a8', hair: '#0e6e8a', shirt: '#7ecbff', pants: '#0e4a48', style: 'cap', eyes: 'happy', mark: 'star' },
-  { id: 'trono', name: 'Trono', level: 70, skin: '#e8c0a0', hair: '#ffd23a', shirt: '#7b4dff', pants: '#ffd23a', style: 'crown', eyes: 'happy', mark: 'gem' },
+  { id: 'trono', name: 'Trono', level: 69, skin: '#e8c0a0', hair: '#ffd23a', shirt: '#7b4dff', pants: '#ffd23a', style: 'crown', eyes: 'happy', mark: 'gem' },
+  { id: 'robot', name: 'Robot', level: 70, skin: '#c9d6e6', hair: '#8fa0b8', shirt: '#e0486e', pants: '#64748c', style: 'robot', eyes: 'open', mark: 'none' },
 ];
 
 export const DOLLS: Doll[] = [...STARTER_DOLLS, ...PASS_DOLLS];
@@ -276,12 +277,26 @@ function petSvg(pet: Pet): string {
   return `<svg class="doll" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">${shadow}${shape}</svg>`;
 }
 
+function robotBody(): string {
+  return [
+    rect(4, 19, 8, 1, '#00000044'),
+    rect(7, 0, 2, 1, '#ff4d8d'), rect(7, 1, 1, 2, '#8fa0b8'), rect(8, 1, 1, 2, '#64748c'),
+    rect(3, 3, 10, 7, '#c9d6e6'), rect(3, 9, 10, 1, '#8fa0b8'), rect(2, 5, 1, 3, '#64748c'), rect(13, 5, 1, 3, '#64748c'),
+    rect(4, 4, 8, 4, '#24183a'), rect(5, 5, 2, 2, '#5df2ff'), rect(9, 5, 2, 2, '#5df2ff'),
+    rect(6, 8, 4, 1, '#64748c'),
+    rect(4, 10, 8, 6, '#e0486e'), rect(4, 15, 8, 1, '#a82a4c'), rect(3, 11, 1, 3, '#e0486e'), rect(12, 11, 1, 3, '#e0486e'),
+    rect(2, 14, 2, 1, '#c9d6e6'), rect(12, 14, 2, 1, '#c9d6e6'),
+    rect(6, 11, 4, 3, '#24183a'), rect(7, 12, 2, 1, '#ffd23a'),
+    rect(5, 16, 2, 3, '#64748c'), rect(9, 16, 2, 3, '#64748c'), rect(4, 18, 3, 1, '#1a120e'), rect(9, 18, 3, 1, '#1a120e'),
+  ].join('');
+}
+
 export function dollSvg(id: string): string {
   const pet = PETS.find((entry) => entry.id === id);
   if (pet) return petSvg(pet);
   const found = dollById(id);
   const doll = 'kind' in found ? DOLLS[0]! : found;
-  const body = [
+  const body = doll.style === 'robot' ? robotBody() : [
     rect(4, 19, 8, 1, '#00000044'),
     rect(5, 15, 2, 4, doll.pants),
     rect(9, 15, 2, 4, doll.pants),
