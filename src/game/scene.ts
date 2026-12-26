@@ -216,6 +216,95 @@ export function friendsSvg(avatar: string, friends: string[]): string {
   </svg>`;
 }
 
+export type Stall = 'coins' | 'premium' | 'pass';
+
+/** El mapache tendero. Cambia de gorro según el puesto. */
+function keeper(stall: Stall): string {
+  const fur = '#9aa6bd';
+  const hat = {
+    coins: [rect(4, 3, 8, 2, '#2ebd6a'), rect(3, 5, 10, 1, '#178a48')],
+    premium: [rect(5, 0, 6, 4, '#24183a'), rect(5, 3, 6, 1, '#ffd23a'), rect(3, 4, 10, 1, '#24183a')],
+    pass: [rect(7, 0, 2, 1, '#ffd23a'), rect(7, 1, 2, 1, '#ff4d8d'), rect(6, 2, 4, 1, '#7ecbff'), rect(6, 3, 4, 1, '#ff4d8d'), rect(5, 4, 6, 1, '#7ecbff')],
+  }[stall];
+  const apron = { coins: '#ff4d8d', premium: '#7b4dff', pass: '#ff9a3d' }[stall];
+  const body = [
+    rect(2, 3, 3, 3, fur), rect(11, 3, 3, 3, fur), rect(3, 4, 1, 2, '#ff9dbd'), rect(12, 4, 1, 2, '#ff9dbd'),
+    rect(3, 5, 10, 7, fur), rect(2, 7, 12, 4, fur), rect(4, 6, 3, 1, '#eef3fb'), rect(9, 6, 3, 1, '#eef3fb'),
+    rect(3, 7, 4, 3, '#2a2038'), rect(9, 7, 4, 3, '#2a2038'), rect(4, 7, 2, 2, '#fffdf8'), rect(10, 7, 2, 2, '#fffdf8'), rect(5, 8, 1, 1, INK), rect(10, 8, 1, 1, INK),
+    rect(5, 10, 6, 2, '#fff6e8'), rect(6, 9, 4, 1, '#fff6e8'), rect(7, 9, 2, 1, INK), rect(6, 11, 4, 1, '#c22c4f'),
+    rect(4, 12, 8, 8, fur), rect(5, 13, 6, 7, apron), rect(5, 12, 1, 1, apron), rect(10, 12, 1, 1, apron), rect(7, 15, 2, 2, '#ffd23a'),
+    rect(2, 13, 2, 3, fur), rect(12, 13, 2, 3, fur), rect(1, 16, 2, 1, '#2a2038'), rect(13, 16, 2, 1, '#2a2038'),
+    ...hat,
+  ].join('');
+  return `<svg class="doll" viewBox="0 0 16 20" shape-rendering="crispEdges">${body}</svg>`;
+}
+
+/** Tablero en miniatura para las baldas. */
+function tray(x: number, y: number, a: string, b: string): string {
+  return `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.5"><rect width="46" height="34" rx="7" fill="${a}"/><g fill="${b}" stroke-width="1.5">${[6, 18, 30].map((left) => `<rect x="${left}" y="6" width="10" height="22" rx="3"/>`).join('')}</g></g>`;
+}
+
+function jewel(x: number, y: number, k: number, fill: string, light: string): string {
+  return `<g transform="translate(${x} ${y}) scale(${k})" stroke="${INK}" stroke-width="2" stroke-linejoin="round"><path fill="${fill}" d="M6 2h12l6 8-12 13L0 10z"/><path fill="${light}" d="M6 2h12l-2 8H8zM8 10h8l-4 13z"/></g>`;
+}
+
+const STALLS: Record<Stall, { wall: string; low: string; stripes: string[]; shelf: string; counter: string }> = {
+  coins: {
+    wall: '#5b3385',
+    low: '#2c1647',
+    stripes: ['#ff4d8d', '#fff6e8'],
+    shelf: `${tray(22, 72, '#d9b98c', '#8c6239')}${die(98, 90, 30, -6, 3, 'bone')}${tray(256, 72, '#c43a58', '#6b1830')}${tray(312, 72, '#7ddec8', '#ff8a6a')}${die(42, 138, 28, 5, 5, 'gold')}${die(80, 138, 28, -5, 2, 'bone')}${die(376, 136, 28, 7, 6, 'gold')}${die(338, 136, 28, -4, 4, 'bone')}`,
+    counter: `${chip(82, 184, '#ffd23a', 4)}${chip(114, 188, '#ffd23a', 2)}${die(296, 176, 38, 8, 5, 'gold')}${die(334, 182, 26, -8, 2, 'bone')}`,
+  },
+  premium: {
+    wall: '#3b2a9c',
+    low: '#170f45',
+    stripes: ['#5a35d6', '#ffd23a'],
+    shelf: `${tray(22, 72, '#e8c45a', '#1a3a8a')}${jewel(86, 80, 1, '#ff4d8d', '#ffb3cf')}${tray(256, 72, '#e23b4a', '#4a0c14')}${tray(312, 72, '#3a1878', '#39f3ff')}${jewel(32, 128, 0.95, '#39c8ff', '#c4f1ff')}${jewel(72, 128, 0.95, '#6fe08f', '#d5ffe0')}${jewel(328, 126, 0.95, '#ffd23a', '#fff3bd')}${jewel(364, 126, 0.95, '#a98bff', '#e4d9ff')}`,
+    counter: `${jewel(64, 156, 1.35, '#a98bff', '#e4d9ff')}${jewel(102, 168, 0.95, '#39c8ff', '#c4f1ff')}${die(300, 176, 38, 8, 6, 'gold')}${jewel(324, 164, 1.1, '#ff4d8d', '#ffb3cf')}`,
+  },
+  pass: {
+    wall: '#a02a78',
+    low: '#3a1050',
+    stripes: ['#ff4d8d', '#ffd23a', '#7ecbff', '#6fe08f'],
+    shelf: `${seat(dollSvg('pio'), 26, 58, 40)}${seat(dollSvg('zorro'), 80, 58, 40)}${seat(dollSvg('panda'), 278, 58, 40)}${seat(dollSvg('dragon'), 334, 58, 40)}${die(28, 138, 28, 5, 5, 'gold')}${die(374, 138, 28, -5, 4, 'bone')}`,
+    counter: `${seat(dollSvg('trono'), 62, 126, 50)}${chip(122, 188, '#7b5cff', 3)}${seat(dollSvg('unicornio'), 290, 126, 50)}${chip(274, 188, '#ff4d8d', 3)}`,
+  },
+};
+
+/** El puesto de la tienda. Cada pestaña tiene el suyo. */
+export function shopSvg(stall: Stall): string {
+  const look = STALLS[stall];
+  const awning = Array.from({ length: 10 }, (_, i) => `<path d="M${i * 40} -6h40v42a20 16 0 0 1-40 0z" fill="${look.stripes[i % look.stripes.length]}" stroke="${INK}" stroke-width="3.5"/>`).join('');
+  const plank = (x: number, y: number): string => `<rect x="${x}" y="${y}" width="${132}" height="9" rx="3" fill="#a5673a" stroke="${INK}" stroke-width="3"/>`;
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 250" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="sh-clip"><rect width="400" height="250" rx="22"/></clipPath>
+      <linearGradient id="sh-wall-${stall}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${look.wall}"/><stop offset="1" stop-color="${look.low}"/></linearGradient>
+    </defs>
+    <g clip-path="url(#sh-clip)">
+      <rect width="400" height="250" fill="url(#sh-wall-${stall})"/>
+      <path d="M0 60h400M0 100h400M0 140h400" stroke="#000" stroke-opacity=".12" stroke-width="3"/>
+      <ellipse cx="200" cy="110" rx="130" ry="96" fill="url(#hm-glow)"/>
+      ${plank(4, 106)}${plank(4, 153)}${plank(264, 106)}${plank(264, 153)}
+      ${look.shelf}
+      <g class="hm-you">${seat(keeper(stall), 144, 52, 112)}</g>
+      <path d="M-6 190h412v70H-6z" fill="#7a4526" stroke="${INK}" stroke-width="4"/>
+      <path d="M66 196v60M334 196v60" stroke="#4a2814" stroke-width="4"/>
+      <rect x="-6" y="178" width="412" height="20" rx="5" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+      <path d="M4 183h392" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>
+      ${look.counter}
+      <path d="M0 54h400" stroke="#000" stroke-opacity=".25" stroke-width="12"/>
+      ${awning}
+    </g>
+  </svg>`;
+}
+
+export function gemMark(): string {
+  return `<svg class="gem-ico" viewBox="-1 0 26 25" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round"><path fill="#9b7bff" d="M6 2h12l6 8-12 13L0 10z"/><path fill="#e4d9ff" d="M6 2h12l-2 8H8zM8 10h8l-4 13z"/></g></svg>`;
+}
+
 const ICONS = {
   home: '<rect x="5" y="5" width="22" height="22" rx="6" fill="#ffd23a"/><g fill="#1a120e" stroke="none"><circle cx="11.5" cy="11.5" r="2.2"/><circle cx="20.5" cy="11.5" r="2.2"/><circle cx="16" cy="16" r="2.2"/><circle cx="11.5" cy="20.5" r="2.2"/><circle cx="20.5" cy="20.5" r="2.2"/></g>',
   cup: '<path fill="#ffd23a" d="M10 5h12v7a6 6 0 0 1-12 0z"/><path fill="none" d="M10 7H5c0 5 2 7 5.5 7M22 7h5c0 5-2 7-5.5 7"/><path fill="#ff9a3d" d="M14 18h4v4h-4zM9 22h14v5H9z"/>',

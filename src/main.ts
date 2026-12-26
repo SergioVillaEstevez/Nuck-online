@@ -12,11 +12,12 @@ import {
 import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
+  ALL_BOARDS, ALL_DICE,
   BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker, spendCoins,
   type Locker, type ShopItem,
 } from './game/shop';
-import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightBits, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
+import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, adoptCard, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
@@ -26,7 +27,7 @@ import {
 import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
-import { friendsSvg, homeIcon, introSvg, profileSvg, robotSvg, sceneSvg } from './game/scene';
+import { friendsSvg, gemMark, homeIcon, introSvg, profileSvg, robotSvg, sceneSvg, shopSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -169,6 +170,8 @@ let cupAt = 0;
 name = player.name;
 mates.a = player.name;
 let shopTab: ShopTab = 'coins';
+/** Artículo abierto en la ficha de la tienda. */
+let shopLook: { kind: 'board' | 'die'; id: string } | null = null;
 let friendDraft = '';
 let friendOpen = '';
 /** Destino de la barra que espera a que confirmes que dejas la sala o la cola. */
@@ -1838,72 +1841,99 @@ function gate(tone: string, title: string, line: string): string {
 }
 
 
-function shopButton(item: ShopItem, kind: 'board' | 'die', worn: boolean, owned: boolean): string {
-  if (worn) return `<button type="button" class="worn" disabled>Puesto</button>`;
-  if (owned) {
-    return `<button type="button" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">Poner</button>`;
-  }
-  if (item.currency === 'pass') return `<button type="button" disabled>Pase</button>`;
-  const purse = item.currency === 'gems' ? locker.gems : locker.coins;
-  if (purse < item.price) {
-    const missing = item.price - purse;
-    return `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
-  }
-  return `<button type="button" class="gold price ${item.currency}" data-act="shop-pick" data-kind="${kind}" data-id="${item.id}">${item.price}</button>`;
+function money(currency: ShopItem['currency'] | undefined): string {
+  return currency === 'gems' ? gemMark() : coinMark();
 }
 
-function boardCard(item: ShopItem): string {
-  return `
-    <article class="shop-card${locker.board === item.id ? ' on' : ''}">
-      <div class="swatch ${boardSkinClass(item.id) || 'board-clasico'}" aria-hidden="true">
-        <span></span><span></span><span></span>
-      </div>
-      <strong>${item.name}</strong>
-      <small>${item.blurb}</small>
-      ${shopButton(item, 'board', locker.board === item.id, locker.boards.includes(item.id))}
-    </article>`;
+function unitWord(currency: ShopItem['currency'] | undefined, amount: number): string {
+  if (currency === 'gems') return amount === 1 ? 'gema' : 'gemas';
+  return amount === 1 ? 'moneda' : 'monedas';
 }
 
-function dieCard(item: ShopItem): string {
+/** Etiqueta de la tarjeta: el precio siempre se ve, aunque no llegue el dinero. */
+function shopTag(currency: ShopItem['currency'] | undefined, price: number, worn: boolean, owned: boolean): string {
+  if (worn) return '<span class="sh-tag worn">Puesto</span>';
+  if (owned) return '<span class="sh-tag mine">Tuyo</span>';
+  if (currency === 'pass') return '<span class="sh-tag mine">Pase</span>';
+  const short = (currency === 'gems' ? locker.gems : locker.coins) < price;
+  return `<span class="sh-tag${short ? ' short' : ''}">${money(currency)}${price}</span>`;
+}
+
+/** Botón de la ficha. Si no llega, dice cuánto falta y cómo conseguirlo. */
+function shopAction(currency: ShopItem['currency'] | undefined, price: number, worn: boolean, owned: boolean, attrs: string): string {
+  if (worn) return '<button type="button" class="pg-gold done" disabled>Puesto</button>';
+  if (owned) return `<button type="button" class="pg-gold" ${attrs}>Poner</button>`;
+  if (currency === 'pass') return '<button type="button" class="pg-gold" data-act="shop-tab" data-tab="pass">Ver el pase</button>';
+  const missing = price - (currency === 'gems' ? locker.gems : locker.coins);
+  if (missing > 0) {
+    const how = currency === 'gems'
+      ? `Una gema cuesta ${GEM_RATE} monedas, en Premium.`
+      : `Ganas ${payout(true, false)} monedas por victoria y ${payout(false, false)} aunque pierdas.`;
+    return `<button type="button" class="pg-gold" disabled>${missing === 1 ? 'Te falta' : 'Te faltan'} ${missing} ${unitWord(currency, missing)}</button><p class="sh-how">${how}</p>`;
+  }
+  return `<button type="button" class="pg-gold" ${attrs}>Comprar por ${money(currency)}${price}</button>`;
+}
+
+const SAMPLE: (NuckFace | 0)[][] = [[0, 4, 4], [2, 0, 6], [5, 1, 3]];
+
+/** Tablero de muestra con dados encima, para ver cómo queda en la mesa. */
+function matHtml(board: string, die: string): string {
+  const cols = SAMPLE.map((col) => `<span>${col.map((face) => (face ? dieHtml(face, '', 0, die) : '<i></i>')).join('')}</span>`).join('');
+  return `<span class="felt sh-mat ${boardSkinClass(board)}" aria-hidden="true">${cols}</span>`;
+}
+
+function itemState(kind: 'board' | 'die', id: string): { worn: boolean; owned: boolean } {
+  return kind === 'board'
+    ? { worn: locker.board === id, owned: locker.boards.includes(id) }
+    : { worn: locker.die === id, owned: locker.dice.includes(id) };
+}
+
+function itemCard(kind: 'board' | 'die', item: ShopItem): string {
+  const { worn, owned } = itemState(kind, item.id);
+  const art = kind === 'board' ? matHtml(item.id, locker.die) : `<span class="sh-spot" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</span>`;
+  return `<button type="button" class="sh-card k-${kind}${worn ? ' on' : ''}" data-act="shop-look" data-kind="${kind}" data-id="${item.id}">
+      ${art}<strong>${item.name}</strong>${shopTag(item.currency, item.price, worn, owned)}
+    </button>`;
+}
+
+const boardCard = (item: ShopItem): string => itemCard('board', item);
+const dieCard = (item: ShopItem): string => itemCard('die', item);
+
+/** Ficha del artículo: se ve puesto en la mesa antes de comprarlo. */
+function shopLookHtml(): string {
+  if (screen !== 'shop' || !shopLook) return '';
+  const { kind, id } = shopLook;
+  const item = (kind === 'board' ? ALL_BOARDS : ALL_DICE).find((entry) => entry.id === id);
+  if (!item) return '';
+  const { worn, owned } = itemState(kind, id);
   return `
-    <article class="shop-card${locker.die === item.id ? ' on' : ''}">
-      <div class="shop-die" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</div>
-      <strong>${item.name}</strong>
-      <small>${item.blurb}</small>
-      ${shopButton(item, 'die', locker.die === item.id, locker.dice.includes(item.id))}
-    </article>`;
+    <div class="teach" data-act="shop-look-close">
+      <article class="teach-card friend-sheet sh-sheet" data-act="teach-card" role="dialog" aria-modal="true" aria-labelledby="look-title">
+        ${matHtml(kind === 'board' ? id : locker.board, kind === 'die' ? id : locker.die)}
+        <h2 id="look-title">${item.name}</h2>
+        <p>${item.blurb}. Así se ve con ${kind === 'board' ? 'tus dados' : 'tu tablero'}.</p>
+        ${shopAction(item.currency, item.price, worn, owned, `data-act="shop-pick" data-kind="${kind}" data-id="${id}"`)}
+        <button type="button" class="pg-plain" data-act="shop-look-close">Volver</button>
+      </article>
+    </div>`;
 }
 
 function chosenPokes(): string[] {
   return loadout(locker.emotes, locker.ownedEmotes);
 }
 
-function emoteBuyButton(id: string): string {
-  const emote = emoteById(id);
-  const owned = emoteOwned(emote.id, locker.ownedEmotes);
-  const worn = chosenPokes().includes(emote.id);
-  if (worn) return `<button type="button" class="worn" disabled>Puesto</button>`;
-  if (owned) return `<button type="button" data-act="emote-buy" data-id="${emote.id}">Poner</button>`;
-  const purse = emote.shop === 'gems' ? locker.gems : locker.coins;
-  if (purse < (emote.price || 0)) {
-    const missing = (emote.price || 0) - purse;
-    return `<button type="button" disabled>${missing === 1 ? 'Falta' : 'Faltan'} ${missing}</button>`;
-  }
-  return `<button type="button" class="gold price ${emote.shop}" data-act="emote-buy" data-id="${emote.id}">${emote.price}</button>`;
+function emoteState(id: string): { worn: boolean; owned: boolean } {
+  return { worn: chosenPokes().includes(id), owned: emoteOwned(id, locker.ownedEmotes) };
 }
 
 function emoteCard(itemId: string): string {
   const emote = emoteById(itemId);
-  const worn = chosenPokes().includes(emote.id);
-  return `
-    <article class="shop-card${worn ? ' on' : ''}">
-      <button type="button" class="emote-look" data-act="emote-preview" data-id="${emote.id}" aria-label="Ver ${escapeAttr(emote.name)}">
-        <div class="emote-stage${emote.flight ? ` flight-preview ${emote.flight}` : ''}${isDieShow(emote.flight) ? ' die-card' : ''}" aria-hidden="true">${isDieShow(emote.flight) ? dieCubeHtml(emote.flight || 'weep') : `${emote.flight ? flightBits(emote.flight, 4) : ''}${emote.svg}`}</div>
-        <strong>${escapeHtml(emote.name)}</strong>
-        <small>${escapeHtml(emote.blurb || emote.shout)}</small>
-      </button>
-      ${emoteBuyButton(emote.id)}
-    </article>`;
+  const { worn, owned } = emoteState(emote.id);
+  const show = isDieShow(emote.flight);
+  return `<button type="button" class="sh-card emo${worn ? ' on' : ''}" data-act="emote-preview" data-id="${emote.id}">
+      <span class="sh-face${show ? ` die-card ${emote.flight}` : ''}" aria-hidden="true">${show ? dieCubeHtml(emote.flight || 'weep') : emote.svg}</span>
+      <strong>${escapeHtml(emote.name)}</strong>${shopTag(emote.shop, emote.price || 0, worn, owned)}
+    </button>`;
 }
 
 function emotePreviewHtml(): string {
@@ -1914,126 +1944,113 @@ function emotePreviewHtml(): string {
   const show = emote.flight
     ? flightHtml(emote.flight, 'you', age)
     : `<div class="preview-face" style="--pop:${age}">${emote.svg}<b>${escapeHtml(emote.shout)}</b></div>`;
+  const { worn, owned } = emoteState(emote.id);
   return `
     <div class="teach emote-preview" data-act="emote-preview-close">
-      <article class="teach-card preview-card" data-act="preview-card" role="dialog" aria-label="Vista previa de ${escapeAttr(emote.name)}">
-        <div class="preview-stage">${show}<button type="button" class="preview-x" data-act="emote-preview-close" aria-label="Cerrar">×</button></div>
+      <article class="teach-card friend-sheet sh-sheet" data-act="preview-card" role="dialog" aria-modal="true" aria-label="Vista previa de ${escapeAttr(emote.name)}">
+        <div class="preview-stage">${show}</div>
         <h2>${escapeHtml(emote.name)}</h2>
         <p>${escapeHtml(emote.blurb || emote.shout)}</p>
-        <div class="preview-actions">
-          <button type="button" data-act="emote-replay">Otra vez</button>
-          ${emoteBuyButton(emote.id)}
+        ${shopAction(emote.shop, emote.price || 0, worn, owned, `data-act="emote-buy" data-id="${emote.id}"`)}
+        <div class="pg-pair">
+          <button type="button" class="pg-plain" data-act="emote-preview-close">Volver</button>
+          <button type="button" class="pg-plain" data-act="emote-replay">Otra vez</button>
         </div>
       </article>
     </div>`;
 }
 
-function keptCards(kind: 'board' | 'die', currency: 'coins' | 'gems'): string {
-  const list = kind === 'board' ? LEGACY_BOARDS : LEGACY_DICE;
+function shelf(title: string, kind: string, cards: string[], line = ''): string {
+  if (!cards.length) return '';
+  return `<section class="sh-shelf"><h2>${title}</h2>${line ? `<p>${line}</p>` : ''}<div class="sh-row ${kind}">${cards.join('')}</div></section>`;
+}
+
+/** Los artículos de antes que ya no se venden, solo si los tienes. */
+function kept(kind: 'board' | 'die', currency: 'coins' | 'gems'): ShopItem[] {
   const owned = kind === 'board' ? locker.boards : locker.dice;
-  const extra = list.filter((item) => item.currency === currency && owned.includes(item.id));
-  if (!extra.length) return '';
-  const cards = kind === 'board' ? extra.map(boardCard) : extra.map(dieCard);
-  return `<h2>Ya tuyos</h2><div class="shop-grid">${cards.join('')}</div>`;
+  return (kind === 'board' ? LEGACY_BOARDS : LEGACY_DICE).filter((item) => item.currency === currency && owned.includes(item.id));
+}
+
+function gemOffer(gems: number, line: string): string {
+  const cost = gems * GEM_RATE;
+  const short = locker.coins < cost;
+  return `<button type="button" class="sh-offer" data-act="gem-buy" data-count="${gems}"${short ? ' disabled' : ''}>
+      <span class="sh-gems" aria-hidden="true">${gemMark().repeat(gems)}</span>
+      <strong>${gems} ${unitWord('gems', gems)}</strong><small>${line}</small>
+      <span class="sh-tag${short ? ' short' : ''}">${coinMark()}${cost}</span>
+    </button>`;
+}
+
+function prizeHtml(tier: (typeof TIERS)[number]): string {
+  const claimed = locker.passClaimed.includes(tier.id);
+  const shut = tier.premium && !locker.pass;
+  const ready = !claimed && !shut && locker.seasonGames >= tier.level;
+  const art = tier.doll ? dollSvg(tier.doll) : tier.gems ? gemMark() : `<span class="sh-pile">${coinMark().repeat(3)}</span>`;
+  const label = tier.doll ? escapeHtml(tier.label) : String(tier.gems || tier.coins || '');
+  const state = claimed ? 'Recogido' : shut ? 'Con el pase' : ready ? 'Recoger' : `Nivel ${tier.level}`;
+  const cls = `sh-prize${tier.premium ? ' plus' : ''}${claimed ? ' done' : ''}${ready ? ' ready' : ''}${shut ? ' shut' : ''}${tier.doll ? ' doll-prize' : ''}`;
+  return `<button type="button" class="${cls}" data-act="pass-claim" data-id="${tier.id}" aria-label="${escapeAttr(tier.label)}, ${tier.premium ? 'del pase' : 'gratis'}. ${state}"${ready ? '' : ' disabled'}>
+      ${art}<b>${label}</b><small>${ready ? 'Recoger' : claimed ? '✓' : shut ? '<svg class="sh-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/></svg>' : ''}</small>
+    </button>`;
+}
+
+function passBody(): string {
+  const at = passLevel(locker);
+  const levels = Array.from({ length: PASS_MAX }, (_, index) => {
+    const level = index + 1;
+    const pair = TIERS.filter((tier) => tier.level === level);
+    const free = pair.find((tier) => !tier.premium);
+    const plus = pair.find((tier) => tier.premium);
+    const state = level === at ? ' here' : level < at ? ' reached' : '';
+    return `<li class="${state.trim()}">${free ? prizeHtml(free) : ''}<i>${level}</i>${plus ? prizeHtml(plus) : ''}</li>`;
+  }).join('');
+  const missing = PASS_PRICE - locker.gems;
+  const cta = locker.pass
+    ? '<span class="sh-tag worn">Pase activo</span>'
+    : `<button type="button" class="pg-gold" data-act="pass-buy"${missing > 0 ? ' disabled' : ''}>${missing > 0 ? `${missing === 1 ? 'Te falta' : 'Te faltan'} ${missing} ${unitWord('gems', missing)} de ${PASS_PRICE}` : `Comprar por ${gemMark()}${PASS_PRICE}`}</button>`;
+  return `
+      <article class="pg-card sh-pass">
+        <div><strong>Pase Fiesta</strong><b>Nivel ${at}<small> de ${PASS_MAX}</small></b></div>
+        <span class="pg-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><i style="width:${(at / PASS_MAX) * 100}%"></i></span>
+        <p>Subes un nivel con cada partida, ganes o pierdas.${locker.pass ? '' : ' Con el pase recoges también la fila de abajo, con muñecos y mascotas.'}</p>
+        ${cta}
+      </article>
+      <section class="sh-shelf"><h2>Premios</h2>
+        <div class="sh-road"><div class="sh-side" aria-hidden="true"><span>Gratis</span><span>Pase</span></div><ol>${levels}</ol></div>
+      </section>
+      ${shelf('Vienen con el pase', 'boards gift', [...PASS_BOARDS.map(boardCard), ...PASS_DICE.map(dieCard)])}`;
 }
 
 function renderShop(): string {
-  const menu = [
-    { tab: 'coins' as const, title: 'Monedas', line: 'Épocas para empezar' },
-    { tab: 'premium' as const, title: 'Premium', line: 'Las épocas de gala' },
-    { tab: 'pass' as const, title: 'Pase', line: 'Temporada Fiesta' },
-  ].map((item) => {
-    const dot = item.tab === 'pass' && passReady(locker) ? ' dot' : '';
-    const tone = item.tab === 'coins' ? 'coins' : item.tab === 'premium' ? 'gems' : 'pass';
-    return `<button type="button" class="${tone}${shopTab === item.tab ? ' on' : ''}${dot}" data-act="shop-tab" data-tab="${item.tab}"><strong>${item.title}</strong><small>${item.line}</small></button>`;
-  }).join('');
-  let body = '';
-  if (shopTab === 'coins') {
-    body = `
-      <h2>Tableros de época</h2>
-      <div class="shop-grid">${BOARDS.map(boardCard).join('')}</div>
-      ${keptCards('board', 'coins')}
-      <h2>Dados de época</h2>
-      <div class="shop-grid">${DICE.map(dieCard).join('')}</div>
-      ${keptCards('die', 'coins')}
-      <h2>Dados planos</h2>
-      <p class="tip">Muy triste, pirata, ogro y Papá Noel. Sin animación.</p>
-      <div class="shop-grid">${shopEmotes('coins').map((emote) => emoteCard(emote.id)).join('')}</div>`;
-  } else if (shopTab === 'premium') {
-    body = `
-      <div class="offers">
-        <article class="offer">
-          <span><strong>1 gema</strong><small>Un dado de gala</small></span>
-          <button type="button" class="gold price coins" data-act="gem-buy" data-count="1">${GEM_RATE}</button>
-        </article>
-        <article class="offer">
-          <span><strong>3 gemas</strong><small>Un tablero de gala</small></span>
-          <button type="button" class="gold price coins" data-act="gem-buy" data-count="3">${GEM_RATE * 3}</button>
-        </article>
-      </div>
-      <p class="tip">Lo más vistoso está aquí: Egipto, Edo, Barroco, Art Déco y Futuro.</p>
-      <h2>Tableros de gala</h2>
-      <div class="shop-grid">${PREMIUM_BOARDS.map(boardCard).join('')}</div>
-      ${keptCards('board', 'gems')}
-      <h2>Dados de gala</h2>
-      <div class="shop-grid">${PREMIUM_DICE.map(dieCard).join('')}</div>
-      ${keptCards('die', 'gems')}
-      <h2>Emoji de dados</h2>
-      <p class="tip">Ocho dados con cara. Pulsa uno y míralo rodar en 3D.</p>
-      <div class="shop-grid">${shopEmotes('gems').filter((emote) => isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)).join('')}</div>`;
-  } else {
-    const buyLabel = locker.pass
-      ? `<button type="button" class="worn" disabled>Pase activo</button>`
-      : locker.gems >= PASS_PRICE
-        ? `<button type="button" class="gold" data-act="pass-buy">Comprar · ${PASS_PRICE} gemas</button>`
-        : `<button type="button" disabled>${PASS_PRICE - locker.gems === 1 ? 'Falta' : 'Faltan'} ${PASS_PRICE - locker.gems} ${PASS_PRICE - locker.gems === 1 ? 'gema' : 'gemas'}</button>`;
-    const at = passLevel(locker);
-    const prize = (tier: (typeof TIERS)[number]): string => {
-      const claimed = locker.passClaimed.includes(tier.id);
-      const ready = locker.seasonGames >= tier.level;
-      const face = tier.doll ? dollSvg(tier.doll) : '';
-      let action = '';
-      if (claimed) action = `<em>Recogido</em>`;
-      else if (tier.premium && !locker.pass) action = `<button type="button" disabled>Con el pase</button>`;
-      else if (ready) action = `<button type="button" class="gold" data-act="pass-claim" data-id="${tier.id}">Recoger</button>`;
-      else action = `<button type="button" disabled>Nivel ${tier.level}</button>`;
-      return `<div class="pass-prize${tier.premium ? ' premium' : ''}${claimed ? ' done' : ''}">${face}<span>${escapeHtml(tier.label)}</span>${action}</div>`;
-    };
-    const track = Array.from({ length: PASS_MAX }, (_, index) => {
-      const level = index + 1;
-      const pair = TIERS.filter((tier) => tier.level === level);
-      const free = pair.find((tier) => !tier.premium);
-      const plus = pair.find((tier) => tier.premium);
-      const state = level === at ? ' here' : level < at ? ' reached' : '';
-      return `<li class="pass-level${state}"><strong>${level}</strong>${free ? prize(free) : ''}${plus ? prize(plus) : ''}</li>`;
-    }).join('');
-    body = `
-      <article class="pass-card">
-        <p class="kicker">Temporada Fiesta</p>
-        <h2>Pase de batalla</h2>
-        <p>Cada partida sube un nivel, hasta el 70. Las monedas van a la tienda. Cada 10 niveles hay una gema para la premium. Con el pase salen muñecos y mascotas que no están entre los de serie.</p>
-        ${buyLabel}
-      </article>
-      <p class="pass-rank">Nivel ${at} de ${PASS_MAX}</p>
-      <div class="pass-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><span style="width:${(at / PASS_MAX) * 100}%"></span></div>
-      <p class="tip">Gratis a la izquierda. El pase, a la derecha: más monedas, otra gema en esos niveles, el muñeco o la mascota.</p>
-      <div class="pass-scroll"><ol class="pass-road">${track}</ol></div>
-      <h2>Del pase</h2>
-      <div class="shop-grid">${PASS_BOARDS.map(boardCard).join('')}${PASS_DICE.map(dieCard).join('')}</div>`;
-  }
+  const tabs = [
+    { tab: 'coins' as const, title: 'Monedas', icon: coinMark() },
+    { tab: 'premium' as const, title: 'Premium', icon: gemMark() },
+    { tab: 'pass' as const, title: 'Pase', icon: homeIcon('star') },
+  ].map((item) => `<button type="button" class="${shopTab === item.tab ? 'on' : ''}" data-act="shop-tab" data-tab="${item.tab}" aria-pressed="${shopTab === item.tab}">${item.icon}${item.title}${item.tab === 'pass' && passReady(locker) ? '<i class="sh-dot" role="img" aria-label="Hay premios por recoger"></i>' : ''}</button>`).join('');
+  const body = shopTab === 'coins'
+    ? `${shelf('Tableros', 'boards', BOARDS.map(boardCard))}
+      ${shelf('Dados', 'dice', DICE.map(dieCard))}
+      ${shelf('Emojis', 'emos', shopEmotes('coins').map((emote) => emoteCard(emote.id)), 'Para picar al rival en la partida.')}
+      ${shelf('Tableros de antes', 'boards', kept('board', 'coins').map(boardCard))}
+      ${shelf('Dados de antes', 'dice', kept('die', 'coins').map(dieCard))}`
+    : shopTab === 'premium'
+      ? `<section class="sh-shelf"><h2>Consigue gemas</h2><div class="sh-offers">${gemOffer(1, 'Cambia tus monedas')}${gemOffer(3, 'Para un dado de gala')}</div></section>
+      ${shelf('Tableros de gala', 'boards', PREMIUM_BOARDS.map(boardCard))}
+      ${shelf('Dados de gala', 'dice', PREMIUM_DICE.map(dieCard))}
+      ${shelf('Emojis en 3D', 'emos', shopEmotes('gems').filter((emote) => isDieShow(emote.flight)).map((emote) => emoteCard(emote.id)), 'Dados con cara que ruedan por la mesa.')}
+      ${shelf('Tableros de antes', 'boards', kept('board', 'gems').map(boardCard))}
+      ${shelf('Dados de antes', 'dice', kept('die', 'gems').map(dieCard))}`
+      : passBody();
   return `
-    <section class="lobby shop cr-shop">
-      <div class="cr-top">
-        <button type="button" class="back-party" data-act="back">← Inicio</button>
-        <h2>Tienda</h2>
-        <div class="cr-purse">
-          <span class="coin"><i aria-hidden="true"></i>${locker.coins}</span>
-          <span class="gem"><i aria-hidden="true"></i>${locker.gems}</span>
-        </div>
+    <section class="lobby pg sh ${shopTab}">
+      <h1 class="pg-title">Tienda</h1>
+      <div class="sh-stage">
+        ${shopSvg(shopTab)}
+        <p class="sh-purse"><span>${coinMark()}${locker.coins}<b class="hm-sr"> monedas</b></span><span>${gemMark()}${locker.gems}<b class="hm-sr"> gemas</b></span></p>
       </div>
-      <nav class="cr-tabs" aria-label="Carta de la tienda">${menu}</nav>
+      <nav class="sh-tabs" aria-label="Puestos de la tienda">${tabs}</nav>
       ${body}
-      <p class="tip">${escapeHtml(note)}</p>
+      ${note ? `<p class="sh-toast" role="status">${escapeHtml(note)}</p>` : ''}
     </section>
   `;
 }
@@ -3285,7 +3302,8 @@ function render(): void {
   if (screen !== 'room' && screen !== 'queue') leaveTo = '';
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + adHtml() + leaveHtml() + introHtml();
+  const roadAt = app.querySelector('.sh-road')?.scrollLeft;
+  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + shopLookHtml() + adHtml() + leaveHtml() + introHtml();
   homeSeen = screen === 'pick' && intro === 'off';
   if (adUntil) paintAd();
   syncBeat(liveMatch && intro === 'off');
@@ -3299,10 +3317,11 @@ function render(): void {
     const spot = focus.getBoundingClientRect();
     scroller.scrollLeft += spot.left - board.left - board.width / 2 + spot.width / 2;
   }
-  const passScroll = app.querySelector('.pass-scroll');
-  const passNow = app.querySelector('.pass-level.here');
-  if (passScroll instanceof HTMLElement && passNow instanceof HTMLElement) {
-    passScroll.scrollTop = Math.max(0, passNow.offsetTop - passScroll.clientHeight / 2);
+  const passRoad = app.querySelector<HTMLElement>('.sh-road');
+  if (passRoad) {
+    const stop = passRoad.querySelector('.ready') || passRoad.querySelector('li.here');
+    if (roadAt !== undefined) passRoad.scrollLeft = roadAt;
+    else if (stop) passRoad.scrollLeft = stop.getBoundingClientRect().left - passRoad.getBoundingClientRect().left - 60;
   }
   const road = app.querySelector('.road-scroll');
   const here = road?.querySelector('.road-stop.here');
@@ -3436,11 +3455,9 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'shop') {
     screen = 'shop';
-    note = shopTab === 'premium'
-      ? 'Épocas de gala y emoji de dados. 40 monedas compran una gema.'
-      : shopTab === 'pass'
-        ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-        : 'Tableros, dados de época y cuatro dados planos.';
+    shopLook = null;
+    emotePreview = '';
+    note = '';
     render();
     return;
   }
@@ -3448,14 +3465,24 @@ app.addEventListener('click', (event) => {
     const tab = button.getAttribute('data-tab');
     if (tab === 'coins' || tab === 'premium' || tab === 'pass') {
       shopTab = tab;
+      shopLook = null;
       emotePreview = '';
-      note = tab === 'premium'
-        ? 'Épocas de gala y emoji de dados. 40 monedas compran una gema.'
-        : tab === 'pass'
-          ? 'Comprar el pase desbloquea Confeti, Fiesta y Campeón.'
-          : 'Tableros, dados de época y cuatro dados planos.';
+      note = '';
       render();
     }
+    return;
+  }
+  if (act === 'shop-look') {
+    const kind = button.getAttribute('data-kind');
+    if (kind !== 'board' && kind !== 'die') return;
+    shopLook = { kind, id: button.getAttribute('data-id') || '' };
+    note = '';
+    render();
+    return;
+  }
+  if (act === 'shop-look-close') {
+    shopLook = null;
+    render();
     return;
   }
   if (act === 'shop-pick') {
@@ -3465,6 +3492,7 @@ app.addEventListener('click', (event) => {
       const result = buy(locker, kind, id);
       locker = result.locker;
       note = result.note;
+      shopLook = null;
       render();
     }
     return;
@@ -3532,6 +3560,7 @@ app.addEventListener('click', (event) => {
     const id = clipTaunt(button.getAttribute('data-id'));
     if (!id || !emoteById(id).shop) return;
     emotePreview = id;
+    note = '';
     previewAt = Date.now();
     render();
     return;
@@ -3552,6 +3581,7 @@ app.addEventListener('click', (event) => {
     const result = buyEmote(locker, clipTaunt(button.getAttribute('data-id')));
     locker = result.locker;
     note = result.note;
+    emotePreview = '';
     render();
     return;
   }
