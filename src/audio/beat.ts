@@ -280,6 +280,86 @@ export function fxCount(count: number, delay = 0): void {
   [587.33, 880, 1174.66, 1760].slice(0, count >= 3 ? 4 : 2).forEach((freq, i) => bell(time + i * 0.07, freq, 0.24));
 }
 
+function sound(delay: number, play: (time: number) => void): void {
+  if (muted) return;
+  const audio = ensure();
+  void audio.resume();
+  play(audio.currentTime + delay);
+}
+
+/** Una nota que resbala de un tono a otro. */
+function slide(time: number, from: number, to: number, length: number, gain: number, type: OscillatorType = 'sine'): void {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, time);
+  osc.frequency.exponentialRampToValueAtTime(to, time + length);
+  amp.gain.setValueAtTime(0.001, time);
+  amp.gain.linearRampToValueAtTime(gain, time + length * 0.3);
+  amp.gain.exponentialRampToValueAtTime(0.001, time + length);
+  osc.connect(amp).connect(master);
+  osc.start(time);
+  osc.stop(time + length + 0.02);
+}
+
+/** El ojo: sube un zumbido, dos notas raras al mirar y un portazo al cerrarse. */
+export function fxVeil(shut: number): void {
+  sound(0, (time) => {
+    slide(time, 90, 340, shut, 0.2, 'triangle');
+    slide(time, 93, 352, shut, 0.16);
+    bell(time + 0.3, 466.16, 0.16);
+    bell(time + 0.58, 440, 0.16);
+    burst(time + shut, 0.7, 520, 0.8, 0.5, 'lowpass');
+    slide(time + shut, 220, 48, 0.5, 0.4);
+  });
+}
+
+export function fxUnveil(): void {
+  sound(0, (time) => {
+    burst(time, 0.45, 1500, 0.7, 0.26, 'bandpass');
+    [440, 659.25, 987.77].forEach((freq, i) => bell(time + 0.05 + i * 0.07, freq, 0.2));
+  });
+}
+
+/** Metal contra metal. */
+export function fxClang(delay = 0): void {
+  sound(delay, (time) => {
+    [1244, 1873, 2690].forEach((freq, i) => bell(time, freq, 0.24 - i * 0.05));
+    burst(time, 0.06, 3200, 1, 0.4, 'highpass');
+    slide(time, 260, 90, 0.18, 0.4);
+  });
+}
+
+/** El escudo cae, golpea y echa el cerrojo. */
+export function fxWard(slam: number): void {
+  sound(0, (time) => slide(time, 900, 240, slam, 0.12, 'triangle'));
+  fxClang(slam);
+  sound(slam + 0.34, (time) => {
+    burst(time, 0.03, 2600, 2, 0.35, 'bandpass');
+    [659.25, 987.77, 1318.5].forEach((freq, i) => bell(time + 0.04 + i * 0.06, freq, 0.2));
+  });
+}
+
+export function fxCoinToss(land: number): void {
+  sound(0, (time) => {
+    bell(time, 2093, 0.24);
+    for (let i = 0; i < 11; i++) burst(time + 0.1 + ((land - 0.15) * i) / 11, 0.025, 3400, 3, 0.1 + (i % 2) * 0.05, 'bandpass');
+    bell(time + land, 1568, 0.3);
+    bell(time + land + 0.12, 1568, 0.14);
+  });
+}
+
+export function fxCoinEnd(ok: boolean, delay: number): void {
+  sound(delay + 0.12, (time) => {
+    if (ok) [784, 988, 1175, 1568].forEach((freq, i) => bell(time + i * 0.07, freq, 0.24));
+    else {
+      slide(time, 330, 150, 0.45, 0.22, 'triangle');
+      slide(time + 0.16, 247, 82, 0.5, 0.22, 'triangle');
+    }
+  });
+}
+
 export function playCasinoDice(): void {
   if (muted) return;
   const el = document.querySelector<HTMLAudioElement>('#dice-throw');

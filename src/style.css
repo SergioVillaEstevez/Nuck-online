@@ -4010,156 +4010,6 @@ body.mode-throwing .well .cube-scene { visibility: hidden; }
   100% { opacity: 0; }
 }
 
-.slot.veiled {
-  background:
-    repeating-linear-gradient(45deg, #1a120e 0 3px, #3a2468 3px 7px);
-}
-
-.veil-flag {
-  position: absolute;
-  left: 50%;
-  top: 6px;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 2px solid #1a120e;
-  background: #24160c;
-  color: #ffe98a;
-  font: 800 10px/1 "IBM Plex Sans", sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.column.warded { box-shadow: inset 0 0 0 2px #7ecbff, inset 0 1px 0 #ffffff55; }
-
-.column .ward {
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  z-index: 2;
-  transform: translateX(-50%);
-  padding: 2px 4px;
-  border-radius: 6px;
-  background: #1a120e;
-  color: #d7f3ff;
-  font: 800 8px/1 "IBM Plex Sans", sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.column.smashable {
-  cursor: pointer;
-  box-shadow: inset 0 0 0 2px #ffd23a, inset 0 1px 0 #ffffff55;
-  animation: pill 0.8s ease-in-out infinite;
-}
-
-.column.ward-pick {
-  cursor: pointer;
-  box-shadow: inset 0 0 0 2px #7ecbff, inset 0 1px 0 #ffffff55;
-}
-
-.coin-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
-  background: rgba(16, 8, 18, 0.78);
-  color: #fffdf8;
-  text-align: center;
-}
-
-.coin-overlay p {
-  margin: 0;
-  font: 400 28px/1.05 Bungee, sans-serif;
-}
-
-.coin-overlay small {
-  max-width: 18rem;
-  font: 700 14px/1.35 "IBM Plex Sans", sans-serif;
-}
-
-.coin-calls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: min(320px, 100%);
-}
-
-.coin-calls button {
-  min-height: 84px;
-  font: 400 22px/1 Bungee, sans-serif;
-}
-
-.coin-calls button[data-call="cara"] { background: #ffd23a; color: #1a120e; }
-.coin-calls button[data-call="cruz"] { background: #d7dbe6; color: #1a120e; }
-
-.coin-overlay .ghost {
-  background: transparent;
-  color: #fffdf8;
-  box-shadow: none;
-}
-
-.coin-scene {
-  width: 150px;
-  height: 150px;
-  perspective: 800px;
-}
-
-.coin-spin {
-  display: block;
-  position: relative;
-  width: 132px;
-  height: 132px;
-  margin: 9px auto;
-  transform-style: preserve-3d;
-}
-
-.coin-spin .side {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 4px solid #1a120e;
-  backface-visibility: hidden;
-  font: 400 22px/1 Bungee, sans-serif;
-  color: #1a120e;
-}
-
-.coin-spin .heads {
-  background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23a 48%, #c98412);
-  transform: rotateY(0deg) translateZ(7px);
-}
-
-.coin-spin .tails {
-  background: radial-gradient(circle at 35% 30%, #f7f9ff, #d5dbe8 50%, #8d98ad);
-  transform: rotateY(180deg) translateZ(7px);
-}
-
-.coin-spin.land-cara { animation: coin-cara 1.5s cubic-bezier(.12, .62, .18, 1) both; animation-delay: calc(var(--coin-age) * -1ms); }
-.coin-spin.land-cruz { animation: coin-cruz 1.5s cubic-bezier(.12, .62, .18, 1) both; animation-delay: calc(var(--coin-age) * -1ms); }
-
-@keyframes coin-cara {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(1800deg); }
-}
-
-@keyframes coin-cruz {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(1980deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .coin-spin.land-cara,
-  .coin-spin.land-cruz { animation: none; }
-  .coin-spin.land-cruz { transform: rotateY(180deg); }
-}
-
 /* Portada: rótulo de dados, mesa, dos botones para jugar y barra fija. */
 
 .hm-sr {
@@ -5815,4 +5665,161 @@ button.pg-card:active { transform: translateY(2px); }
 
 @media (prefers-reduced-motion: reduce) {
   .mo-wheel { animation: none; }
+}
+
+/* Astucia: el ojo, el blindaje y la moneda. Todo arranca con retardo negativo, así un repintado no lo reinicia. */
+
+.ability-rail .token { position: relative; border: 3px solid #1a120e; box-shadow: inset 0 3px 0 #ffffff59, 0 4px 0 #0006; }
+.ability-rail .token.hide { background: linear-gradient(180deg, #a35cff, #4f1c9c); color: #fff3a8; }
+.ability-rail .token.ward { background: linear-gradient(180deg, #7fd6ff, #1f7fd6); color: #fff; }
+.ability-rail .token.coin { background: linear-gradient(180deg, #ff9a5a, #c93a2a); }
+.ability-rail .token:not(.spent) { animation: pw-ready 2.4s ease-in-out infinite; }
+.ability-rail .token.on { outline: 3px solid #fff; outline-offset: 2px; }
+.ability-rail .token.spent { opacity: 1; background: #2b1f38; color: #7a6a8c; box-shadow: none; }
+.ability-rail .token.spent .disc { filter: grayscale(1) brightness(0.55); }
+@keyframes pw-ready { 50% { box-shadow: inset 0 3px 0 #ffffff59, 0 4px 0 #0006, 0 0 16px #fff6; } }
+
+.lane.jolt .felt { animation: pw-jolt 0.4s ease-out var(--jolt, 0ms) backwards; }
+.lane.jolt-hard .felt { animation-name: pw-jolt-hard; animation-duration: 0.55s; }
+@keyframes pw-jolt { 20% { transform: translateY(7px); } 45% { transform: translateY(-4px); } 70% { transform: translateY(2px); } }
+@keyframes pw-jolt-hard { 12% { transform: translate(-9px, 9px) rotate(-1.4deg); } 28% { transform: translate(8px, -6px) rotate(1.2deg); } 46% { transform: translate(-6px, 4px) rotate(-0.7deg); } 66% { transform: translate(4px, -2px); } }
+
+/* El ojo */
+.lane:has(.fog, .pw-cast) > header { z-index: 10; }
+.pw-cast { position: absolute; z-index: 9; inset: 0; display: grid; place-items: center; border-radius: inherit; pointer-events: none; }
+.pw-cast > i { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle, #5a1fb0b0, #12041fe6 75%); animation: pw-dark 1.5s linear calc(var(--pa) * -1ms) both; }
+.pw-eye { position: relative; width: min(74%, 260px); height: auto; overflow: visible; filter: drop-shadow(0 0 18px #c79bff); animation: pw-lids 1.5s linear calc(var(--pa) * -1ms) both; }
+.pw-look { animation: pw-look 1.5s cubic-bezier(.6, 0, .3, 1) calc(var(--pa) * -1ms) both; }
+@keyframes pw-dark { 0% { opacity: 0; } 12%, 66% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pw-lids {
+  0% { opacity: 0; transform: scale(0.5, 0.02); }
+  8% { opacity: 1; transform: scale(1, 0.04); }
+  20% { transform: scale(1.08, 1.12); }
+  26%, 56% { transform: none; }
+  61% { transform: scale(1.12, 1.16); }
+  67% { opacity: 1; transform: scale(1.25, 0.03); }
+  72%, 100% { opacity: 0; transform: scale(1.5, 0.01); }
+}
+@keyframes pw-look { 0%, 26% { transform: none; } 32%, 38% { transform: translateX(-34px); } 45%, 51% { transform: translateX(34px); } 57%, 100% { transform: none; } }
+
+/* La niebla */
+.slot.veiled { display: grid; place-items: center; background: #2a1150; box-shadow: inset 0 0 0 2px #8a4dff80; }
+.slot.veiled b { color: #b98cff; font: 400 20px/1 Bungee, sans-serif; }
+.fog { position: absolute; z-index: 5; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, #3b167099, #1a0830cc); }
+.fog > i { position: absolute; width: 90%; height: 95%; border-radius: 50%; background: radial-gradient(circle, #a35cffb3, #5a1fb066 45%, transparent 68%); animation: fog-drift 12s ease-in-out var(--ph) infinite alternate; }
+.fog > i:nth-of-type(1) { left: -30%; top: -30%; }
+.fog > i:nth-of-type(2) { right: -34%; top: 10%; background: radial-gradient(circle, #ff6fc780, #7a2ab559 45%, transparent 68%); animation-duration: 8s; animation-direction: alternate-reverse; }
+.fog > i:nth-of-type(3) { left: 8%; bottom: -48%; animation-duration: 6s; }
+.fog-eye { position: absolute; height: auto; filter: drop-shadow(0 0 7px #ffe98a); animation: fog-blink 4s ease-in-out calc(var(--ph) + var(--w)) infinite; }
+.fog.leave { animation: fog-leave 0.8s ease-out both; }
+@keyframes fog-drift { to { transform: translate(28%, 14%) scale(1.2); } }
+@keyframes fog-blink { 0%, 38% { transform: scaleY(1) translateX(0); } 44% { transform: scaleY(0.06); } 50%, 62% { transform: scaleY(1) translateX(5px); } 68%, 92% { transform: scaleY(0.04); opacity: 0; } 100% { transform: scaleY(1); opacity: 1; } }
+@keyframes fog-leave { 30% { opacity: 1; filter: brightness(1.8); } 100% { opacity: 0; transform: scale(1.35); } }
+
+.cloak { position: absolute; z-index: 0; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 4px #a35cff, inset 0 0 38px 8px #8a4dffcc; animation: cloak 3s ease-in-out var(--ph) infinite; }
+@keyframes cloak { 50% { box-shadow: inset 0 0 0 4px #ff8ad1, inset 0 0 26px 4px #c79bffb3; } }
+
+.veil-flag { position: absolute; z-index: 10; left: 50%; top: 0; display: flex; gap: 4px; margin: 0; padding: 5px 9px; border: 3px solid #1a120e; border-radius: 999px; background: #4f1c9c; transform: translate(-50%, -50%); }
+.veil-flag svg { width: 21px; height: 14px; fill: #25093f; }
+.veil-flag svg circle { fill: #4f1c9c; }
+.veil-flag svg.on { fill: #ffe98a; }
+.veil-flag svg.on circle { fill: #1a120e; }
+
+/* El blindaje */
+.column .ward { position: absolute; z-index: 3; inset: 0; border-radius: inherit; pointer-events: none; }
+.ward-field { position: absolute; inset: -2px; overflow: hidden; border: 3px solid #8fe3ff; border-radius: inherit; background: linear-gradient(180deg, #58c4ff40, #1f7fd659), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='42' viewBox='0 0 24 42'%3E%3Cpath d='M12 0v7l12 7v14l-12 7v7M12 7 0 14v14l12 7' fill='none' stroke='%23c9f2ff' stroke-opacity='.6' stroke-width='1.6'/%3E%3C/svg%3E"); box-shadow: 0 0 16px #58c4ffb3, inset 0 0 14px #c9f2ff80; }
+.ward-field::after { content: ""; position: absolute; inset: -20% -60%; background: linear-gradient(115deg, transparent 42%, #ffffffb3 50%, transparent 58%); animation: ward-sheen 3.2s ease-in-out var(--ph) infinite; }
+@keyframes ward-sheen { 0% { transform: translateX(-70%); } 55%, 100% { transform: translateX(70%); } }
+.ward-badge { position: absolute; left: 50%; bottom: -13px; width: 27px; margin-left: -13.5px; filter: drop-shadow(0 2px 0 #1a120e80); }
+.ward-drop { position: absolute; z-index: 4; left: 50%; top: 50%; width: 84px; margin: -48px 0 0 -42px; filter: drop-shadow(0 0 14px #8fe3ff); animation: ward-drop 1.25s linear calc(var(--pa) * -1ms) both; }
+.ward.cast .ward-field { animation: ward-rise 0.5s cubic-bezier(.2, .9, .3, 1) calc((340 - var(--pa)) * 1ms) both; }
+.ward.cast .ward-badge { animation: ward-badge 0.35s cubic-bezier(.2, 1.7, .4, 1) calc((900 - var(--pa)) * 1ms) both; }
+@keyframes ward-drop {
+  0% { opacity: 0; transform: translateY(-150px) scale(2.6) rotate(-24deg); }
+  10% { opacity: 1; }
+  27% { transform: scale(1.35, 1.05); }
+  33% { transform: scale(0.95, 1.22); }
+  42%, 66% { opacity: 1; transform: none; }
+  82%, 100% { opacity: 0; transform: translateY(46px) scale(0.3); }
+}
+@keyframes ward-rise { from { clip-path: inset(100% 0 0 0); filter: brightness(2.4); } to { clip-path: inset(-20px); filter: none; } }
+@keyframes ward-badge { from { opacity: 0; transform: scale(0); } }
+.column.parry .ward-field { animation: ward-parry 0.7s ease-out calc((var(--hit) - var(--age)) * 1ms) backwards; }
+.column.parry .ward-badge { animation: ward-ring 0.7s ease-out calc((var(--hit) - var(--age)) * 1ms) backwards; }
+@keyframes ward-parry { 0% { filter: brightness(1); } 12% { filter: brightness(2.6); transform: scale(1.1, 1.05); box-shadow: 0 0 44px 8px #8fe3ff; } 34% { transform: scale(0.97); } 52% { transform: scale(1.03); } }
+@keyframes ward-ring { 15% { transform: scale(2.1) rotate(-14deg); } 38% { transform: scale(1.5) rotate(10deg); } 62% { transform: scale(1.2) rotate(-5deg); } }
+
+/* Elegir columna */
+.table button.column.ward-pick { background: #58c4ff40; box-shadow: inset 0 0 0 3px #8fe3ff; animation: pick-blue 1s ease-in-out infinite; }
+.ward-ghost { position: absolute; z-index: 4; left: 50%; top: 50%; width: 52px; margin: -30px 0 0 -26px; opacity: 0.92; animation: pick-float 1s ease-in-out infinite; }
+.table button.column.smashable { background: #ff4d5e40; box-shadow: inset 0 0 0 3px #ff4d5e; animation: pick-red 0.7s ease-in-out infinite; }
+.pw-aim { position: absolute; z-index: 6; left: 50%; top: 50%; width: 68px; margin: -34px 0 0 -34px; animation: pick-aim 1.4s ease-in-out infinite; }
+@keyframes pick-blue { 50% { box-shadow: inset 0 0 0 3px #8fe3ff, 0 0 22px #58c4ff; } }
+@keyframes pick-red { 50% { box-shadow: inset 0 0 0 3px #ff4d5e, 0 0 24px #ff4d5e; } }
+@keyframes pick-float { 50% { transform: translateY(-7px) scale(1.06); } }
+@keyframes pick-aim { 0% { transform: scale(1.25) rotate(0); } 50% { transform: scale(0.9) rotate(45deg); } 100% { transform: scale(1.25) rotate(90deg); } }
+
+.column.wrecked { animation: wrecked 0.7s ease-out calc((var(--hit) - var(--age)) * 1ms); }
+@keyframes wrecked { 0% { background: #fff; } 25% { background: #ff4d5ecc; transform: scale(1.08, 0.9); } 55% { transform: scale(0.97, 1.03); } }
+
+/* La moneda */
+.coin-overlay { position: fixed; z-index: 28; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; overflow: hidden; padding: 24px; background: #12061fe0; color: #fff; text-align: center; }
+.coin-overlay.ask { z-index: 40; }
+.coin-overlay p { position: relative; margin: 0; font: 400 30px/1.05 Bungee, sans-serif; }
+.coin-overlay small { position: relative; max-width: 19rem; color: #eaddf6; font: 600 16px/1.35 "IBM Plex Sans", sans-serif; }
+.coin-calls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(330px, 100%); }
+.coin-calls button { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 164px; border: 4px solid #1a120e; border-radius: 24px; font: 400 22px/1 Bungee, sans-serif; box-shadow: 0 6px 0 #0008; }
+.coin-calls button:active { transform: translateY(4px); box-shadow: 0 2px 0 #0008; }
+.coin-calls button[data-call="cara"] { background: linear-gradient(180deg, #ffb35a, #d9541e); color: #fff; }
+.coin-calls button[data-call="cruz"] { background: linear-gradient(180deg, #7fb6ff, #2c55c9); color: #fff; }
+.coin-overlay .ghost { min-height: 48px; border: 0; background: transparent; box-shadow: none; color: #fff; font: 600 16px/1 "IBM Plex Sans", sans-serif; }
+.pw-face, .pw-flip > b { display: grid; place-items: center; overflow: hidden; border: 4px solid #1a120e; border-radius: 50%; }
+.pw-face { width: 88px; height: 88px; }
+.pw-face.heads, .pw-flip .heads { background: radial-gradient(circle at 35% 28%, #fff8d2, #ffd23a 50%, #d08a12); box-shadow: inset 0 0 0 6px #ffe9a0, inset 0 0 0 9px #b8730c; }
+.pw-face.tails, .pw-flip .tails { background: radial-gradient(circle at 35% 28%, #fff, #cfd8ea 52%, #8794b3); box-shadow: inset 0 0 0 6px #f3f7ff, inset 0 0 0 9px #7383a6; }
+.pw-face .doll { width: 50px; height: 63px; }
+.pw-face svg:not(.doll) { width: 46px; height: 46px; }
+
+.pw-coin { position: relative; width: 170px; height: 270px; perspective: 900px; }
+.pw-toss { position: absolute; left: 0; bottom: 22px; width: 170px; height: 170px; transform-style: preserve-3d; animation: coin-toss 1.7s linear calc(var(--pa) * -1ms) both; }
+.pw-flip { position: absolute; inset: 0; transform-style: preserve-3d; animation: coin-cara 1.35s cubic-bezier(.3, .3, .5, 1) calc(var(--pa) * -1ms) both; }
+.pw-flip.cruz { animation-name: coin-cruz; }
+.pw-flip > i, .pw-flip > b { position: absolute; inset: 0; border-radius: 50%; }
+.pw-flip > i { background: #b8730c; border: 4px solid #1a120e; }
+.pw-flip > b { backface-visibility: hidden; }
+.pw-flip .heads { transform: translateZ(8px); }
+.pw-flip .tails { transform: rotateX(180deg) translateZ(8px); }
+.pw-flip .doll { width: 96px; height: 120px; margin-top: 14px; }
+.pw-flip .tails svg { width: 100px; height: 100px; }
+.pw-shadow { position: absolute; left: 25px; bottom: 0; width: 120px; height: 20px; border-radius: 50%; background: #0009; animation: coin-shadow 1.7s linear calc(var(--pa) * -1ms) both; }
+@keyframes coin-cara { from { transform: rotateX(0); } to { transform: rotateX(2160deg); } }
+@keyframes coin-cruz { from { transform: rotateX(0); } to { transform: rotateX(2340deg); } }
+@keyframes coin-toss {
+  0% { transform: translateY(60px) scale(0.6); animation-timing-function: cubic-bezier(.1, .7, .4, 1); }
+  38% { transform: translateY(-190px) scale(1.12); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  79% { transform: scale(1.06, 0.92); animation-timing-function: ease-out; }
+  87% { transform: translateY(-24px); animation-timing-function: ease-in; }
+  95% { transform: scale(1.03, 0.97); }
+  100% { transform: none; }
+}
+@keyframes coin-shadow { 0% { transform: scale(0.8); } 38% { transform: scale(0.35); opacity: 0.4; } 79%, 100% { transform: none; opacity: 1; } }
+.pw-rays { position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(#ffd23a70 0 12deg, transparent 12deg 24deg); mask: radial-gradient(circle, #000 12%, transparent 62%); animation: coin-rays 0.9s ease-out calc((1350 - var(--pa)) * 1ms) forwards; }
+.toss.bad .pw-rays { background: repeating-conic-gradient(#ff4d5e66 0 12deg, transparent 12deg 24deg); }
+@keyframes coin-rays { 0% { opacity: 0; transform: scale(0.3); } 35% { opacity: 1; } 100% { opacity: 1; transform: scale(1) rotate(24deg); } }
+.pw-result { display: grid; gap: 8px; justify-items: center; animation: coin-word 0.45s cubic-bezier(.2, 1.6, .4, 1) calc((1370 - var(--pa)) * 1ms) backwards; }
+.pw-result span { color: #ffd23a; font-size: 46px; }
+.coin-overlay.bad .pw-result span { color: #ff8d9d; }
+.coin-overlay .pw-result small { color: #fff; font-size: 18px; font-weight: 700; }
+@keyframes coin-word { from { opacity: 0; transform: scale(0.3); } }
+
+@media (max-width: 359px) {
+  .ward-ghost { width: 42px; margin: -24px 0 0 -21px; }
+  .pw-aim { width: 54px; margin: -27px 0 0 -27px; }
+  .veil-flag { padding: 4px 6px; gap: 2px; }
+  .veil-flag svg { width: 17px; height: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ability-rail .token, .fog > i, .fog-eye, .cloak, .ward-field, .ward-field::after, .ward-badge, .ward-ghost, .pw-aim, .column.ward-pick, .column.smashable, .pw-toss, .pw-shadow { animation: none !important; }
+  .pw-rays { opacity: 1; animation: none; }
 }

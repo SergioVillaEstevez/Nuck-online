@@ -2,7 +2,7 @@
 
 export interface Spot { x: number; y: number; w: number; h: number; }
 
-type Shape = 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin';
+type Shape = 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin' | 'hex';
 
 interface Bit {
   shape: Shape; x: number; y: number; vx: number; vy: number;
@@ -106,6 +106,17 @@ function drawBit(ctx: CanvasRenderingContext2D, bit: Bit): void {
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#8a5208';
+    ctx.stroke();
+  } else if (bit.shape === 'hex') {
+    ctx.rotate(bit.turn * 0.4);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) ctx.lineTo(Math.cos((i * Math.PI) / 3) * s, Math.sin((i * Math.PI) / 3) * s);
+    ctx.closePath();
+    ctx.globalAlpha *= 0.55;
+    ctx.fill();
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fff';
     ctx.stroke();
   } else if (bit.shape === 'paper') {
     ctx.rotate(bit.turn * 0.5);
@@ -332,5 +343,77 @@ export function fxParty(): void {
     const left = i % 2 === 0;
     const edge = Math.max(0, wide / 2 - 260);
     add({ shape: 'paper', x: left ? edge : wide - edge, y: high * 0.78, vx: (left ? 1 : -1) * rnd(60, 480), vy: rnd(-980, -430), pull: 520, drag: 1.1, wait: rnd(0, 700), life: rnd(2100, 3400), size: rnd(6, 11), color: pick(tones) });
+  }
+}
+
+/** Niebla que sale disparada: al taparse el tablero y al descubrirse. */
+export function fxFog(spot: Spot, wait = 0): void {
+  if (!wake()) return;
+  for (let i = 0; i < 46; i++) {
+    const a = rnd(0, Math.PI * 2);
+    const v = rnd(60, 260);
+    add({ shape: i % 5 ? 'smoke' : 'star', x: midX(spot) + Math.cos(a) * spot.w * rnd(0, 0.4), y: midY(spot) + Math.sin(a) * spot.h * rnd(0, 0.4), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, drag: 2.2, wait: wait + rnd(0, 120), life: rnd(560, 1100), size: i % 5 ? rnd(14, 34) : rnd(5, 10), color: pick(['#8a4dff', '#5a1fb0', '#3b1670', '#c79bff', '#ff8ad1']) });
+  }
+}
+
+/** El ojo chupa la luz de alrededor y, al cerrarse, revienta en niebla. */
+export function fxEye(spot: Spot, shut: number): void {
+  if (!wake()) return;
+  const x = midX(spot);
+  const y = midY(spot);
+  for (let i = 0; i < 64; i++) {
+    const a = rnd(0, Math.PI * 2);
+    const far = rnd(0.5, 0.85) * spot.w;
+    const life = rnd(420, 700);
+    const v = (far / life) * 1000;
+    add({ shape: i % 3 ? 'spark' : 'star', x: x + Math.cos(a) * far, y: y + Math.sin(a) * far * 0.7, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v * 0.7, drag: 0, wait: rnd(0, shut - 520), life, size: i % 3 ? rnd(2.5, 4.5) : rnd(4, 8), color: pick(['#c79bff', '#ffe98a', '#ff8ad1', '#8a4dff']) });
+  }
+  rings.push({ x, y, wait: 120, age: 0, life: 620, from: 30, to: spot.w * 0.6, wide: 7, color: '#c79bff' });
+  rings.push({ x, y, wait: shut, age: 0, life: 560, from: 10, to: spot.w * 0.75, wide: 14, color: '#ffe98a' });
+  fxFog(spot, shut);
+}
+
+/** El escudo se clava: onda, chispas y hexágonos que suben por la columna. */
+export function fxShield(column: Spot, wait: number): void {
+  if (!wake()) return;
+  const x = midX(column);
+  const y = midY(column);
+  pillars.push({ spot: column, wait, age: 0, life: 900, color: '#3aa8ff' });
+  rings.push({ x, y, wait, age: 0, life: 520, from: 12, to: column.w * 1.5, wide: 13, color: '#8fe3ff' });
+  rings.push({ x, y, wait: wait + 90, age: 0, life: 520, from: 8, to: column.w * 1.05, wide: 6, color: '#fff' });
+  for (let i = 0; i < 34; i++) {
+    const a = rnd(0, Math.PI * 2);
+    const v = rnd(200, 520);
+    add({ shape: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3, wait, life: rnd(280, 560), size: rnd(3, 5.5), color: i % 3 ? '#8fe3ff' : '#ffe98a' });
+  }
+  for (let i = 0; i < 24; i++) {
+    add({ shape: 'hex', x: column.x + rnd(0, column.w), y: column.y + column.h * rnd(0.5, 1), vx: rnd(-20, 20), vy: rnd(-260, -90), drag: 0.8, wait: wait + rnd(0, 420), life: rnd(500, 900), size: rnd(4, 11), color: pick(['#58c4ff', '#1f7fd6', '#c9f2ff']) });
+  }
+}
+
+/** El golpe rebota en el escudo. `away` es 1 si vuelve hacia abajo y -1 si vuelve hacia arriba. */
+export function fxBlock(wall: Spot, away: 1 | -1, wait: number): void {
+  if (!wake()) return;
+  const x = midX(wall);
+  const y = midY(wall);
+  for (let i = 0; i < 3; i++) rings.push({ x, y, wait: wait + i * 90, age: 0, life: 520, from: 8, to: wall.w * (0.9 + i * 0.35), wide: 10 - i * 2, color: i % 2 ? '#fff' : '#58c4ff' });
+  for (let i = 0; i < 40; i++) {
+    const a = rnd(-1.25, 1.25);
+    const v = rnd(220, 620);
+    add({ shape: i % 3 ? 'spark' : 'hex', x: x + rnd(-10, 10), y, vx: Math.sin(a) * v, vy: Math.cos(a) * v * away, pull: 420, drag: 1.6, wait, life: rnd(360, 780), size: i % 3 ? rnd(3, 6) : rnd(5, 11), color: pick(['#8fe3ff', '#fff6d0', '#58c4ff', '#ffd23a']) });
+  }
+}
+
+/** La moneda toca: monedas y oro si es bueno para ti, chispas rojas si no. */
+export function fxCoinLand(spot: Spot, good: boolean, wait: number): void {
+  if (!wake()) return;
+  const x = midX(spot);
+  const y = midY(spot);
+  const tone = good ? '#ffd23a' : '#ff4d5e';
+  rings.push({ x, y, wait, age: 0, life: 560, from: 20, to: Math.max(110, spot.w * 1.3), wide: 13, color: tone });
+  for (let i = 0; i < 30; i++) {
+    const a = rnd(0, Math.PI * 2);
+    const v = rnd(180, 520);
+    add({ shape: good && i % 3 === 0 ? 'coin' : i % 2 ? 'spark' : 'star', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (good ? 160 : 0), pull: good ? 800 : 200, drag: 1.2, wait, life: rnd(480, 950), size: rnd(4, 8), color: good && i % 3 === 0 ? '#ffc928' : i % 4 ? tone : '#fff6d0' });
   }
 }

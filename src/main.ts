@@ -3,13 +3,13 @@ import {
   applyNuckMove, applySkull, bestScoringDie, chooseNumber, columnCap, columnScore, continueMatch, foeBestFace, foeKeepIndex, foeNuckPick, foePowerMove, foeSmashCol, isRules, kitOf, ruleName, RULES, MODE_POOL, rulesFace, rulesFromSeed, scoreBoards,
   type CpuLevel,
   isPip, newNuck, nuckPerspective, openColumns, placeNuck, seriesWinner,
-  type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
+  type EffectFace, type NuckBoard, type NuckColumn, type NuckDuo, type NuckFace, type NuckKit, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './game/nuck';
 import {
   NuckRoom, cancelSeek, claimRoom, drawFace, forgetSeat, inviteUrl, normalizeRoomCode, savedSeat, seekMatch, whatsAppUrl,
   type RoomKind,
 } from './game/room';
-import { fxBreak, fxCount, fxDrop, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxBreak, fxClang, fxCoinEnd, fxCoinToss, fxCount, fxDrop, fxFull, fxUnveil, fxVeil, fxWard, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   ALL_BOARDS, ALL_DICE,
@@ -27,7 +27,8 @@ import {
 import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
-import { clearFx, fxCombo, fxComet, fxCurse, fxParty, fxShatter, fxThump, fxWord, type Spot } from './game/fx';
+import { aimSvg, bigEyeSvg, coinHtml, fogHtml, shieldSvg } from './game/powers';
+import { clearFx, fxBlock, fxCoinLand, fxCombo, fxComet, fxCurse, fxEye, fxFog, fxParty, fxShatter, fxShield, fxThump, fxWord, type Spot } from './game/fx';
 import { paintBoards } from './game/worlds';
 import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, podiumSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
@@ -64,6 +65,8 @@ interface Impact {
   you: NuckBoard;
   foe: NuckBoard;
   dying: Hit[];
+  /** Había dados iguales, pero la columna está blindada. */
+  blocked: boolean;
   bornSide: NuckSide;
   bornCol: number;
   bornRow: number;
@@ -72,6 +75,16 @@ interface Impact {
   cleared: number;
   mult: number;
   actor: NuckSide;
+}
+
+/** Una habilidad mientras se ve su animación. */
+interface Power {
+  kind: 'veil' | 'unveil' | 'ward' | 'smash';
+  side: NuckSide;
+  col: number;
+  at: number;
+  dur: number;
+  dice: NuckColumn;
 }
 
 interface Settle {
@@ -420,6 +433,8 @@ function resetVisuals(): void {
   armingWard = false;
   coinKey = '';
   coinUntil = 0;
+  powers = [];
+  powerSeen = null;
   forgetReveal();
 }
 
@@ -449,6 +464,9 @@ let revealKey = '';
 let revealTimer = 0;
 let coinAsk = false;
 let armingWard = false;
+let powers: Power[] = [];
+let powerSeen: { you: NuckBoard; foe: NuckBoard; kit: NuckKit; die: EffectFace | null } | null = null;
+let powerShown = new WeakSet<Power>();
 let coinKey = '';
 let coinUntil = 0;
 
@@ -517,6 +535,72 @@ function punch(cleared: number): void {
 const LAND_MS = 220;
 const BLAST_MS = 460;
 
+/** El ojo se cierra y tapa el tablero; el escudo cae; la columna revienta. */
+const VEIL_SHUT = 1000;
+const WARD_SLAM = 340;
+const SMASH_HIT = 420;
+const COIN_LAND = 1350;
+const COIN_MS = 2250;
+
+/** La moneda está en el aire o se está rompiendo una columna: no se puede tirar todavía. */
+function powerBusy(): boolean {
+  const now = performance.now();
+  return now < coinUntil || powers.some((power) => power.kind === 'smash' && now < power.at + power.dur);
+}
+
+/** Compara la mesa con la última vista y lanza la animación de la habilidad que se acaba de usar. */
+function trackPowers(table: NuckTable): void {
+  const kit = kitOf(table);
+  const seen = powerSeen;
+  powerSeen = { you: cloneBoard(table.you), foe: cloneBoard(table.foe), kit, die: rolling ? null : table.die };
+  const now = performance.now();
+  powers = powers.filter((power) => now < power.at + power.dur);
+  if (!seen || (table.rules !== 'skills' && table.rules !== 'coin') || reduceMotion.matches) return;
+  const start = (power: Omit<Power, 'at' | 'dice'> & { at?: number; dice?: NuckColumn }, ...paints: number[]): void => {
+    const next: Power = { at: now, dice: [null, null, null], ...power };
+    powers.push(next);
+    for (const ms of [...paints, next.dur]) {
+      timers.push(window.setTimeout(() => {
+        if (screen === 'npc' || screen === 'play') render();
+      }, next.at - now + ms + 10));
+    }
+  };
+  for (const side of ['you', 'foe'] as const) {
+    const veil = side === 'you' ? kit.veilYou : kit.veilFoe;
+    const hadVeil = side === 'you' ? seen.kit.veilYou : seen.kit.veilFoe;
+    const guard = side === 'you' ? kit.guardYou : kit.guardFoe;
+    const hadGuard = side === 'you' ? seen.kit.guardYou : seen.kit.guardFoe;
+    if (veil > hadVeil) {
+      start({ kind: 'veil', side, col: 0, dur: 1500 }, VEIL_SHUT);
+      fxVeil(VEIL_SHUT / 1000);
+    } else if (!veil && hadVeil) {
+      start({ kind: 'unveil', side, col: 0, dur: 800 });
+      fxUnveil();
+    }
+    if (guard >= 0 && guard !== hadGuard) {
+      start({ kind: 'ward', side, col: guard, dur: 1250 });
+      fxWard(WARD_SLAM / 1000);
+      timers.push(window.setTimeout(() => punch(1), WARD_SLAM));
+    }
+    const other: NuckSide = side === 'you' ? 'foe' : 'you';
+    if (seen.die !== null || boardSig(seen[other]) !== boardSig(table[other])) continue;
+    const gone = [0, 1, 2].filter((col) => seen[side][col].join() !== table[side][col].join());
+    const col = gone[0];
+    if (gone.length !== 1 || col === undefined || table[side][col].some((cell) => cell !== null)) continue;
+    const at = Math.max(now, coinUntil);
+    start({ kind: 'smash', side, col, at, dur: SMASH_HIT + 760, dice: seen[side][col] });
+    const wait = at - now + SMASH_HIT;
+    fxBreak(3, wait / 1000);
+    timers.push(window.setTimeout(() => punch(3), wait));
+  }
+}
+
+function livePower(kind: Power['kind'], side: NuckSide): Power | undefined {
+  return powers.find((power) => power.kind === kind && power.side === side);
+}
+
+const powerAge = (power: Power): number => Math.round(performance.now() - power.at);
+
 function planImpact(table: NuckTable, col: number): Impact | null {
   if (!isPip(table.die) || col < 0 || col > 2) return null;
   const face = table.die;
@@ -528,16 +612,20 @@ function planImpact(table: NuckTable, col: number): Impact | null {
   if (slot < 0) return null;
   own[col][slot] = face;
   const mult = own[col].filter((cell) => cell === face).length;
-  const dying: Hit[] = [];
+  const kit = kitOf(table);
+  const hits: Hit[] = [];
   other[col].forEach((cell, row) => {
-    if (cell === face) dying.push({ side: victim, col, row });
+    if (cell === face) hits.push({ side: victim, col, row });
   });
+  const blocked = hits.length > 0 && (victim === 'you' ? kit.guardYou : kit.guardFoe) === col;
+  const dying = blocked ? [] : hits;
   return {
     at: performance.now(),
-    dur: reduceMotion.matches ? 240 : dying.length ? BLAST_MS + 700 + (dying.length - 1) * 90 : mult >= 3 ? 1000 : mult === 2 ? 760 : 560,
+    dur: reduceMotion.matches ? 240 : dying.length ? BLAST_MS + 700 + (dying.length - 1) * 90 : blocked ? BLAST_MS + 800 : mult >= 3 ? 1000 : mult === 2 ? 760 : 560,
     you: actor === 'you' ? own : other,
     foe: actor === 'foe' ? own : other,
     dying,
+    blocked,
     bornSide: actor,
     bornCol: col,
     bornRow: slot,
@@ -563,6 +651,7 @@ function armImpact(next: Impact | null): void {
     fxBreak(next.cleared, calm ? 0 : BLAST_MS / 1000);
     timers.push(window.setTimeout(() => punch(next.cleared), calm ? 0 : BLAST_MS));
   }
+  if (next.blocked) fxClang(calm ? 0 : BLAST_MS / 1000);
   const saved = next;
   impactTimer = window.setTimeout(() => {
     if (impact !== saved) return;
@@ -778,6 +867,8 @@ function beginMatch(): void {
   youBag = [];
   foeBag = [];
   bagStamp = '';
+  powers = [];
+  powerSeen = null;
 }
 
 function followTable(table: NuckTable): void {
@@ -1323,6 +1414,9 @@ function playRoll(commit: () => void, ready: Promise<unknown> = Promise.resolve(
 function foeDelay(): number {
   if (reduceMotion.matches) return 80;
   if (skullFx) return 360;
+  const now = performance.now();
+  const show = Math.max(0, coinUntil - now, ...powers.map((power) => power.at + power.dur - now));
+  if (show && !impact) return show + 260;
   if (!impact) return 420;
   const left = Math.max(0, impact.at + impact.dur - performance.now());
   return left + (impact.cleared ? 420 : 260);
@@ -1426,7 +1520,7 @@ function localPlay(): boolean {
 
 function roll(): void {
   const table = viewTable();
-  if (impact || skullFx || !table || rolling || dealing || table.over || table.die !== null || kitOf(table).aim) return;
+  if (impact || skullFx || !table || rolling || dealing || powerBusy() || table.over || table.die !== null || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
@@ -1486,7 +1580,7 @@ function chooseFace(face: NuckFace): void {
 
 function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil' } | { kind: 'ward'; col: number } | { kind: 'smash'; col: number }): void {
   const table = viewTable();
-  if (impact || skullFx || !table || rolling || dealing || table.over) return;
+  if (impact || skullFx || !table || rolling || dealing || powerBusy() || table.over) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
@@ -1557,6 +1651,8 @@ function dieHtml(face: EffectFace, extra = '', lag = 0, look: string | false = l
 
 let impactShown: Impact | null = null;
 let skullShown = 0;
+let blockShown: Impact | null = null;
+let coinShown = '';
 let rollShown = '';
 let partyShown = false;
 
@@ -1641,6 +1737,53 @@ function matchFx(): void {
         fxWord({ ...hurt, y: hurt.y + hurt.h * 0.3 }, `−${(columnScore(hitColumn) - columnScore(left)) * times}`, '#ff8d9d', 28, BLAST_MS + 180);
       }
     }
+  }
+  if (impact?.blocked && blockShown !== impact) {
+    blockShown = impact;
+    const victim: NuckSide = impact.actor === 'you' ? 'foe' : 'you';
+    const from = spotOf(slotPath(impact.bornSide, impact.bornCol, impact.bornRow));
+    const wall = spotOf(`.lane.${victim} .column:nth-child(${impact.col + 1})`);
+    if (from && wall) {
+      fxComet(from, wall, impact.actor === 'you' ? '#ffd23a' : '#ff6b6b', LAND_MS, BLAST_MS - LAND_MS);
+      fxBlock(wall, impact.actor === 'you' ? 1 : -1, BLAST_MS);
+      fxWord(wall, '¡BLOQUEADO!', '#8fe3ff', 30, BLAST_MS + 60);
+    }
+  }
+  powers.filter((power) => !powerShown.has(power)).forEach((power) => {
+    powerShown.add(power);
+    const wait = Math.max(0, power.at - performance.now());
+    const lane = spotOf(`.lane.${power.side} .board`);
+    const column = spotOf(`.lane.${power.side} .column:nth-child(${power.col + 1})`);
+    if (!lane || !column) return;
+    if (power.kind === 'veil') {
+      fxEye(lane, VEIL_SHUT);
+      fxWord(lane, '¡OCULTO!', '#e3c4ff', 38, VEIL_SHUT + 40);
+    } else if (power.kind === 'unveil') {
+      fxFog(lane);
+      if (power.side === 'foe') fxWord(lane, '¡TE PILLÉ!', '#ffe98a', 32, 120);
+    } else if (power.kind === 'ward') {
+      fxShield(column, WARD_SLAM);
+      fxWord(column, '¡BLINDADA!', '#8fe3ff', 28, WARD_SLAM + 120);
+    } else {
+      const hit = wait + SMASH_HIT;
+      const above = { ...column, y: power.side === 'foe' ? column.y + column.h * 2 : column.y - column.h * 1.4, h: 10 };
+      fxComet(above, column, '#ffc928', wait, SMASH_HIT);
+      const hush = power.side === 'foe' && kitOf(viewTable()!).veilFoe > 0;
+      power.dice.forEach((cell, row) => {
+        const path = slotPath(power.side, power.col, row);
+        const spot = cell && !hush ? spotOf(path) : null;
+        if (spot) fxShatter(spot, dieTones(path), '#ffd23a', hit + (2 - row) * 70);
+      });
+      if (hush) fxFog(column, hit);
+      fxCoinLand(column, power.side === 'foe', hit);
+      fxWord(column, hush ? '¡ROTA!' : `−${columnScore(power.dice)}`, power.side === 'foe' ? '#ffd23a' : '#ff8d9d', 40, hit + 120);
+    }
+  });
+  if (coinUntil > performance.now() && coinShown !== coinKey) {
+    coinShown = coinKey;
+    const spot = spotOf('.coin-overlay .pw-coin');
+    const flip = kitOf(viewTable()!).flip;
+    if (spot && flip) fxCoinLand(spot, (flip.face === flip.call) === (flip.side === 'you'), COIN_LAND);
   }
   if (skullFx?.phase === 'mark' && skullShown !== skullFx.at) {
     skullShown = skullFx.at;
@@ -1743,6 +1886,8 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   gold: 0 | 1 | 2;
   rival: NuckBoard;
   veil?: boolean;
+  smash?: Power;
+  warding?: Power;
   guard?: number;
   smashCols?: number[];
   wardPick?: boolean;
@@ -1751,6 +1896,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
   const cap = columnCap(opts.rules);
   const cols = [0, 1, 2].map((col) => {
     const smashing = opts.smashCols?.includes(col) ?? false;
+    const wrecked = opts.smash?.col === col ? opts.smash : undefined;
     const warding = !!opts.wardPick;
     const can = (opts.clickable && opts.open.includes(col)) || smashing || warding;
     const mine = columnScore(board[col]);
@@ -1762,11 +1908,11 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       const face = board[col][row];
       const doomed = !!skullFx && skullFx.side === side && skullFx.col === col && skullFx.row === row && skullFx.phase === 'mark';
       const skullBreak = !!skullFx && skullFx.side === side && skullFx.col === col && skullFx.row === row && skullFx.phase === 'break';
-      const smash = skullBreak || (impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false);
+      const smash = !!wrecked || skullBreak || (impact?.dying.some((hit) => hit.side === side && hit.col === col && hit.row === row) ?? false);
       const born = !!impact && impact.bornSide === side && impact.bornCol === col && impact.bornRow === row;
       const dropped = !!face && !!opts.stamp && opts.stamp.col === col
         && (side === opts.stamp.actor || side === opts.stamp.victim);
-      if (opts.veil) return `<span class="slot veiled"></span>`;
+      if (opts.veil) return '<span class="slot veiled"><b>?</b></span>';
       if (!face) {
         const ghost = can && opts.die !== null && !smashing && !warding && nextSlot(board, col, cap) === row;
         return `<span class="slot${ghost ? ' target' : ''}">${ghost && opts.die ? dieHtml(opts.die, 'ghost', 0, opts.skin) : ''}</span>`;
@@ -1774,7 +1920,9 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       const fx = [heatOf(board[col], face), smash ? 'smash' : '', skullBreak ? 'slow' : '', doomed ? 'doomed' : '', born ? 'land' : '', dropped ? 'settle' : '']
         .filter(Boolean)
         .join(' ');
-      const lag = smash
+      const lag = wrecked
+        ? (2 - row) * 70
+        : smash
         ? Math.max(0, impact?.dying.filter((hit) => hit.side === side && hit.col === col).findIndex((hit) => hit.row === row) ?? 0) * 90
         : 0;
       return `<span class="slot filled">${dieHtml(face, fx, lag, opts.skin)}</span>`;
@@ -1787,6 +1935,8 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       ore ? 'ore' : '',
       crown ? 'crown' : '',
       opts.guard === col ? 'warded' : '',
+      opts.guard === col && impact?.blocked && impact.col === col && impact.actor !== side ? 'parry' : '',
+      wrecked ? 'wrecked' : '',
       smashing ? 'smashable' : '',
       warding ? 'ward-pick' : '',
       can ? 'open' : '',
@@ -1797,13 +1947,18 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
     const boom = blast && (skullCol || impact)
       ? `<em class="boom">${skullCol ? '¡FUERA!' : boomText(impact!)}</em>`
       : '';
-    const ward = opts.guard === col ? '<em class="ward">Blindada</em>' : '';
-    const inner = `${cells}${ward}${boom}`;
+    const fresh = opts.warding?.col === col ? opts.warding : undefined;
+    const ward = opts.guard === col
+      ? `<span class="ward${fresh ? ' cast' : ''}" style="--pa:${fresh ? powerAge(fresh) : 9999};--ph:${-Math.round(performance.now() % 3200)}ms"><i class="ward-field"></i>${shieldSvg('ward-badge')}${fresh ? shieldSvg('ward-drop') : ''}<span class="hm-sr">Blindada</span></span>`
+      : '';
+    const pickMark = smashing ? aimSvg() : warding ? shieldSvg('ward-ghost') : '';
+    const inner = `${cells}${ward}${pickMark}${boom}`;
+    const clock = wrecked ? ` style="--hit:${SMASH_HIT};--age:${powerAge(wrecked)}"` : '';
     const act = smashing ? 'smash' : warding ? 'ward-col' : '';
     if (opts.clickable || smashing || warding) {
-      return `<button type="button" class="${cls}" ${act ? `data-act="${act}"` : ''} data-col="${col}" aria-label="${columnLabel(board[col], col, can)}" ${can ? '' : 'disabled'}>${inner}</button>`;
+      return `<button type="button" class="${cls}" ${act ? `data-act="${act}"` : ''} data-col="${col}" aria-label="${columnLabel(board[col], col, can)}"${clock} ${can ? '' : 'disabled'}>${inner}</button>`;
     }
-    return `<div class="${cls}" role="group" aria-label="${columnLabel(board[col], col, false)}">${inner}</div>`;
+    return `<div class="${cls}" role="group" aria-label="${opts.veil ? `Columna ${col + 1}, oculta` : columnLabel(board[col], col, false)}"${clock}>${inner}</div>`;
   }).join('');
 
   const scores = board.map((column, col) => {
@@ -2903,9 +3058,19 @@ function renderMatch(): string {
   const stamp = impact ? null : settle;
   if (!impact) settle = null;
 
+  watchCoin(table);
+  trackPowers(table);
   const boards = skullFx
     ? (skullFx.phase === 'hold' ? { you: skullFx.afterYou, foe: skullFx.afterFoe } : { you: skullFx.you, foe: skullFx.foe })
     : impact ? { you: impact.you, foe: impact.foe } : { you: table.you, foe: table.foe };
+  if (!impact && !skullFx) {
+    for (const power of powers) {
+      if (power.kind !== 'smash') continue;
+      const held = cloneBoard(boards[power.side]);
+      held[power.col] = power.dice;
+      boards[power.side] = held;
+    }
+  }
   const scored = scoreBoards(table.rules, table.gold, boards.you, boards.foe);
   const youScore = scored.you;
   const foeScore = scored.foe;
@@ -2913,8 +3078,12 @@ function renderMatch(): string {
   const spinning = (rolling || table.rolling) && !impact;
   const acting = duoLocal || table.turn === 'you';
   const kit = kitOf(table);
-  const aiming = !impact && !skullFx && !table.over && acting && kit.aim === table.turn;
-  const canRoll = !folded && !impact && !skullFx && !table.over && acting && table.die === null && !table.offer && !rolling && !kit.aim;
+  const busy = powerBusy();
+  /** El tablero del rival se tapa cuando el ojo se cierra, no antes. */
+  const closing = livePower('veil', 'foe');
+  const hidden = kit.veilFoe > 0 && !(closing && powerAge(closing) < VEIL_SHUT);
+  const aiming = !busy && !impact && !skullFx && !table.over && acting && kit.aim === table.turn;
+  const canRoll = !folded && !impact && !skullFx && !table.over && acting && table.die === null && !table.offer && !rolling && !busy && !kit.aim;
   const canPlace = !impact && !skullFx && !table.over && acting && isPip(table.die) && !rolling && !kit.aim;
   const youLive = impact ? impact.actor === 'you' : !table.over && table.turn === 'you';
   const foeLive = impact ? impact.actor === 'foe' : !table.over && table.turn === 'foe';
@@ -2996,10 +3165,13 @@ function renderMatch(): string {
       ? `Calavera: se va el ${skullFx.face} de la columna ${skullFx.col + 1}`
       : `Se elimina el ${skullFx.face}`;
   } else if (impact) {
-    hint = impact.cleared
+    hint = impact.blocked
+      ? (impact.actor === 'you' ? 'Su escudo lo para' : 'Tu escudo lo para')
+      : impact.cleared
       ? `${impact.actor === 'you' ? 'Le rompes' : 'Te rompe'} ${impact.cleared === 1 ? 'un dado' : `${impact.cleared} dados`}`
       : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
-  } else if (table.offer && acting) hint = 'Elige un dado. El otro se descarta.';
+  } else if (busy) hint = performance.now() < coinUntil ? 'La moneda decide' : 'Columna rota';
+  else if (table.offer && acting) hint = 'Elige un dado. El otro se descarta.';
   else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
   else if (table.die === 'skull') hint = 'La calavera elige un dado';
   else if (aiming) hint = 'Toca la columna del rival';
@@ -3011,14 +3183,15 @@ function renderMatch(): string {
   const lane = (side: NuckSide, title: string, score: number, live: boolean): string => {
     const victim = impact?.cleared ? (impact.actor === 'you' ? 'foe' : 'you') : null;
     const shake = victim === side ? (impact && impact.cleared > 1 ? 'shake shake-hard' : 'shake') : '';
+    const shaking = jolt(side);
     const flash = shake
       ? `<div class="flash ${impact?.actor === 'you' ? 'gold' : 'red'}"></div>`
       : '';
     return `
-      <article class="lane ${side} ${live ? 'live' : ''} ${shake}">
+      <article class="lane ${side} ${live ? 'live' : ''} ${shake}${shaking.cls}"${shaking.style}>
         <header>
           <p class="who"><i class="who-face" aria-hidden="true">${laneFace(side)}</i><span>${escapeHtml(title)}</span></p>
-          <strong class="score ${headPop(side, stamp)}">${side === 'foe' && kit.veilFoe > 0 ? '···' : score}</strong>
+          <strong class="score ${headPop(side, stamp)}">${side === 'foe' && hidden ? '???' : score}</strong>
         </header>
         <div class="felt ${boardSkinClass(sideBoard(side))}">
           ${boardHtml(side, boards[side], {
@@ -3030,7 +3203,9 @@ function renderMatch(): string {
             die: canPlace && isPip(table.die) ? table.die : null,
             stamp,
             skin: sideDie(side) || false,
-            veil: side === 'foe' && kit.veilFoe > 0,
+            veil: side === 'foe' && hidden,
+            smash: livePower('smash', side),
+            warding: livePower('ward', side),
             guard: side === 'you' ? kit.guardYou : kit.guardFoe,
             smashCols: aiming && side === 'foe' ? [0, 1, 2].filter((col) => col !== kit.guardFoe && boards.foe[col].some((cell) => cell !== null)) : [],
             wardPick: armingWard && acting && side === (duoLocal ? table.turn : 'you'),
@@ -3038,7 +3213,7 @@ function renderMatch(): string {
           })}
           ${flash}
           ${tauntPop(side)}
-          ${(side === 'you' ? kit.veilYou : kit.veilFoe) > 0 ? `<p class="veil-flag">Oculto ${side === 'you' ? kit.veilYou : kit.veilFoe}</p>` : ''}
+          ${veilHtml(side, side === 'you' ? kit.veilYou : kit.veilFoe, side === 'foe' && hidden)}
           ${side === 'you' ? pokeTray() : ''}
         </div>
       </article>
@@ -3095,7 +3270,7 @@ function renderMatch(): string {
   const seconds = shotUntil > performance.now() ? Math.ceil((shotUntil - performance.now()) / 1000) : 0;
 
   return `
-    <div class="stage${acting && !table.over ? ' mine' : ''}" style="--age:${age};--hit:${impact?.cleared && !reduceMotion.matches ? BLAST_MS : 0}">
+    <div class="stage${acting && !table.over ? ' mine' : ''}" style="--age:${age};--hit:${(impact?.cleared || impact?.blocked) && !reduceMotion.matches ? BLAST_MS : 0}">
       <header class="topbar">
         <button type="button" class="ghost tiny" data-act="leave">Salir</button>
         <div class="top-status">
@@ -3139,6 +3314,26 @@ function abilityRail(table: NuckTable, side: NuckSide, canUse: boolean): string 
   return `<div class="ability-rail">${token('veil', 'Ocultar', canUse && (mine ? kit.hideYou : kit.hideFoe), eye, ' hide')}${token('ward-arm', 'Blindar', canUse && (mine ? kit.wardYou : kit.wardFoe), shield, armingWard ? ' ward on' : ' ward')}${coin}</div>`;
 }
 
+/** El ojo al usarlo, la niebla mientras dura y las tiradas que quedan. */
+function veilHtml(side: NuckSide, left: number, hidden: boolean): string {
+  const cast = livePower('veil', side);
+  const gone = livePower('unveil', side);
+  const phase = Math.round(performance.now() % 24000);
+  const eye = (on: boolean): string => `<svg class="${on ? 'on' : ''}" viewBox="0 0 24 16"><path d="M1 8c4-5 7.5-7 11-7s7 2 11 7c-4 5-7.5 7-11 7S5 13 1 8z"/><circle cx="12" cy="8" r="3.6"/></svg>`;
+  return `${hidden ? fogHtml(false, phase) : gone && side === 'foe' ? fogHtml(true, phase) : ''}
+    ${left > 0 && side === 'you' ? `<div class="cloak" style="--ph:${-phase}ms" aria-hidden="true"></div>` : ''}
+    ${left > 0 ? `<p class="veil-flag" role="img" aria-label="Oculto durante ${left} ${left === 1 ? 'tirada' : 'tiradas'}">${[1, 2, 3].map((n) => eye(n <= left)).join('')}</p>` : ''}
+    ${cast ? `<div class="pw-cast" style="--pa:${powerAge(cast)}" aria-hidden="true"><i></i>${bigEyeSvg()}</div>` : ''}`;
+}
+
+/** El tablero tiembla al caer el escudo o al reventar la columna: clase y retardo. */
+function jolt(side: NuckSide): { cls: string; style: string } {
+  const smash = livePower('smash', side);
+  const hit = smash ?? livePower('ward', side);
+  if (!hit) return { cls: '', style: '' };
+  return { cls: smash ? ' jolt jolt-hard' : ' jolt', style: ` style="--jolt:${(smash ? SMASH_HIT : WARD_SLAM) - powerAge(hit)}ms"` };
+}
+
 function watchCoin(table: NuckTable): void {
   const flip = kitOf(table).flip;
   const key = flip ? `${table.rng}:${flip.side}:${flip.call}:${flip.face}` : '';
@@ -3148,15 +3343,17 @@ function watchCoin(table: NuckTable): void {
     coinUntil = 0;
     return;
   }
-  const ms = reduceMotion.matches ? 280 : 1500;
+  const calm = reduceMotion.matches;
+  const ms = calm ? 1400 : COIN_MS;
   coinUntil = performance.now() + ms;
+  if (!calm) fxCoinToss(COIN_LAND / 1000);
+  fxCoinEnd(flip.face === flip.call, calm ? 0 : COIN_LAND / 1000 + 0.05);
   timers.push(window.setTimeout(() => {
     if (screen === 'npc' || screen === 'play') render();
   }, ms + 30));
 }
 
 function coinLayer(table: NuckTable): string {
-  watchCoin(table);
   const flip = kitOf(table).flip;
   const spinning = !!flip && performance.now() < coinUntil;
   if (coinAsk && !flip) {
@@ -3164,23 +3361,26 @@ function coinLayer(table: NuckTable): string {
       <p>¿Cara o cruz?</p>
       <small>Si aciertas, eliges la columna del rival. Si fallas, se rompe una tuya al azar.</small>
       <div class="coin-calls">
-        <button type="button" data-act="coin-call" data-call="cara">Cara</button>
-        <button type="button" data-act="coin-call" data-call="cruz">Cruz</button>
+        <button type="button" data-act="coin-call" data-call="cara"><i class="pw-face heads">${dollSvg(player.avatar)}</i>Cara</button>
+        <button type="button" data-act="coin-call" data-call="cruz"><i class="pw-face tails">${homeIcon('home')}</i>Cruz</button>
       </div>
       <button type="button" class="ghost" data-act="coin-cancel">Ahora no</button>
     </div>`;
   }
   if (!flip || !spinning) return '';
-  const age = Math.max(0, (reduceMotion.matches ? 280 : 1500) - (coinUntil - performance.now()));
+  const calm = reduceMotion.matches;
+  const age = calm ? COIN_LAND + 400 : Math.max(0, Math.round(COIN_MS - (coinUntil - performance.now())));
   const ok = flip.face === flip.call;
-  return `<div class="coin-overlay" role="dialog" aria-label="Moneda">
-    <div class="coin-scene" style="--coin-age:${Math.round(age)}">
-      <div class="coin-spin land-${flip.face}">
-        <b class="side heads">Cara</b>
-        <b class="side tails">Cruz</b>
-      </div>
-    </div>
-    <p>${ok ? `Sale ${flip.face}. ¡Aciertas!` : `Sale ${flip.face}. Fallas.`}</p>
+  const mine = flip.side === 'you';
+  const spared = /\bno (hay|tienes?)\b/.test(table.line);
+  const told = spared
+    ? `${ok ? (mine ? 'Aciertas' : 'Acierta') : (mine ? 'Fallas' : 'Falla')}, pero no hay nada que romper`
+    : ok ? (mine ? 'Aciertas: rompe una columna' : 'Acierta: va a por ti') : (mine ? 'Fallas: pierdes una columna' : 'Falla: pierde una columna');
+  return `<div class="coin-overlay toss ${ok === mine ? 'good' : 'bad'}" style="--pa:${age}" role="dialog" aria-label="Moneda">
+    <i class="pw-rays" aria-hidden="true"></i>
+    <small>${mine ? 'Has pedido' : 'El rival pide'} ${flip.call}</small>
+    ${coinHtml(flip.face, dollSvg(mine || duoLocal ? player.avatar : mode === 'npc' ? 'noche' : rivalDoll()), age)}
+    <p class="pw-result"><span>${flip.face === 'cara' ? '¡Cara!' : '¡Cruz!'}</span><small>${told}</small></p>
   </div>`;
 }
 
