@@ -7,6 +7,8 @@ export interface ShopItem {
   blurb: string;
   price: number;
   currency: 'coins' | 'gems' | 'pass';
+  /** Nivel del pase en el que sale. Sin nivel, viene al comprarlo. */
+  level?: number;
 }
 
 export const BOARDS: ShopItem[] = [
@@ -48,7 +50,6 @@ export const LEGACY_BOARDS: ShopItem[] = [
   { id: 'chicle', name: 'Chicle', blurb: 'Rosa de sticker', price: 0, currency: 'coins' },
   { id: 'neon', name: 'Neón', blurb: 'Cian y magenta', price: 0, currency: 'gems' },
   { id: 'marmol', name: 'Mármol', blurb: 'Blanco de salón', price: 0, currency: 'gems' },
-  { id: 'lava', name: 'Lava', blurb: 'Rojo de feria', price: 0, currency: 'gems' },
 ];
 
 export const LEGACY_DICE: ShopItem[] = [
@@ -62,8 +63,19 @@ export const LEGACY_DICE: ShopItem[] = [
   { id: 'rubi', name: 'Rubí', blurb: 'Rojo oscuro', price: 0, currency: 'gems' },
 ];
 
+export const PASS_WORLDS: (ShopItem & { level: number })[] = [
+  { id: 'lava', name: 'Lava', blurb: 'Un volcán en erupción', price: 0, currency: 'pass', level: 5 },
+  { id: 'selva', name: 'Selva', blurb: 'Un tótem entre lianas', price: 0, currency: 'pass', level: 15 },
+  { id: 'hielo', name: 'Hielo', blurb: 'Una cueva helada con muñecos de nieve', price: 0, currency: 'pass', level: 24 },
+  { id: 'pirata', name: 'Pirata', blurb: 'La cubierta de un barco', price: 0, currency: 'pass', level: 34 },
+  { id: 'embrujado', name: 'Embrujado', blurb: 'Un cementerio con calabazas', price: 0, currency: 'pass', level: 44 },
+  { id: 'cristal', name: 'Cristal', blurb: 'Una mina de gemas gigantes', price: 0, currency: 'pass', level: 54 },
+  { id: 'espacio', name: 'Espacio', blurb: 'Un paseo entre planetas', price: 0, currency: 'pass', level: 65 },
+];
+
 export const PASS_BOARDS: ShopItem[] = [
   { id: 'confeti', name: 'Confeti', blurb: 'Una fiesta con globos', price: 0, currency: 'pass' },
+  ...PASS_WORLDS,
 ];
 
 export const PASS_DICE: ShopItem[] = [
@@ -86,9 +98,13 @@ export interface PassTier {
   coins?: number;
   gems?: number;
   doll?: string;
+  board?: string;
 }
 
 export const PASS_MAX = 70;
+
+/** Lo que se cobra por un mundo que ya tenías de antes. */
+export const REPEAT_COINS = 60;
 
 function passTiers(): PassTier[] {
   const dollAt = new Map<number, { id: string; name: string }>([
@@ -103,7 +119,10 @@ function passTiers(): PassTier[] {
       ? { id: `free-${level}`, level, premium: false, gems: 1, label: '1 gema' }
       : { id: `free-${level}`, level, premium: false, coins, label: `${coins} monedas` });
     const doll = dollAt.get(level);
-    if (doll) {
+    const world = PASS_WORLDS.find((item) => item.level === level);
+    if (world) {
+      tiers.push({ id: `world-${level}`, level, premium: true, board: world.id, label: world.name });
+    } else if (doll) {
       tiers.push({ id: `plus-${level}`, level, premium: true, doll: doll.id, label: doll.name });
     } else if (gem) {
       tiers.push({ id: `plus-${level}`, level, premium: true, gems: 1, label: '1 gema' });
@@ -341,11 +360,11 @@ export function buyPass(locker: Locker): { locker: Locker; note: string } {
   if (locker.gems < PASS_PRICE) return { locker, note: `Te faltan ${PASS_PRICE - locker.gems} gemas.` };
   const boards = [...locker.boards];
   const dice = [...locker.dice];
-  for (const item of PASS_BOARDS) if (!boards.includes(item.id)) boards.push(item.id);
+  for (const item of PASS_BOARDS) if (!item.level && !boards.includes(item.id)) boards.push(item.id);
   for (const item of PASS_DICE) if (!dice.includes(item.id)) dice.push(item.id);
   const next: Locker = { ...locker, gems: locker.gems - PASS_PRICE, pass: true, boards, dice };
   saveLocker(next);
-  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos. Los muñecos y las mascotas salen al subir de nivel.' };
+  return { locker: next, note: 'Pase desbloqueado. Confeti, Fiesta y Campeón ya son tuyos. Los mundos, muñecos y mascotas salen al subir de nivel.' };
 }
 
 export function passLevel(locker: Locker): number {
@@ -363,17 +382,21 @@ export function claimTier(locker: Locker, id: string): { locker: Locker; note: s
   if (locker.passClaimed.includes(id)) return { locker, note: 'Ese premio ya está recogido.' };
   if (locker.seasonGames < tier.level) return { locker, note: `Llegas en el nivel ${tier.level}.` };
   if (tier.premium && !locker.pass) return { locker, note: 'Ese premio es del pase.' };
-  if (!tier.coins && !tier.gems && !tier.doll) return { locker, note: 'Ese premio no está.' };
+  if (!tier.coins && !tier.gems && !tier.doll && !tier.board) return { locker, note: 'Ese premio no está.' };
   const dolls = tier.doll && !locker.dolls.includes(tier.doll) ? [...locker.dolls, tier.doll] : locker.dolls;
+  const repeat = tier.board !== undefined && locker.boards.includes(tier.board);
   const next: Locker = {
     ...locker,
-    coins: locker.coins + (tier.coins ?? 0),
+    boards: tier.board && !repeat ? [...locker.boards, tier.board] : locker.boards,
+    coins: locker.coins + (repeat ? REPEAT_COINS : tier.coins ?? 0),
     gems: locker.gems + (tier.gems ?? 0),
     dolls,
     passClaimed: [...locker.passClaimed, id],
   };
   saveLocker(next);
-  const note = tier.doll ? `Ya tienes a ${tier.label}. Puedes ponerlo en el perfil.` : `Premio recogido: ${tier.label}.`;
+  const note = tier.board
+    ? repeat ? `Ya tenías ${tier.label}. Te llevas ${REPEAT_COINS} monedas.` : `${tier.label} es tuyo. Tócalo en Mundos del pase para ponerlo.`
+    : tier.doll ? `Ya tienes a ${tier.label}. Puedes ponerlo en el perfil.` : `Premio recogido: ${tier.label}.`;
   return { locker: next, note };
 }
 
@@ -381,7 +404,7 @@ export function passReady(locker: Locker): boolean {
   return TIERS.some((tier) => {
     if (locker.passClaimed.includes(tier.id)) return false;
     if (locker.seasonGames < tier.level) return false;
-    if (!tier.coins && !tier.gems && !tier.doll) return false;
+    if (!tier.coins && !tier.gems && !tier.doll && !tier.board) return false;
     if (tier.premium && !locker.pass) return false;
     return true;
   });

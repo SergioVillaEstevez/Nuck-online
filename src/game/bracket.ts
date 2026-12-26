@@ -31,7 +31,10 @@ export interface BracketView {
   line: string;
   left: MatchView[][];
   right: MatchView[][];
-  finalName: string;
+  final: MatchView;
+  /** Tu cruce de ahora, o el que perdiste. Vacío si ya eres campeón. */
+  rival: string;
+  roundName: string;
   champ: boolean;
   action: 'play' | 'reset';
   actionLabel: string;
@@ -173,15 +176,16 @@ export function viewBracket(card: BracketCard, playerName: string, cupRound: num
   const names = namesOf(card, playerName);
   const at = Math.min(Math.max(cupRound, 0), CUP_ROUNDS.length - 1);
   const roundName = CUP_ROUNDS[card.fell !== null ? Math.min(card.fell, 3) : at]!.name;
-  let line = `Estás en ${roundName}. Juegas tu cruce y el resto del cuadro se cierra.`;
+  const where = roundName === 'Final' ? 'la final' : roundName;
+  let line = `Estás en ${where}. Juegas tu cruce y el resto del cuadro se cierra.`;
   let action: 'play' | 'reset' = 'play';
-  let actionLabel = `Jugar ${roundName.toLowerCase()}`;
+  let actionLabel = `Jugar ${where.toLowerCase()}`;
   if (card.champ) {
     line = 'Campeón del cuadro. Tu nombre queda en la final.';
     action = 'reset';
     actionLabel = 'Nuevo torneo';
   } else if (card.fell !== null) {
-    line = `Caíste en ${roundName}. El cuadro se queda así hasta que empieces otro.`;
+    line = `Caíste en ${where}. El cuadro se queda así hasta que empieces otro.`;
     action = 'reset';
     actionLabel = 'Otro cuadro';
   }
@@ -197,7 +201,9 @@ export function viewBracket(card: BracketCard, playerName: string, cupRound: num
       column(names, card, 1, [2, 3], cupRound),
       column(names, card, 0, [4, 5, 6, 7], cupRound),
     ],
-    finalName: card.champ ? names[0]! : '',
+    final: matchView(names, card, 3, 0, cupRound),
+    rival: card.champ ? '' : participants(names, card, Math.min(card.fell ?? at, 3), 0, cupRound)[1] || '',
+    roundName,
     champ: card.champ,
     action,
     actionLabel,

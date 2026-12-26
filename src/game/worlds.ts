@@ -94,8 +94,44 @@ const WORLDS: Record<string, World> = {
   lava: {
     tile: [120, 90, `${box(0, 0, 120, 90, '#3a1f2b')}<g fill="#4d2a37" stroke="#241019" stroke-width="3"><path d="M4 8l40-6 14 26-24 18L2 34zM66 6l46 4 6 30-34 8-22-18zM10 54l34-6 20 22-18 18H8zM76 56l38-6 4 32-40 6-10-16z"/></g>${line('M60 0l2 28-26 20 32 22-8 20M62 28l24 20 34-2M0 46l36 2', '#ff5a1a', 5)}${line('M60 0l2 28-26 20 32 22-8 20M62 28l24 20 34-2M0 46l36 2', GOLD, 2)}`],
     top: [80, `${ink('<path d="M-4-4h88v14c-6 10-12 2-16 0-6 26-16 20-20 4-6-6-10 8-16 4-6 14-16 8-18-4-6-4-10 6-18-2z" fill="#ff7a1a"/>', 3)}${line('M0 4h80', '#ffe27a', 4)}`], hangs: true,
-    side: TORCH, lit: true,
+    side: `${ink(`<path d="M1 58 10 30h10l9 28z" fill="#a8566a"/><path d="M10 30h10l2 7-3 3-2 9-4-7-2 4-3-9z" fill="#ff7a1a"/><path d="M15 27C8 22 13 18 10 12c5 1 6 4 6 6 2-4 1-8-1-12 7 4 11 15 3 21z" fill="#ff5a1a"/>`)}<path d="M15 26c-3-4 1-6 0-10 4 4 3 8 0 10z" fill="#ffe27a"/><circle cx="6" cy="20" r="2" fill="#ff9a2a"/><circle cx="25" cy="13" r="2.5" fill="#ff9a2a"/>`, lit: true,
     column: ['#5c1420', '#2a0810'], trim: '#ff8a3a', edge: '#1d0c14',
+  },
+  selva: {
+    tile: [72, 60, `${box(0, 0, 72, 60, '#1d6b3a')}<g fill="#2b8a4a" stroke="#134a28" stroke-width="2"><path d="M4 30C6 10 20 4 34 4c0 16-12 26-30 26zM68 34C66 16 54 8 42 8c0 16 10 26 26 26zM36 62C20 58 16 44 18 34c14 2 20 14 18 28zM40 60c0-14 8-22 24-22-1 14-10 22-24 22z"/></g>${line('M8 27Q18 14 30 8M64 31Q56 18 46 12M34 57Q28 46 21 38M44 57Q50 46 60 41', '#7ed65a', 2)}`],
+    top: [84, `${ink('<path d="M-4-4h92v10c-6 7-12 3-14 0-3 12-12 10-14 1-4 8-12 6-13-1-4 13-14 12-16 0-4 8-11 6-13 0-4 10-13 9-15-1-3 3-5 3-7 1z" fill="#4fb84a"/>', 3)}${line('M24 8v14M66 7v12', '#2b8a4a', 3)}<circle cx="24" cy="21" r="3.5" fill="#ff5c96"/><circle cx="66" cy="19" r="3.5" fill="${GOLD}"/>${line('M2 2h78', '#b6f07a', 3)}`], hangs: true,
+    side: `${ink(`<path d="M15 2 27 10H3z" fill="#4fb84a"/>${box(5, 10, 20, 24, '#b9743a', 3)}${box(5, 34, 20, 24, '#d9944a', 3)}<path d="M8 27h14v4H8zM8 50h14v4H8z" fill="#fff6e8"/><path d="M12 22h6l-3 5zM12 45h6l-3 5z" fill="#ff5a3c"/>`, 2)}${box(8, 15, 5, 5, '#fff6e8')}${box(17, 15, 5, 5, '#fff6e8')}${box(8, 38, 5, 5, '#fff6e8')}${box(17, 38, 5, 5, '#fff6e8')}${box(10, 16, 2, 3, INK)}${box(18, 16, 2, 3, INK)}${box(10, 39, 2, 3, INK)}${box(18, 39, 2, 3, INK)}`,
+    column: ['#7a4a24', '#3f220e'], trim: '#b6e04a', edge: '#0d3a1e',
+  },
+  hielo: {
+    tile: [88, 44, `${blocks(['#c8ecff', '#b2dffa', '#a3d3f3', '#d8f3ff'], '#6fa9d6')}${line('M70 6l6 8M34 30l-5 8M52 36h8', '#fff', 2.5)}`],
+    top: [80, `${ink('<path d="M-4-4h88v9H76l-5 19-6-17h-7l-5 12-5-13h-7l-6 19-6-18h-8l-5 11-5-12H-4z" fill="#eefaff"/>', 3)}${line('M2 1h74M71 8v7M35 8v7', '#8fd0f5', 2.5)}`], hangs: true,
+    side: `${ink(`<circle cx="15" cy="46" r="12" fill="#fff"/><circle cx="15" cy="27" r="9" fill="#fff"/>${box(8, 6, 14, 12, '#2b2440', 2)}${box(4, 16, 22, 4, '#2b2440', 2)}<path d="M15 27l9 2-9 2z" fill="#ff8a1e"/>`)}<path d="M6 34q9 5 18 0v5q-9 5-18 0z" fill="#ff4d6d"/><circle cx="12" cy="25" r="1.5" fill="${INK}"/><circle cx="18" cy="25" r="1.5" fill="${INK}"/><circle cx="15" cy="47" r="1.8" fill="${INK}"/>`,
+    column: ['#2d7fc4', '#123f78'], trim: '#ffffff', edge: '#3f78a8',
+  },
+  pirata: {
+    tile: [96, 48, `${box(0, 0, 96, 48, '#9a5f34')}${box(0, 16, 96, 16, '#8a5229')}${line('M0 0h96M0 16h96M0 32h96M30 0v16M74 16v16M18 32v16M66 32v16', '#4f2b14', 3)}${line('M40 8h22M8 24h30M34 40h18', '#b87a48', 2)}<g fill="#3a1f0e"><circle cx="35" cy="8" r="2"/><circle cx="25" cy="8" r="2"/><circle cx="69" cy="24" r="2"/><circle cx="79" cy="24" r="2"/><circle cx="61" cy="40" r="2"/><circle cx="71" cy="40" r="2"/></g>`],
+    top: [48, `${ink(`${box(-4, 19, 56, 12, '#6b3a1c')}<path d="M8 20c0-4 4-4 4-8h8c0 4 4 4 4 8zM32 20c0-4 4-4 4-8h8c0 4 4 4 4 8z" fill="#c98a4a"/>${box(-4, 5, 56, 7, '#c98a4a')}`)}${line('M0 8h48', '#ffd9a0', 2)}`],
+    side: `${ink(`<path d="M5 3h3v55H5z" fill="#c98a4a"/><path d="M8 5h20l-4 9 4 10H8z" fill="#1d1a2c"/>`)}<g fill="#fff6e8"><path d="M16 8a5 5 0 0 1 3 9v3h-6v-3a5 5 0 0 1 3-9z"/></g><circle cx="14" cy="14" r="1.6" fill="${INK}"/><circle cx="18" cy="14" r="1.6" fill="${INK}"/>${ink(`${box(11, 42, 18, 16, '#8a4f28', 3)}<path d="M11 42c0-8 18-8 18 0z" fill="#b9743a"/>${box(18, 44, 5, 6, GOLD)}`, 2)}`,
+    column: ['#1f5e86', '#0b2c46'], trim: GOLD, edge: '#3a1f0e',
+  },
+  embrujado: {
+    tile: [110, 90, `${box(0, 0, 110, 90, '#2a1a4a')}<circle cx="84" cy="22" r="14" fill="#5b3f8a"/><g fill="#150b28"><path d="M14 22c6-2 8-6 10-2 1-2 3-2 4 0 2-4 4 0 10 2-3 1-4 4-5 6-2-2-4-1-7 3-3-4-5-5-7-3-1-2-2-5-5-6zM62 58c5-2 7-5 9-2 1-1 2-1 3 0 2-3 4 0 9 2-3 1-3 3-4 5-2-2-4-1-6 2-3-3-5-4-7-2-1-2-1-4-4-5z"/></g>${line('M8 90V66l-7-9M8 72l9-10M48 90V74l-6-7M48 80l7-7', '#4a3178', 4)}<circle cx="48" cy="12" r="1.5" fill="#c9b0ff"/><circle cx="100" cy="50" r="1.5" fill="#c9b0ff"/><circle cx="28" cy="50" r="1.5" fill="#c9b0ff"/>`],
+    top: [24, `${ink(`${box(-4, 19, 32, 5, '#4a4660')}<path d="M9 30V12L12 3l3 9v18z" fill="#6d688a"/>`, 2.5)}`],
+    side: `${ink('<path d="M13 40h4v18h-4z" fill="#6b3a1c"/><path d="M15 12c1-5 4-6 6-6" fill="none"/><path d="M15 13c14-6 17 27 0 27S1 7 15 13z" fill="#ff8a1e"/>')}<path d="M6 23l5-3 1 5zM24 23l-5-3-1 5zM6 29l4 2 2-2 3 2 3-2 2 2 4-2c-3 8-15 8-18 0z" fill="#ffe98a"/>`, lit: true,
+    column: ['#3d2468', '#170b2e'], trim: '#ff9a3d', edge: '#0d0619',
+  },
+  cristal: {
+    tile: [100, 80, `${box(0, 0, 100, 80, '#3a2a5c')}<g fill="#4a3872" stroke="#241840" stroke-width="3"><path d="M2 10l34-8 14 20-20 18L4 32zM58 4l38 6 2 28-26 6-16-18zM8 48l28-4 14 18-10 16H6zM62 54l32-4 4 26H58z"/></g><path d="M50 26l6 9-6 13-6-13z" fill="#39e0ff"/><path d="M50 26v22l-6-13z" fill="#a8f4ff"/><path d="M96 62l5 7-5 10-5-10z" fill="#ff5cc8"/><path d="M4 62l5 7-5 10-5-10z" fill="#ff5cc8"/>`],
+    top: [80, `${ink('<path d="M-4-4h26l-6 20-9 6-7-12z" fill="#39c8ff"/><path d="M18-4h22l-4 26-8 3-7-14z" fill="#ff5cc8"/><path d="M38-4h22l-6 17-7 5-6-9z" fill="#9b7bff"/><path d="M56-4h28v12l-9 15-9-5z" fill="#6fe0a8"/>', 3)}${line('M7 0l1 15M28 0l1 17M48 0l-1 11M70 0l3 15', '#fff', 2.5, 'stroke-opacity=".7"')}`], hangs: true,
+    side: `${ink('<path d="M3 58 1 38l5-7 6 8v19z" fill="#ff5cc8"/><path d="M29 58l-1-16-5-7-5 6v17z" fill="#6fe0a8"/><path d="M8 58V18l7-14 7 14v40z" fill="#39c8ff"/>')}${line('M12 20v32M5 40v12M24 43v10', '#fff', 2.5, 'stroke-opacity=".75"')}`, lit: true,
+    column: ['#1c5f8c', '#0a2440'], trim: '#8ff2ff', edge: '#1a1030',
+  },
+  espacio: {
+    tile: [130, 100, `${box(0, 0, 130, 100, '#10123a')}<ellipse cx="30" cy="80" rx="46" ry="20" fill="#2a1f6e"/><g fill="#fff"><circle cx="14" cy="18" r="1.5"/><circle cx="60" cy="10" r="2"/><circle cx="118" cy="14" r="1.5"/><circle cx="70" cy="58" r="1.5"/><circle cx="8" cy="54" r="1.5"/><circle cx="122" cy="84" r="2"/><circle cx="52" cy="92" r="1.5"/></g><circle cx="94" cy="36" r="13" fill="#ff9a3d"/><path d="M83 30q10 5 22 0M82 39q12 5 24 0" stroke="#c9541c" stroke-width="3" fill="none"/><ellipse cx="94" cy="36" rx="23" ry="5" fill="none" stroke="#ffe0a8" stroke-width="3" transform="rotate(-18 94 36)"/><circle cx="32" cy="38" r="9" fill="#39c8ff"/><path d="M25 35h7l3 5-5 4z" fill="#6fe08f"/><circle cx="96" cy="82" r="6" fill="#ff5c96"/>`],
+    top: [70, `${ink('<path d="M-4 32V16q14-8 28-3t26-3 24 6v16z" fill="#c9cede"/>', 3)}<g fill="#949bb4"><ellipse cx="14" cy="19" rx="6" ry="2.5"/><ellipse cx="42" cy="18" rx="7" ry="2.8"/><ellipse cx="60" cy="22" rx="4" ry="2"/></g>`],
+    side: `${ink(`${box(4, 26, 22, 19, '#8b93ad', 4)}${box(8, 27, 14, 20, '#f4f6ff', 4)}<path d="M8 45h6v12H7zM16 45h6l1 12h-7z" fill="#f4f6ff"/><circle cx="15" cy="15" r="13" fill="#f4f6ff"/><path d="M6 14c0-9 18-9 18 0s-18 9-18 0z" fill="#2a3f8a"/>`)}${line('M10 11q2-3 6-3', '#8fd8ff', 2.5)}${box(11, 33, 3, 3, '#ff4d6d')}${box(16, 33, 3, 3, GOLD)}`,
+    column: ['#4a2fae', '#1b1050'], trim: '#ffb35c', edge: '#070820',
   },
   oceano: {
     tile: [60, 40, `${box(0, 0, 60, 40, '#1467b8')}${line('M0 12q15-12 30 0t30 0M0 32q15-12 30 0t30 0', '#2f8fe0', 4)}<g fill="none" stroke="#a9defc" stroke-width="2"><circle cx="16" cy="22" r="3"/><circle cx="44" cy="4" r="2"/></g>`],
@@ -189,6 +225,13 @@ const RULES = `
 .sh-sheet .felt.sh-mat${NEON}::before,.sh-sheet .felt.sh-mat.board-neon::before{inset:10px}
 .sh-sheet .felt.sh-mat[class*="board-"]::after{bottom:8px;height:60px;background-size:30px 60px}
 .sh-sheet .sh-mat > span{width:62px;padding:5px;border-radius:12px}
+
+.sh-prize .felt.sh-mat{display:flex;justify-content:center;gap:2px;width:66px;height:50px;padding:14px 5px 5px;border-width:2px}
+.sh-prize .felt.sh-mat[class*="board-"]{background-size:calc(var(--wall-w)*.45) calc(var(--wall-h)*.45)}
+.sh-prize .felt.sh-mat[class*="board-"]::before{height:13px;background-size:calc(var(--top-w)*.5) 13px}
+.sh-prize .felt.sh-mat[class*="board-"]::after{content:none}
+.sh-prize .sh-mat > span{width:14px;padding:2px;border-radius:4px;gap:2px;align-content:start}
+.sh-prize .sh-mat i:not(.on):not(.pips i){border-radius:3px;background:#0007}
 
 .stage .well::before{border-color:#ff3d8b;background:radial-gradient(ellipse at 50% 30%,#4a2468,#160b26);box-shadow:0 5px 0 #07030f,0 0 18px #ff3d8b80}
 .stage.mine .well::before{border-color:#39c8ff;box-shadow:0 5px 0 #07030f,0 0 18px #39c8ff80}

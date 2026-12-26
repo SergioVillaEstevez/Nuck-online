@@ -13,12 +13,12 @@ import { fxBreak, fxCount, fxDrop, fxFull, playCasinoDice, pokeAudio, soundOn, s
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   ALL_BOARDS, ALL_DICE,
-  BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
+  BOARDS, DICE, GEM_RATE, LEGACY_BOARDS, LEGACY_DICE, PASS_BOARDS, PASS_WORLDS, PASS_DICE, PASS_MAX, PASS_PRICE, PREMIUM_BOARDS, PREMIUM_DICE, TIERS,
   advancePass, boardSkinClass, buy, buyEmote, buyGems, buyPass, claimTier, dieSkinClass, dollOwned, grantCoins, grantGems, loadLocker, ownedSkin, passLevel, passReady, payout, saveLocker, spendCoins,
   type Locker, type ShopItem,
 } from './game/shop';
 import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
-import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
+import { DOLLS, PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
   CUP_ROUNDS, addFriend, adoptCard, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Gate,
@@ -29,7 +29,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { clearFx, fxCombo, fxComet, fxCurse, fxParty, fxShatter, fxThump, fxWord, type Spot } from './game/fx';
 import { paintBoards } from './game/worlds';
-import { friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg } from './game/scene';
+import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -2028,12 +2028,20 @@ function itemCard(kind: 'board' | 'die', item: ShopItem): string {
   const { worn, owned } = itemState(kind, item.id);
   const art = kind === 'board' ? matHtml(item.id, locker.die) : `<span class="sh-spot" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</span>`;
   return `<button type="button" class="sh-card k-${kind}${worn ? ' on' : ''}" data-act="shop-look" data-kind="${kind}" data-id="${item.id}">
-      ${art}<strong>${item.name}</strong>${shopTag(item.currency, item.price, worn, owned)}
+      ${art}<strong>${item.name}</strong>${item.level && !owned ? `<span class="sh-tag mine">Nivel ${item.level}</span>` : shopTag(item.currency, item.price, worn, owned)}
     </button>`;
 }
 
 const boardCard = (item: ShopItem): string => itemCard('board', item);
 const dieCard = (item: ShopItem): string => itemCard('die', item);
+
+/** Un mundo del pase: cuánto falta, o si ya se puede recoger. */
+function worldAction(level: number): string {
+  const left = level - passLevel(locker);
+  if (left <= 0 && locker.pass) return `<button type="button" class="pg-gold" data-act="pass-claim" data-id="world-${level}">Recoger</button>`;
+  const how = left > 0 ? `Vas por el nivel ${passLevel(locker)}. Subes uno con cada partida.` : 'Ya tienes el nivel. Solo te falta el pase.';
+  return `<button type="button" class="pg-gold" disabled>${left > 0 ? `Nivel ${level} del pase` : 'Necesitas el pase'}</button><p class="sh-how">${how}</p>`;
+}
 
 /** Ficha del artículo: se ve puesto en la mesa antes de comprarlo. */
 function shopLookHtml(): string {
@@ -2048,7 +2056,7 @@ function shopLookHtml(): string {
         ${matHtml(kind === 'board' ? id : locker.board, kind === 'die' ? id : locker.die)}
         <h2 id="look-title">${item.name}</h2>
         <p>${item.blurb}. Así se ve con ${kind === 'board' ? 'tus dados' : 'tu tablero'}.</p>
-        ${shopAction(item.currency, item.price, worn, owned, `data-act="shop-pick" data-kind="${kind}" data-id="${id}"`)}
+        ${item.level && !owned ? worldAction(item.level) : shopAction(item.currency, item.price, worn, owned, `data-act="shop-pick" data-kind="${kind}" data-id="${id}"`)}
         <button type="button" class="pg-plain" data-act="shop-look-close">Volver</button>
       </article>
     </div>`;
@@ -2121,10 +2129,10 @@ function prizeHtml(tier: (typeof TIERS)[number]): string {
   const claimed = locker.passClaimed.includes(tier.id);
   const shut = tier.premium && !locker.pass;
   const ready = !claimed && !shut && locker.seasonGames >= tier.level;
-  const art = tier.doll ? dollSvg(tier.doll) : tier.gems ? gemMark() : `<span class="sh-pile">${coinMark().repeat(3)}</span>`;
-  const label = tier.doll ? escapeHtml(tier.label) : String(tier.gems || tier.coins || '');
+  const art = tier.board ? `<span class="felt sh-mat ${boardSkinClass(tier.board)}" aria-hidden="true">${'<span><i></i><i></i></span>'.repeat(3)}</span>` : tier.doll ? dollSvg(tier.doll) : tier.gems ? gemMark() : `<span class="sh-pile">${coinMark().repeat(3)}</span>`;
+  const label = tier.doll || tier.board ? escapeHtml(tier.label) : String(tier.gems || tier.coins || '');
   const state = claimed ? 'Recogido' : shut ? 'Con el pase' : ready ? 'Recoger' : `Nivel ${tier.level}`;
-  const cls = `sh-prize${tier.premium ? ' plus' : ''}${claimed ? ' done' : ''}${ready ? ' ready' : ''}${shut ? ' shut' : ''}${tier.doll ? ' doll-prize' : ''}`;
+  const cls = `sh-prize${tier.premium ? ' plus' : ''}${claimed ? ' done' : ''}${ready ? ' ready' : ''}${shut ? ' shut' : ''}${tier.doll ? ' doll-prize' : ''}${tier.board ? ' world-prize' : ''}`;
   return `<button type="button" class="${cls}" data-act="pass-claim" data-id="${tier.id}" aria-label="${escapeAttr(tier.label)}, ${tier.premium ? 'del pase' : 'gratis'}. ${state}"${ready ? '' : ' disabled'}>
       ${art}<b>${label}</b><small>${ready ? 'Recoger' : claimed ? '✓' : shut ? '<svg class="sh-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/></svg>' : ''}</small>
     </button>`;
@@ -2148,13 +2156,14 @@ function passBody(): string {
       <article class="pg-card sh-pass">
         <div><strong>Pase Fiesta</strong><b>Nivel ${at}<small> de ${PASS_MAX}</small></b></div>
         <span class="pg-meter" role="img" aria-label="Nivel ${at} de ${PASS_MAX}"><i style="width:${(at / PASS_MAX) * 100}%"></i></span>
-        <p>Subes un nivel con cada partida, ganes o pierdas.${locker.pass ? '' : ' Con el pase recoges también la fila de abajo, con muñecos y mascotas.'}</p>
+        <p>Subes un nivel con cada partida, ganes o pierdas.${locker.pass ? '' : ' Con el pase recoges también la fila de abajo, con mundos, muñecos y mascotas.'}</p>
         ${cta}
       </article>
       <section class="sh-shelf"><h2>Premios</h2>
         <div class="sh-road"><div class="sh-side" aria-hidden="true"><span>Gratis</span><span>Pase</span></div><ol>${levels}</ol></div>
       </section>
-      ${shelf('Vienen con el pase', 'boards gift', [...PASS_BOARDS.map(boardCard), ...PASS_DICE.map(dieCard)])}`;
+      ${shelf('Mundos del pase', 'boards', PASS_WORLDS.map(boardCard), 'Tableros que solo salen aquí. Toca uno para verlo.')}
+      ${shelf('Vienen al comprarlo', 'boards gift', [...PASS_BOARDS.filter((item) => !item.level).map(boardCard), ...PASS_DICE.map(dieCard)])}`;
 }
 
 function renderShop(): string {
@@ -2479,45 +2488,33 @@ function coinMark(): string {
 }
 
 function renderEvents(): string {
+  const fee = (text: string, amount: string, gain = false): string => `<em class="ev-fee${gain ? ' gain' : ''}">${text}${coinMark()}<b>${amount}</b></em>`;
   const short = locker.coins < CLASSIC_ENTRY;
-  const coin = coinMark();
+  const ad = playCard('watch-ad', `amber${short ? ' main' : ''}`, 'tv', 'Ver anuncio', short ? 'No te llega para entrar. Míralo y cobras' : 'Míralo entero y cobras', '', fee('Ganas', String(AD_COINS), true));
   return `
-    <section class="lobby desk events-screen">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      <header class="gate event">
-        <span class="coin-stack" aria-hidden="true">${coin}${coin}${coin}</span>
-        <h2>Eventos</h2>
-        <p>Apuestas. La entrada va al bote y la mesa iguala.</p>
-      </header>
-      <p class="purse bet-purse"><span>Tu bolsa</span><strong>${coin}${locker.coins}</strong></p>
-      <div class="modes">
-        <button type="button" class="mode bet" data-act="event-play" data-kind="classic">
-          <span class="kicker">Clásica</span>
-          <strong>Tradicional</strong>
-          <small>El bote se lo lleva quien gane.</small>
-          <em class="buy-in">${coin}${CLASSIC_ENTRY}</em>
-        </button>
-        <button type="button" class="mode bet" data-act="event-play" data-kind="random">
-          <span class="kicker">El dado elige</span>
-          <strong>Aleatorio</strong>
-          <small>Modo al azar y un cosmético.</small>
-          <em class="buy-in">${coin}${RANDOM_ENTRY}</em>
-        </button>
-        <button type="button" class="mode bet ad" data-act="watch-ad">
-          <span class="kicker">${short ? 'Te faltan monedas' : 'Si te quedas a cero'}</span>
-          <strong>Ver anuncio</strong>
-          <small>Míralo y cobras.</small>
-          <em class="buy-in">${coin}+${AD_COINS}</em>
-        </button>
+    <section class="lobby pg pl ev">
+      ${backTitle('back', 'Volver a Inicio', 'Eventos')}
+      <div class="sh-stage">
+        ${betSvg()}
+        <p class="sh-purse"><span>${coinMark()}${locker.coins}<b class="hm-sr"> monedas en tu bolsa</b></span></p>
       </div>
-      <p class="tip">La mesa juega en difícil. Tras tirar tienes 5 segundos: si se pasan, se coloca un 1. Subir añade ${RAISE} y la mesa iguala, hasta 100.</p>
+      ${newsHtml()}
+      ${short ? ad : ''}
+      ${playCard('event-play', 'main crimson', 'pot', 'Tradicional', 'Reglas clásicas. Quien gana se lleva el bote', ' data-kind="classic"', fee('Entrada', String(CLASSIC_ENTRY)))}
+      ${playCard('event-play', 'main violet', 'gift', 'Aleatorio', 'Un dado elige las reglas. Ganas el bote y un premio', ' data-kind="random"', fee('Entrada', String(RANDOM_ENTRY)))}
+      ${short ? '' : ad}
+      <ul class="pg-card ev-rules">
+        <li><b>La mesa iguala</b> tu entrada y juega en difícil.</li>
+        <li><b>5 segundos</b> para colocar. Si se pasan, se coloca un 1.</li>
+        <li><b>Subir</b> añade ${RAISE} monedas y la mesa iguala, hasta 100.</li>
+      </ul>
     </section>
   `;
 }
 
 /** Botón de un modo, con su dibujo. */
-function playCard(act: string, look: string, art: Parameters<typeof modeArt>[0], title: string, line: string): string {
-  return `<button type="button" class="pl-card ${look}" data-act="${act}">${modeArt(art)}<span><strong>${title}</strong><small>${line}</small></span></button>`;
+function playCard(act: string, look: string, art: Parameters<typeof modeArt>[0], title: string, line: string, attrs = '', extra = ''): string {
+  return `<button type="button" class="pl-card ${look}" data-act="${act}"${attrs}>${modeArt(art)}<span><strong>${title}</strong><small>${line}</small>${extra}</span></button>`;
 }
 
 /** Clasificatorio: tu rango, lo que falta para el siguiente y lo que te juegas. */
@@ -2571,71 +2568,76 @@ function renderOnline(): string {
   `;
 }
 
-function ladderHtml(mini = false, at = player.cupRound): string {
+function ladderHtml(at = player.cupRound): string {
   const spot = Math.min(at, CUP_ROUNDS.length);
-  const items = CUP_ROUNDS.map((round, index) => {
-    const cls = index < spot ? 'done' : index === spot ? 'on' : '';
-    const prize = mini ? '' : `<em>+${round.prize}</em>`;
-    return `<li class="${cls}"><span>${round.name}</span>${prize}</li>`;
-  }).join('');
-  return `<ol class="ladder${mini ? ' mini' : ' road'}" aria-label="Rondas del torneo">${items}</ol>`;
+  const dots = CUP_ROUNDS.map((_, index) => `<i class="${index < spot ? 'done' : index === spot ? 'on' : ''}"></i>`).join('');
+  return `<p class="cu-hud"><b>${spot < CUP_ROUNDS.length ? CUP_ROUNDS[spot]!.name : '¡Campeón!'}</b><span aria-hidden="true">${dots}</span></p>`;
 }
+
+const pillHtml = (pill: MatchView['pills'][number]): string => `<span class="pill ${pill.tone}">${pill.name ? `${pill.tone === 'you' || pill.tone === 'out' ? dollSvg(player.avatar) : dollSvg(namedDoll(pill.name))}<b>${escapeHtml(pill.name)}</b>` : ''}</span>`;
 
 function bracketColumn(matches: MatchView[]): string {
   return `<div class="bracket-col">${matches.map((match) => `
-    <div class="bracket-match${match.live ? ' live' : ''}">
-      <div class="bracket-pair">
-        ${match.pills.map((pill) => `<span class="pill ${pill.tone}">${escapeHtml(pill.name)}</span>`).join('')}
-      </div>
-    </div>`).join('')}</div>`;
+    <div class="bracket-match${match.live ? ' live' : ''}"><div class="bracket-pair">${match.pills.map(pillHtml).join('')}</div></div>`).join('')}</div>`;
+}
+
+/** Cada rival del cuadro lleva su muñeco, nunca el tuyo. */
+function namedDoll(name: string): string {
+  const sum = [...name].reduce((total, char) => total * 31 + char.charCodeAt(0), 7) >>> 0;
+  const cast = DOLLS.filter((doll) => doll.id !== player.avatar);
+  return cast[sum % cast.length]!.id;
 }
 
 function renderBracket(): string {
   const card = ensureBracket(player.cups);
   const view = viewBracket(card, player.name, player.cupRound);
   const act = view.action === 'play' ? 'bracket-play' : 'bracket-reset';
+  const out = card.fell !== null;
+  const duel = view.champ
+    ? `<div class="cu-champ">${cupMark()}<span class="pg-doll big">${dollSvg(player.avatar)}</span><strong>¡Campeón!</strong></div>`
+    : `<div class="pl-vs cu-duel${out ? ' lost' : ''}">
+        <div class="pl-seat"><span class="pg-doll big">${dollSvg(player.avatar)}</span><strong>${escapeHtml(player.name || 'Tú')}</strong><small>${out ? 'Eliminado' : 'Tú'}</small></div>
+        <i aria-hidden="true">VS</i>
+        <div class="pl-seat"><span class="pg-doll big">${dollSvg(namedDoll(view.rival))}</span><strong>${escapeHtml(view.rival)}</strong><small>${out ? 'Pasa de ronda' : view.roundName}</small></div>
+      </div>`;
   return `
-    <section class="lobby bracket-screen">
-      <button type="button" class="back-party" data-act="bracket-back">← Torneo</button>
-      <p class="bracket-title">Cuadro</p>
-      <p class="bracket-now">${escapeHtml(view.line)}</p>
-      <div class="bracket-scroll">
+    <section class="lobby pg pl bracket-screen">
+      ${backTitle('bracket-back', 'Volver a Torneo', 'Cuadro')}
+      ${duel}
+      ${cupNote ? `<p class="tip pg-news" role="status">${escapeHtml(cupNote)}</p>` : ''}
+      <button type="button" class="pg-gold pl-start" data-act="${act}">${escapeHtml(view.actionLabel)}</button>
+      <p class="pl-foot">${escapeHtml(view.line)}</p>
+      <div class="bracket-scroll" tabindex="0" role="group" aria-label="Cuadro del torneo, 16 jugadores">
         <div class="bracket">
+          <div class="bracket-heads" aria-hidden="true">${['Octavos', 'Cuartos', 'Semis', 'Final', 'Semis', 'Cuartos', 'Octavos'].map((name) => `<span${name === 'Final' ? ' class="mid"' : ''}>${name}</span>`).join('')}</div>
           <div class="bracket-tree">
             <div class="bracket-half">${view.left.map(bracketColumn).join('')}</div>
-            <div class="bracket-final">
-              <span class="pill final${view.champ ? ' you champ' : ' wait'}">${view.champ ? escapeHtml(view.finalName) : 'Final'}</span>
-            </div>
+            <div class="bracket-final">${cupMark()}${view.final.pills.map(pillHtml).join('')}</div>
             <div class="bracket-half mirror">${view.right.map(bracketColumn).join('')}</div>
           </div>
         </div>
       </div>
-      <button type="button" class="gold" data-act="${act}">${escapeHtml(view.actionLabel)}</button>
-      ${cupNote ? `<p class="tip">${escapeHtml(cupNote)}</p>` : ''}
     </section>
   `;
 }
 
 function renderTournament(): string {
-  const round = CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!;
+  const at = Math.min(player.cupRound, CUP_ROUNDS.length - 1);
+  const round = CUP_ROUNDS[at]!;
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('cup', 'Torneo', `Estás en ${round.name}.`)}
-      ${ladderHtml()}
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="cup-local">
-          <span class="kicker">En este móvil</span>
-          <strong>Local</strong>
-          <small>Abre el cuadro y juega ronda a ronda</small>
-        </button>
-        <button type="button" class="mode friends" data-act="cup-online">
-          <span class="kicker">Contra alguien</span>
-          <strong>Online</strong>
-          <small>Amigo o partida al azar</small>
-        </button>
+    <section class="lobby pg pl cu">
+      ${backTitle('back', 'Volver a Inicio', 'Torneo')}
+      <div class="pg-stage">${cupSvg(player.avatar, at, CUP_ROUNDS)}</div>
+      <ol class="hm-sr" aria-label="Rondas y monedas que dan">${CUP_ROUNDS.map((item, index) => `<li>${item.name}, ${item.prize} monedas${index < at ? ', superada' : index === at ? ', estás aquí' : ''}</li>`).join('')}</ol>
+      ${newsHtml()}
+      ${playCard('cup-local', 'main orange', 'tree', at === CUP_ROUNDS.length - 1 ? 'Jugar la final' : at ? `Seguir en ${round.name}` : 'Jugar el cuadro', 'Contra la máquina, ronda a ronda')}
+      ${playCard('cup-online', 'main blue', 'net', 'Online', 'Con un amigo o contra alguien al azar')}
+      <div class="pg-card cu-prize">
+        ${cupMark()}
+        <span><strong>Premio al campeón</strong><small><i>${coinMark()}80</i><i>${gemMark()}2</i> y el título Campeón</small></span>
+        <span class="cu-won"><b>${player.cups}</b><small>${player.cups === 1 ? 'ganado' : 'ganados'}</small></span>
       </div>
-      <p class="tip">Cada partida tira un dado y el modo sale al azar. Si ganas, subes de ronda. La final da el título Campeón, 2 gemas y 80 monedas. Un empate se repite. Torneos ganados: ${player.cups}.</p>
+      <p class="pl-foot">En cada partida un dado elige las reglas. Si ganas, subes un escalón; si empatas, se repite.</p>
     </section>
   `;
 }
@@ -2726,68 +2728,44 @@ async function refreshRanks(): Promise<void> {
 }
 
 function renderModes(): string {
-  const tile = (id: string, name: string, line: string, act: string, rules = ''): string => `
-    <button type="button" class="tile ${id}" data-act="${act}"${rules ? ` data-rules="${rules}"` : ''}>
-      <i aria-hidden="true"></i>
-      <strong>${name}</strong>
-      <small>${line}</small>
-    </button>`;
+  const rule = (id: string, look: string, art: Parameters<typeof modeArt>[0], name: string, line: string): string => playCard('rule-local', look, art, name, line, ` data-rules="${id}"`);
   return `
-    <section class="lobby desk modes-screen">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('modes', 'Modos', 'Ocho formas de jugar. Elige una.')}
-      <div class="mode-grid">
-        ${tile('gold', 'Oro', 'Una columna vale el doble', 'rule-local', 'gold')}
-        ${tile('king', 'Rey', 'Gana quien más suma', 'rule-local', 'king')}
-        ${tile('hand', 'Mano', 'Dos dados, te quedas uno', 'rule-local', 'hand')}
-        ${tile('bolt', 'Relámpago', 'Dos dados por columna', 'rule-local', 'flash')}
-        ${tile('coin', 'Cara o Cruz', 'Una moneda de un uso', 'rule-local', 'coin')}
-        ${tile('skills', 'Astucia', 'Oculta, blinda y moneda', 'rule-local', 'skills')}
-        ${tile('duo', '2 vs 2', 'Un móvil, cuatro jugadores', 'mode-local')}
-        ${tile('net', '2 vs 2 online', 'Tu pareja contra otra', 'mode-online')}
-      </div>
+    <section class="lobby pg pl mo">
+      ${backTitle('back', 'Volver a Inicio', 'Modos')}
+      <div class="pg-stage">${wheelSvg(player.avatar)}</div>
+      <section class="sh-shelf"><h2>Contra la máquina</h2>
+        <div class="pl-pair">
+          ${rule('gold', 'amber', 'gold', 'Oro', 'Una columna vale el doble')}
+          ${rule('king', 'violet', 'king', 'Rey', 'Gana quien más suma')}
+          ${rule('hand', 'blue', 'hand', 'Mano', 'Dos dados, te quedas uno')}
+          ${rule('flash', 'orange', 'bolt', 'Relámpago', 'Dos dados por columna')}
+          ${rule('coin', 'teal', 'coin', 'Cara o Cruz', 'Una moneda de un uso')}
+          ${rule('skills', 'green', 'skills', 'Astucia', 'Oculta, blinda y moneda')}
+        </div>
+      </section>
+      <section class="sh-shelf"><h2>En pareja</h2>
+        ${playCard('mode-local', 'main pink', 'duo', '2 vs 2', 'Cuatro jugadores en un móvil')}
+        ${playCard('mode-online', 'main blue', 'net', '2 vs 2 online', 'Tu pareja contra otra')}
+      </section>
     </section>
   `;
 }
 
 function renderDuoNames(): string {
   const online = intent === 'duo' && !duoLocal;
+  const field = (id: string, label: string, value: string): string => `<label for="${id}">${label}</label><input id="${id}" maxlength="16" value="${escapeAttr(value)}" />`;
+  const team = (tone: string, title: string, dolls: [string, string], fields: string): string => `<div class="pg-card pg-form mo-team ${tone}"><div>${dollSvg(dolls[0])}${dollSvg(dolls[1])}<strong>${title}</strong></div>${fields}</div>`;
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="to-modes">← Modos</button>
-      ${gate('modes', '2 vs 2', online ? 'Tu pareja va en este móvil.' : 'Os pasáis el móvil.')}
-      <p class="purse"><span>${online ? 'Tu equipo' : '2 vs 2'}</span><strong>${online ? 'Pareja' : 'Local'}</strong></p>
-      <div class="name-grid">
-        <label>Verde 1
-          <input id="mate-a" maxlength="16" value="${escapeAttr(mates.a)}" />
-        </label>
-        <label>Verde 2
-          <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />
-        </label>
-        ${online ? '' : `
-          <label>Rosa 1
-            <input id="mate-c" maxlength="16" value="${escapeAttr(mates.c)}" />
-          </label>
-          <label>Rosa 2
-            <input id="mate-d" maxlength="16" value="${escapeAttr(mates.d)}" />
-          </label>
-        `}
-      </div>
-      ${online ? `
-        <div class="modes">
-          <button type="button" class="mode machine" data-act="friend">
-            <span class="kicker">Invitar</span>
-            <strong>Jugar con amigos</strong>
-            <small>La otra pareja entra con el código</small>
-          </button>
-          <button type="button" class="mode friends" data-act="queue">
-            <span class="kicker">Azar</span>
-            <strong>Buscar partida</strong>
-            <small>Otra pareja que también busca</small>
-          </button>
-        </div>
-      ` : `<button type="button" class="mode machine" data-act="duo-start"><span class="kicker">Pasar el móvil</span><strong>Empezar</strong><small>Verde abajo, rosa arriba</small></button>`}
-      <p class="tip">${escapeHtml(note)}</p>
+    <section class="lobby pg pl">
+      ${backTitle('to-modes', 'Volver a Modos', online ? '2 vs 2 online' : '2 vs 2')}
+      ${newsHtml()}
+      ${team('green', online ? 'Tu pareja' : 'Equipo verde', ['menta', 'limon'], field('mate-a', 'Jugador 1', mates.a) + field('mate-b', 'Jugador 2', mates.b))}
+      ${online
+        ? `${playCard('friend', 'main pink', 'pals', 'Con amigos', 'La otra pareja entra con el código')}
+          ${playCard('queue', 'main blue', 'seek', 'Buscar rival', 'Otra pareja que también busca')}`
+        : `${team('pink', 'Equipo rosa', ['fresa', 'chicle'], field('mate-c', 'Jugador 1', mates.c) + field('mate-d', 'Jugador 2', mates.d))}
+          <button type="button" class="pg-gold pl-start" data-act="duo-start">Empezar</button>
+          <p class="pl-foot">Os vais pasando el móvil en cada turno.</p>`}
     </section>
   `;
 }
@@ -3090,7 +3068,7 @@ function renderMatch(): string {
         </div>
       </header>
       <p class="ticker" aria-live="polite">${escapeHtml(table.line)}</p>
-      ${intent === 'cup' ? ladderHtml(true, cupNote.startsWith('¡Campeón') ? CUP_ROUNDS.length : player.cupRound) : ''}
+      ${intent === 'cup' ? ladderHtml(cupNote.startsWith('¡Campeón') ? CUP_ROUNDS.length : player.cupRound) : ''}
       <div class="table">
         ${lane('foe', foeLabel, foeScore, foeLive)}
         <div class="well">${well}</div>
@@ -3358,13 +3336,13 @@ function adHtml(): string {
   const left = Math.max(0, Math.ceil((adUntil - performance.now()) / 1000));
   return `
     <div class="teach ad-watch">
-      <article class="teach-card ad-card" role="dialog" aria-label="Anuncio">
-        <p class="ad-kicker">Anuncio</p>
-        <h2>Mesa de Nuck</h2>
-        <p>Míralo entero. Al terminar, ${coinMark()} ${AD_COINS}.</p>
+      <article class="teach-card friend-sheet sh-sheet ev-ad" role="dialog" aria-modal="true" aria-label="Anuncio">
+        ${modeArt('tv')}
+        <h2>Anuncio</h2>
         <strong class="ad-count">${left ? left : 'Listo'}</strong>
-        <button type="button" class="gold" data-act="claim-ad" ${left ? 'disabled' : ''}>Recoger ${coinMark()} ${AD_COINS}</button>
-        <button type="button" class="back-party wide" data-act="ad-close">Cerrar</button>
+        <p>Al terminar cobras ${AD_COINS} monedas.</p>
+        <button type="button" class="pg-gold" data-act="claim-ad" ${left ? 'disabled' : ''}>Recoger ${coinMark()}${AD_COINS}</button>
+        <button type="button" class="pg-plain" data-act="ad-close">Cerrar</button>
       </article>
     </div>`;
 }
@@ -3419,7 +3397,7 @@ function render(): void {
   if (intro === 'on') armIntro();
   else document.body.classList.remove('booting');
   const scroller = app.querySelector('.bracket-scroll');
-  const focus = app.querySelector('.bracket-match.live') || app.querySelector('.pill.champ');
+  const focus = app.querySelector('.bracket-match.live') || app.querySelector(".bracket-final .pill.you");
   if (scroller instanceof HTMLElement && focus instanceof HTMLElement) {
     const board = scroller.getBoundingClientRect();
     const spot = focus.getBoundingClientRect();

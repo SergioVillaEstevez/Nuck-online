@@ -323,11 +323,32 @@ export function radarSvg(avatar: string): string {
   </svg>`;
 }
 
+const burst = (x: number, y: number, word: string): string => `<g transform="translate(${x} ${y})"><path d="M0-27 7-17 19-21 18-8 30-2 19 6 21 19 8 17 0 28-8 17-21 19-19 6-30-2-18-8-19-21-7-17z" transform="scale(.8)" fill="#ff4d8d" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><text y="6" text-anchor="middle" font-family="Bungee, sans-serif" font-size="16" fill="#fff" stroke="${INK}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${word}</text></g>`;
+
+const token = (x: number, y: number, r: number, fill: string, rim: string, mark: string): string => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round"><circle cy="4" r="${r}" fill="${rim}" stroke-width="3.5"/><circle r="${r}" fill="${fill}" stroke-width="3.5"/><circle r="${r * 0.76}" fill="none" stroke="${rim}" stroke-width="2.5"/>${mark}</g>`;
+
+const coins = (x: number, y: number, high: number): string => Array.from({ length: high }, (_, i) => `<g stroke="${INK}" stroke-width="2.5"><path d="M${x - 16} ${y - i * 7}v6a16 6 0 0 0 32 0v-6" fill="#eda21a"/><ellipse cx="${x}" cy="${y - i * 7}" rx="16" ry="6" fill="#ffe27a"/></g>`).join('');
+
+/** Copa centrada en el origen, de 90 de alto. */
+const CUP = `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M-24-36h-15c-2 22 6 32 22 34M24-36h15c2 22-6 32-22 34" fill="none" stroke-width="12"/><path d="M-24-36h-15c-2 22 6 32 22 34M24-36h15c2 22-6 32-22 34" fill="none" stroke="#ffd23a" stroke-width="5"/><path d="M-6 12H6v14H-6z" fill="#eda21a"/><path d="M-18 24h36v10h-36z" fill="#ffd23a"/><path d="M-26 33h52v12h-52z" fill="#7a4526"/><path d="M-27-44h54v22c0 24-10 36-27 36S-27 2-27-22z" fill="url(#hm-gold)"/></g><path d="M-18-37v15c0 12 3 18 8 23" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/><path d="M0-34 4-24 15-23 7-16 9-6 0-11-9-6-7-16-15-23-4-24z" fill="#ff7a3d" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+
 const ARTS = {
   classic: () => `${die(38, 46, 40, -10, 4, 'gold')}${die(80, 52, 40, 9, 4, 'gold')}`,
   fx: () => `${signDie(38, 46, 40, -10, 'star')}${signDie(80, 52, 40, 9, 'skull')}`,
   wild: () => `${die(26, 58, 28, -14, 2, 'bone')}${die(94, 58, 28, 14, 5, 'bone')}${signDie(60, 42, 48, -4, 'ask')}`,
   pals: () => `${seat(dollSvg('menta'), 12, 6, 58)}${seat(dollSvg('fresa'), 50, 12, 58)}`,
+  gold: () => `<g stroke="${INK}" stroke-width="3">${[8, 44, 80].map((x, i) => `<rect x="${x}" y="8" width="32" height="76" rx="8" fill="${i === 1 ? '#ffd23a' : '#4a2a0c'}"/>`).join('')}</g>${die(60, 24, 20, 0, 5, 'bone')}${die(60, 47, 20, 0, 5, 'bone')}${die(60, 70, 20, 0, 5, 'bone')}${die(24, 70, 20, 0, 2, 'bone')}${die(96, 70, 20, 0, 4, 'bone')}${burst(90, 24, '×2')}`,
+  king: () => `${die(26, 64, 28, -12, 3, 'bone')}${die(94, 64, 28, 12, 2, 'bone')}${die(60, 58, 46, 0, 6, 'gold')}<path d="M38 34 33 7l15 11L60 1l12 17L87 7l-5 27z" fill="#ffe27a" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="60" cy="24" r="4.5" fill="#ff4d8d" stroke="${INK}" stroke-width="2"/>`,
+  hand: () => `<g opacity=".55">${die(92, 34, 34, 10, 2, 'bone')}</g>${die(42, 30, 42, -8, 6, 'gold')}<path d="M44 88c-9-7-13-15-17-22-2-5 4-8 8-4l6 6V43c0-7 10-7 10 0v14c2-4 9-3 9 2 3-3 8-1 8 3 4-2 8 0 8 5 0 9-2 15-6 21z" fill="#ffd9b8" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`,
+  bolt: () => `${die(26, 54, 34, -12, 5, 'bone')}${die(94, 54, 34, 12, 5, 'bone')}<path d="M70 0 36 50h20l-8 38 38-52H64z" fill="#ffd23a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M65 10 46 43" stroke="#fff6c8" stroke-width="4" stroke-linecap="round"/>`,
+  coin: () => `${token(80, 52, 28, '#c9d6e6', '#8b9ab4', '<path d="M-9-9 9 9M9-9-9 9" stroke-width="7"/>')}${token(42, 38, 32, '#ffd23a', '#c98412', '<path d="M-14 9-16-9l9 6 7-11 7 11 9-6-2 18z" fill="#fff3bd" stroke-width="3"/>')}`,
+  skills: () => `<path d="M42 4c12 7 22 8 32 8 0 34-8 56-32 70C18 68 10 46 10 12c10 0 20-1 32-8z" fill="#39a7ff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M42 14v56c14-10 21-24 22-48-8 0-14-3-22-8z" fill="#fff" fill-opacity=".28"/><path d="${STAR}" transform="translate(42 40) scale(1.5)" fill="#ffd23a" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M54 52c14-5 18 2 28 2s14-7 30-2c0 18-6 26-16 26-8 0-9-6-14-6s-6 6-14 6c-9 0-14-8-14-26z" fill="#2a1548" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M63 61q8-3 12 4-9 4-12-4zM103 61q-8-3-12 4 9 4 12-4z" fill="#fffdf8"/>`,
+  duo: () => `${seat(dollSvg('menta'), -4, 22, 44)}${seat(dollSvg('limon'), 20, 28, 44)}${seat(dollSvg('fresa'), 80, 22, 44)}${seat(dollSvg('chicle'), 56, 28, 44)}${burst(60, 18, 'VS')}`,
+  net: () => `<circle cx="60" cy="40" r="35" fill="#39a7ff" stroke="${INK}" stroke-width="4"/><path d="M34 26h16v-8h12v12h-8v10H40zM68 38h18v10H76v12H66z" fill="#6fe08f"/><path d="M25 40h70M60 5v70" stroke="#fff" stroke-opacity=".4" stroke-width="2"/><ellipse cx="60" cy="40" rx="17" ry="35" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>${seat(dollSvg('menta'), -4, 34, 43)}${seat(dollSvg('fresa'), 81, 34, 43)}`,
+  tree: () => `<g fill="none" stroke="${INK}" stroke-width="9" stroke-linejoin="round"><path d="M10 14h26v24h22M10 74h26V50M110 14H84v24H58M110 74H84V50"/></g><g fill="none" stroke="#ffd23a" stroke-width="4" stroke-linejoin="round"><path d="M10 14h26v24h22M10 74h26V50M110 14H84v24H58M110 74H84V50"/></g>${die(14, 14, 20, 0, 3, 'bone')}${die(14, 72, 20, 0, 2, 'bone')}${die(106, 14, 20, 0, 4, 'bone')}${die(106, 72, 20, 0, 1, 'bone')}<g transform="translate(60 44) scale(.62)">${CUP}</g>`,
+  pot: () => `${coins(26, 76, 4)}${coins(94, 76, 4)}${coins(42, 82, 2)}${coins(78, 82, 2)}${coins(60, 80, 8)}<g class="hm-spark" fill="#fff3bd"><path d="${STAR}" transform="translate(24 26) scale(.7)"/><path d="${STAR}" transform="translate(98 22) scale(.8)"/></g>`,
+  gift: () => `${signDie(34, 34, 38, -12, 'ask')}<g stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"><path d="M50 48h56v34H50z" fill="#ff4d8d"/><path d="M45 36h66v14H45z" fill="#ff7fae"/><path d="M71 36h14v46H71z" fill="#ffd23a"/><path d="M78 36c-20 2-24-18-12-18 8 0 12 10 12 18zM78 36c20 2 24-18 12-18-8 0-12 10-12 18z" fill="#ffd23a"/></g>`,
+  tv: () => `<path d="M44 18 32 2M72 18 84 2" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M22 78l-5 9M92 78l5 9"/><rect x="8" y="16" width="98" height="62" rx="12" fill="#a5673a"/><rect x="17" y="25" width="62" height="44" rx="7" fill="#7ecbff"/><path d="M40 35v24l20-12z" fill="#fffdf8"/></g><circle cx="93" cy="36" r="5" fill="#ffd23a" stroke="${INK}" stroke-width="2.5"/><circle cx="93" cy="54" r="5" fill="#ff4d8d" stroke="${INK}" stroke-width="2.5"/>${token(100, 72, 15, '#ffd23a', '#c98412', '')}`,
   seek: () => `${die(50, 44, 44, -8, 5, 'gold')}<path d="M88 66l18 18" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M88 66l18 18" stroke="#a5673a" stroke-width="7" stroke-linecap="round"/><circle cx="74" cy="52" r="21" fill="#c4f1ff" fill-opacity=".45" stroke="${INK}" stroke-width="10"/><circle cx="74" cy="52" r="21" fill="none" stroke="#ffd23a" stroke-width="5"/>`,
 };
 
@@ -339,14 +360,15 @@ export function modeArt(id: keyof typeof ARTS): string {
 export type Stall = 'coins' | 'premium' | 'pass';
 
 /** El mapache tendero. Cambia de gorro según el puesto. */
-function keeper(stall: Stall): string {
+function keeper(stall: Stall | 'house'): string {
   const fur = '#9aa6bd';
   const hat = {
     coins: [rect(4, 3, 8, 2, '#2ebd6a'), rect(3, 5, 10, 1, '#178a48')],
     premium: [rect(5, 0, 6, 4, '#24183a'), rect(5, 3, 6, 1, '#ffd23a'), rect(3, 4, 10, 1, '#24183a')],
     pass: [rect(7, 0, 2, 1, '#ffd23a'), rect(7, 1, 2, 1, '#ff4d8d'), rect(6, 2, 4, 1, '#7ecbff'), rect(6, 3, 4, 1, '#ff4d8d'), rect(5, 4, 6, 1, '#7ecbff')],
+    house: [rect(3, 3, 10, 2, '#1f9a56'), rect(2, 5, 12, 1, '#7ff0a4')],
   }[stall];
-  const apron = { coins: '#ff4d8d', premium: '#7b4dff', pass: '#ff9a3d' }[stall];
+  const apron = { house: '#24183a', coins: '#ff4d8d', premium: '#7b4dff', pass: '#ff9a3d' }[stall];
   const body = [
     rect(2, 3, 3, 3, fur), rect(11, 3, 3, 3, fur), rect(3, 4, 1, 2, '#ff9dbd'), rect(12, 4, 1, 2, '#ff9dbd'),
     rect(3, 5, 10, 7, fur), rect(2, 7, 12, 4, fur), rect(4, 6, 3, 1, '#eef3fb'), rect(9, 6, 3, 1, '#eef3fb'),
@@ -387,7 +409,7 @@ const STALLS: Record<Stall, { wall: string; low: string; stripes: string[]; shel
     wall: '#a02a78',
     low: '#3a1050',
     stripes: ['#ff4d8d', '#ffd23a', '#7ecbff', '#6fe08f'],
-    shelf: `${seat(dollSvg('pio'), 26, 58, 40)}${seat(dollSvg('zorro'), 80, 58, 40)}${seat(dollSvg('panda'), 278, 58, 40)}${seat(dollSvg('dragon'), 334, 58, 40)}${die(28, 138, 28, 5, 5, 'gold')}${die(374, 138, 28, -5, 4, 'bone')}`,
+    shelf: `${seat(dollSvg('pio'), 26, 58, 40)}${seat(dollSvg('zorro'), 80, 58, 40)}${seat(dollSvg('panda'), 278, 58, 40)}${seat(dollSvg('dragon'), 334, 58, 40)}${tray(10, 117, '#4d2a37', '#ff7a1a')}${tray(344, 117, '#d8f3ff', '#2d7fc4')}`,
     counter: `${seat(dollSvg('trono'), 62, 126, 50)}${chip(122, 188, '#7b5cff', 3)}${seat(dollSvg('unicornio'), 290, 126, 50)}${chip(274, 188, '#ff4d8d', 3)}`,
   },
 };
@@ -438,4 +460,113 @@ const ICONS = {
 
 export function homeIcon(id: keyof typeof ICONS): string {
   return `<svg class="hm-ico" viewBox="0 0 32 32" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICONS[id]}</g></svg>`;
+}
+
+/** El estadio: una escalera con las rondas y tu muñeco en la que te toca. */
+export function cupSvg(avatar: string, at: number, rounds: readonly { name: string; prize: number }[]): string {
+  const stairs = rounds.map((round, i) => {
+    const x = 8 + i * 77;
+    const y = 182 - i * 25;
+    const [top, low, ink] = i < at ? ['#6fe08f', '#1f8f4c', '#06210f'] : i === at ? ['#ffe27a', '#eda21a', INK] : ['#7a56a8', '#4a2f72', '#fffdf8'];
+    return `<g stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"><path d="M${x} ${y + 8}h77v190h-77z" fill="${low}"/><path d="M${x} ${y}h77v12h-77z" fill="${top}"/></g>
+      <text x="${x + 38.5}" y="${y + 31}" text-anchor="middle" font-family="Bungee, sans-serif" font-size="13" fill="${ink}">${round.name}</text>
+      <text x="${x + 38.5}" y="${y + 48}" text-anchor="middle" font-family="Bungee, sans-serif" font-size="14" fill="${ink}">${i < at ? '✓' : `+${round.prize}`}</text>`;
+  }).join('');
+  const spot = Math.min(at, rounds.length - 1);
+  const crowd = Array.from({ length: 34 }, (_, i) => {
+    const row = i % 2;
+    return `<circle cx="${i * 12.5}" cy="${76 + row * 15}" r="9.5" fill="${['#5a2a6e', '#6e3480', '#4a2160', '#7e3a78'][(i * 7) % 4]}"/>`;
+  }).join('');
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 250" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="cu-clip"><rect width="400" height="250" rx="22"/></clipPath>
+      <linearGradient id="cu-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1160"/><stop offset="1" stop-color="#a02a5e"/></linearGradient>
+      <linearGradient id="cu-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bd" stop-opacity=".55"/><stop offset="1" stop-color="#fff3bd" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g clip-path="url(#cu-clip)">
+      <rect width="400" height="250" fill="url(#cu-sky)"/>
+      ${crowd}
+      <path d="M0 104h400v150H0z" fill="#3a1650"/><path d="M0 104h400" stroke="${INK}" stroke-width="4"/>
+      <path d="M40-4 ${spot * 77 - 6} 230h110L66-4zM340-4 312 150h80L372-4z" fill="url(#cu-ray)"/>
+      <g stroke="${INK}" stroke-width="3"><path d="M34-4h40v14H34zM332-4h44v14h-44z" fill="#8fa0b8"/></g>
+      <path d="M90-2q50 26 110 6t110-4" fill="none" stroke="${INK}" stroke-width="3"/>
+      <g stroke="${INK}" stroke-width="2.5" stroke-linejoin="round">${[[104, 5, '#ff4d8d'], [136, 11, '#ffd23a'], [168, 11, '#7ecbff'], [200, 4, '#6fe08f'], [232, -2, '#ff4d8d'], [264, -3, '#ffd23a']].map(([x, y, tone]) => `<path d="M${x} ${y}h18l-9 19z" fill="${tone}"/>`).join('')}</g>
+      <g stroke="${INK}" stroke-width="3.5"><path d="M316 98h84v160h-84z" fill="#7a4526"/><path d="M310 86h96v15h-96z" fill="#c98a4a"/></g>
+      ${stairs}
+      <circle cx="355" cy="48" r="52" fill="url(#hm-glow)"/>
+      <g class="hm-dice"><g transform="translate(355 46) scale(.88)">${CUP}</g></g>
+      <path d="${STAR}" transform="translate(358 142) scale(1.9)" fill="#ffd23a" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <g class="hm-you">${seat(dollSvg(avatar), 8 + spot * 77 + 10, 182 - spot * 25 - 69, 57)}</g>
+    </g>
+  </svg>`;
+}
+
+const WHEEL: [string, string][] = [
+  ['#ffb01f', '<text y="8" text-anchor="middle" font-family="Bungee, sans-serif" font-size="22" fill="#fff" stroke-width="5" paint-order="stroke">×2</text>'],
+  ['#8a5cf5', '<path d="M-14 10-17-9l9 6 8-11 8 11 9-6-3 19z" fill="#ffe27a"/>'],
+  ['#2f8af5', '<rect x="-15" y="-9" width="17" height="17" rx="4" fill="#fffdf8"/><rect x="1" y="-6" width="17" height="17" rx="4" fill="#ffd23a"/>'],
+  ['#ff7a2a', '<path d="M5-17-12 4h9l-4 14L12-5H3z" fill="#fff3bd"/>'],
+  ['#12a39a', '<circle r="14" fill="#ffd23a"/><circle r="8" fill="none"/>'],
+  ['#2ebd6a', '<path d="M0-16c6 4 10 4 14 4 0 15-4 24-14 30-10-6-14-15-14-30 4 0 8 0 14-4z" fill="#8fd8ff"/>'],
+  ['#ff4d8d', '<circle cx="-8" cy="-7" r="6" fill="#ffd9b8"/><path d="M-18 12c0-14 20-14 20 0z" fill="#6fe08f"/><circle cx="9" cy="-7" r="6" fill="#ffd9b8"/><path d="M-1 12c0-14 20-14 20 0z" fill="#ffe27a"/>'],
+  ['#3a56d8', '<circle r="14" fill="#8fd8ff"/><path d="M-14 0h28M0-14v28" fill="none"/>'],
+];
+
+/** La ruleta: un gajo por cada modo. */
+export function wheelSvg(avatar: string): string {
+  const slices = WHEEL.map(([tone, mark], i) => `<g transform="rotate(${i * 45})"><path d="M0 0-36.7-88.7A96 96 0 0 1 36.7-88.7z" fill="${tone}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><g transform="translate(0 -64)" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round">${mark}</g></g>`).join('');
+  const lamps = Array.from({ length: 16 }, (_, i) => `<circle cx="${Math.round(Math.sin((i * Math.PI) / 8) * 103)}" cy="${Math.round(-Math.cos((i * Math.PI) / 8) * 103)}" r="4" fill="${i % 2 ? '#fffdf8' : '#ffd23a'}"/>`).join('');
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 250" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="wh-clip"><rect width="400" height="250" rx="22"/></clipPath>
+      <radialGradient id="wh-wall" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#1fa08a"/><stop offset="1" stop-color="#0b3a4c"/></radialGradient>
+    </defs>
+    <g clip-path="url(#wh-clip)">
+      <rect width="400" height="250" fill="url(#wh-wall)"/>
+      <g fill="#fff" fill-opacity=".07">${Array.from({ length: 12 }, (_, i) => `<path d="M200 124 140-240h120z" transform="rotate(${i * 30} 200 124)"/>`).join('')}</g>
+      <path d="M-6 206q206-26 412 0v60H-6z" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+      <path d="M168 200h64l22 48H146z" fill="#8a4f28" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <g transform="translate(200 124)">
+        <circle r="112" fill="#c22c4f" stroke="${INK}" stroke-width="4"/>${lamps}
+        <g class="mo-wheel">${slices}</g>
+        <circle r="19" fill="url(#hm-gold)" stroke="${INK}" stroke-width="4"/><path d="${STAR}" fill="#fffdf8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+      <path d="M184 4h32l-16 34z" fill="#fffdf8" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <g class="hm-you">${seat(dollSvg(avatar), 2, 122, 84)}</g>
+      <g class="hm-foe">${seat(robotSvg(), 314, 122, 84)}</g>
+    </g>
+  </svg>`;
+}
+
+/** La mesa de apuestas, con el mapache de crupier y el bote en medio. */
+export function betSvg(): string {
+  const curtain = (x: number, way: number): string => `<path d="M${x}-6h${88 * way}q${-10 * way} 90 ${-62 * way} 122q${14 * way} 40 ${-26 * way} 74z" fill="#c22c4f" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M${x + 24 * way} 0q${2 * way} 70 ${-8 * way} 116M${x + 50 * way} 0q${2 * way} 60 ${-22 * way} 100" fill="none" stroke="#8e1433" stroke-width="5" stroke-linecap="round"/><path d="M${x - 2 * way} 114h${36 * way}" stroke="#ffd23a" stroke-width="9"/>`;
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 264" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="be-clip"><rect width="400" height="264" rx="22"/></clipPath>
+      <linearGradient id="be-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0f3c"/><stop offset="1" stop-color="#7a1f4e"/></linearGradient>
+    </defs>
+    <g clip-path="url(#be-clip)">
+      <rect width="400" height="264" fill="url(#be-wall)"/>
+      <ellipse cx="200" cy="100" rx="150" ry="110" fill="url(#hm-glow)"/>
+      ${curtain(0, 1)}${curtain(400, -1)}
+      <g stroke="${INK}" stroke-width="4"><rect x="122" y="8" width="156" height="42" rx="12" fill="#1d1128"/></g>
+      <rect x="129" y="15" width="142" height="28" rx="7" fill="none" stroke="#ffd23a" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round"/>
+      <text x="200" y="37" text-anchor="middle" font-family="Bungee, sans-serif" font-size="21" fill="#ffd23a">APUESTAS</text>
+      <g class="hm-foe">${seat(keeper('house'), 154, 52, 92)}</g>
+      <path d="M-10 176q210-44 420 0v100H-10z" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+      <path d="M8 188q192-40 384 0v90H8z" fill="url(#hm-felt)" stroke="#ffd23a" stroke-width="3"/>
+      ${chip(92, 184, '#7b5cff', 5)}${chip(62, 194, '#ff4d8d', 3)}${chip(308, 184, '#ff4d8d', 5)}${chip(338, 194, '#2f8af5', 3)}
+      ${die(126, 200, 30, -12, 6, 'gold')}${die(274, 200, 30, 12, 6, 'gold')}
+      ${coins(166, 198, 3)}${coins(234, 198, 3)}${coins(200, 196, 5)}${coins(182, 208, 3)}${coins(218, 208, 3)}
+      <g class="hm-spark" fill="#fff3bd"><path d="${STAR}" transform="translate(152 158) scale(.7)"/><path d="${STAR}" transform="translate(250 152) scale(.8)"/></g>
+    </g>
+  </svg>`;
+}
+
+export function cupMark(): string {
+  return `<svg class="cu-mark" viewBox="-46 -50 92 100" aria-hidden="true">${DEFS}${CUP}</svg>`;
 }
