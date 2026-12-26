@@ -1,8 +1,8 @@
-import { getStore } from '@netlify/blobs';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import {
+  changePlayer, clipAvatar, clipName, clipTitle, count, createPlayer, freshPlayer, makeCode, makeToken, maskCode, monthKey, monthPrize, normalizeCode, ownPlayer, playerStore, readBoard, readPlayer, statCard, touchBoards, turnMonth,
+} from '../lib/players.mjs';
 
-const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_LEN = 6;
 const ROOM_LEN = 5;
 const FRIEND_CAP = 40;
 const INBOX_CAP = 12;
@@ -17,43 +17,11 @@ function ok(status, body) {
   return { statusCode: status, headers: cors, body: JSON.stringify(body) };
 }
 
-function makeCode() {
-  const bytes = randomBytes(CODE_LEN);
-  let out = '';
-  for (let i = 0; i < CODE_LEN; i += 1) out += ABC[bytes[i] % ABC.length];
-  return out;
-}
-
-function makeToken() {
-  return randomBytes(16).toString('hex');
-}
-
-function sameToken(given, stored) {
-  const left = Buffer.from(String(given || ''));
-  const right = Buffer.from(String(stored || ''));
-  if (left.length < 16 || left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
-}
-
-function normalizeCode(raw) {
-  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (clean.length !== CODE_LEN) return null;
-  for (const ch of clean) if (!ABC.includes(ch)) return null;
-  return clean;
-}
-
-function normalizeRoom(raw) {
-  const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (clean.length !== ROOM_LEN) return null;
-  for (const ch of clean) if (!ABC.includes(ch)) return null;
-  return clean;
-}
-
 function sanitizeInbox(list) {
   const out = [];
   for (const entry of (list || []).slice(0, INBOX_CAP)) {
     const from = normalizeCode(entry?.from);
-    const room = normalizeRoom(entry?.room);
+    const room = normalizeCode(entry?.room, ROOM_LEN);
     const id = String(entry?.id || '').trim().slice(0, 24);
     if (!from || !room || !id) continue;
     out.push({
@@ -66,100 +34,6 @@ function sanitizeInbox(list) {
     });
   }
   return out;
-}
-
-function clipName(name) {
-  const clean = String(name || '').trim().slice(0, 24);
-  return clean || 'Jugador';
-}
-
-function clipAvatar(value) {
-  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16);
-  return clean || 'pipo';
-}
-
-function count(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(100000, Math.floor(n));
-}
-
-const TITLES = ['campeon', 'podio'];
-const PRIZES = [80, 60, 45, 30, 20];
-
-function lastSundayUTC(year, monthIndex) {
-  const last = new Date(Date.UTC(year, monthIndex + 1, 0));
-  last.setUTCDate(last.getUTCDate() - last.getUTCDay());
-  last.setUTCHours(1, 0, 0, 0);
-  return last;
-}
-
-function monthKey(date = new Date()) {
-  const start = lastSundayUTC(date.getUTCFullYear(), 2);
-  const end = lastSundayUTC(date.getUTCFullYear(), 9);
-  const hours = date >= start && date < end ? 2 : 1;
-  const shifted = new Date(date.getTime() + hours * 60 * 60 * 1000);
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-function clipTitle(value) {
-  const clean = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
-  return TITLES.includes(clean) ? clean : '';
-}
-
-function clipTitles(list) {
-  const out = [];
-  for (const id of list || []) {
-    const clean = clipTitle(id);
-    if (clean && !out.includes(clean)) out.push(clean);
-  }
-  return out.slice(0, 8);
-}
-
-function fresh(code, token, body) {
-  return {
-    code,
-    token,
-    name: clipName(body?.name),
-    avatar: clipAvatar(body?.avatar),
-    played: count(body?.played),
-    won: count(body?.won),
-    lost: count(body?.lost),
-    draws: count(body?.draws),
-    titles: clipTitles(body?.titles),
-    title: '',
-    cupRound: Math.min(3, count(body?.cupRound)),
-    cups: count(body?.cups),
-    trophies: count(body?.trophies),
-    month: monthKey(),
-    monthWins: 0,
-    claimed: '',
-    friends: [],
-    inbox: [],
-    updatedAt: Date.now(),
-  };
-}
-
-function applyStats(player, body) {
-  if (body?.name) player.name = clipName(body.name);
-  if (body?.avatar) player.avatar = clipAvatar(body.avatar);
-  player.played = Math.max(player.played || 0, count(body?.played));
-  player.won = Math.max(player.won || 0, count(body?.won));
-  player.lost = Math.max(player.lost || 0, count(body?.lost));
-  player.draws = Math.max(player.draws || 0, count(body?.draws));
-  if (body && Object.prototype.hasOwnProperty.call(body, 'trophies')) player.trophies = count(body.trophies);
-  player.updatedAt = Date.now();
-}
-
-async function readPlayer(store, code) {
-  if (!code) return null;
-  return store.get(code, { type: 'json' });
-}
-
-async function writePlayer(store, player) {
-  player.updatedAt = Date.now();
-  await store.setJSON(player.code, player);
-  return player;
 }
 
 async function hydrate(store, player) {
@@ -187,92 +61,24 @@ function reply(player, friends, note) {
     token: player.token,
     name: player.name,
     avatar: player.avatar || 'pipo',
-    played: player.played || 0,
-    won: player.won || 0,
-    lost: player.lost || 0,
-    draws: player.draws || 0,
-    titles: clipTitles(player.titles),
-    title: clipTitle(player.title),
-    cupRound: Math.min(3, count(player.cupRound)),
-    cups: count(player.cups),
-    month: typeof player.month === 'string' ? player.month : monthKey(),
-    monthWins: count(player.monthWins),
-    trophies: count(player.trophies),
+    ...statCard(player),
     friends,
     inbox: sanitizeInbox(player.inbox),
     note: note || '',
   };
 }
 
-async function readBoard(store, key) {
-  const raw = await store.get(key, { type: 'json' });
-  return Array.isArray(raw) ? raw.filter((row) => row && row.code) : [];
-}
-
-function publicRank(row) {
+/** El código de amigo de los demás no sale en la clasificación. */
+function publicRank(row, mine) {
+  const code = String(row.code || '');
   return {
-    code: String(row.code || ''),
+    code: code === mine ? code : maskCode(code),
     name: clipName(row.name),
     avatar: clipAvatar(row.avatar),
     title: clipTitle(row.title),
     wins: count(row.wins),
     trophies: count(row.trophies),
   };
-}
-
-async function upsertBoard(store, key, row, byTrophies = false) {
-  const board = (await readBoard(store, key)).filter((entry) => entry.code !== row.code);
-  board.push(row);
-  board.sort((a, b) => {
-    const score = byTrophies ? (b.trophies || 0) - (a.trophies || 0) : (b.wins || 0) - (a.wins || 0);
-    return score || String(a.name).localeCompare(String(b.name), 'es');
-  });
-  await store.setJSON(key, board.slice(0, 40));
-}
-
-async function touchBoards(store, player) {
-  const base = {
-    code: player.code,
-    name: player.name,
-    avatar: player.avatar || 'pipo',
-    title: clipTitle(player.title),
-  };
-  const row = { ...base, wins: player.won || 0, trophies: count(player.trophies) };
-  if ((player.won || 0) > 0) await upsertBoard(store, 'rank:life', row);
-  if ((player.monthWins || 0) > 0 && player.month) await upsertBoard(store, `rank:${player.month}`, { ...base, wins: player.monthWins, trophies: count(player.trophies) });
-  if ((player.played || 0) > 0 || (player.trophies || 0) > 0) await upsertBoard(store, 'rank:trophies', row, true);
-}
-
-async function settleMonth(store, player, body) {
-  const now = monthKey();
-  let reward = null;
-  const stored = typeof player.month === 'string' ? player.month : '';
-  if (stored && stored !== now && player.claimed !== stored) {
-    const board = await readBoard(store, `rank:${stored}`);
-    const place = board.findIndex((row) => row.code === player.code);
-    if (place >= 0 && place < 5) {
-      const titles = clipTitles([...(player.titles || []), 'podio']);
-      player.titles = titles;
-      if (!player.title) player.title = 'podio';
-      reward = {
-        coins: PRIZES[place],
-        gems: place < 3 ? 2 : 1,
-        title: 'podio',
-        place: place + 1,
-        month: stored,
-      };
-    }
-    player.claimed = stored;
-    player.monthWins = 0;
-  }
-  player.month = now;
-  if (String(body?.month || '') === now) player.monthWins = Math.max(player.monthWins || 0, count(body?.monthWins));
-  player.titles = clipTitles([...(player.titles || []), ...(Array.isArray(body?.titles) ? body.titles : [])]);
-  const wanted = clipTitle(body?.title);
-  player.title = !wanted || player.titles.includes(wanted) ? wanted : clipTitle(player.title);
-  player.cupRound = Math.min(3, count(body?.cupRound));
-  player.cups = Math.max(count(player.cups), count(body?.cups));
-  return reward;
 }
 
 const GATE_KEY = 'stats:gate';
@@ -298,12 +104,37 @@ async function bumpVisit(store, code) {
   return readGate(await store.get(GATE_KEY, { type: 'json' }));
 }
 
-async function finishHello(store, player, body) {
-  applyStats(player, body);
-  const reward = await settleMonth(store, player, body);
+function link(card, other) {
+  const list = card.friends || [];
+  if (list.some((entry) => entry.code === other.code)) return;
+  card.friends = list.concat([{ code: other.code, name: other.name, avatar: other.avatar || 'pipo' }]);
+}
+
+function unlink(card, code) {
+  card.friends = (card.friends || []).filter((entry) => entry.code !== code);
+  card.inbox = sanitizeInbox(card.inbox).filter((entry) => entry.from !== code);
+}
+
+/** El móvil solo elige nombre, avatar y qué título suyo enseña. Los números que mande se ignoran. */
+async function greet(store, before, body) {
+  const prize = await monthPrize(store, before);
+  let reward = null;
+  const player = await changePlayer(store, before.code, (card) => {
+    reward = null;
+    if (body.name) card.name = clipName(body.name);
+    if (body.avatar) card.avatar = clipAvatar(body.avatar);
+    if (Object.prototype.hasOwnProperty.call(body, 'title')) {
+      const wanted = clipTitle(body.title);
+      if (!wanted || (card.titles || []).includes(wanted)) card.title = wanted;
+    }
+    const owed = Array.isArray(card.owed) ? card.owed : [];
+    if (prize && card.month === prize.month) owed.push(prize);
+    turnMonth(card, prize);
+    reward = owed.shift() || null;
+    card.owed = owed;
+  });
   await touchBoards(store, player);
-  await writePlayer(store, player);
-  return { reward, friends: await hydrate(store, player) };
+  return { player, reward };
 }
 
 export async function handler(event) {
@@ -313,48 +144,29 @@ export async function handler(event) {
   if (event.httpMethod !== 'POST') return ok(405, { error: 'Método no permitido.' });
 
   try {
-    const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
-    const blobsToken = process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_AUTH_TOKEN;
-    const store = siteID && blobsToken
-      ? getStore({ name: 'nuck-players', consistency: 'strong', siteID, token: blobsToken })
-      : getStore({ name: 'nuck-players', consistency: 'strong' });
-
+    const store = playerStore();
     const body = JSON.parse(event.body || 'null');
     if (!body || typeof body !== 'object') return ok(400, { error: 'Petición inválida.' });
     const action = body.action;
     const code = normalizeCode(body.code);
     const token = String(body.token || '');
 
-    async function own() {
-      if (!code || !token) return null;
-      const player = await readPlayer(store, code);
-      if (!player || !sameToken(token, player.token)) return null;
-      return player;
-    }
+    const own = () => ownPlayer(store, code, token);
 
     if (action === 'hello') {
-      const current = await own();
-      if (current) {
-        const done = await finishHello(store, current, body);
-        return ok(200, { ...reply(current, done.friends), reward: done.reward });
-      }
-      if (code && await readPlayer(store, code)) {
-        return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
-      }
-      let nextCode = code || '';
-      if (!nextCode) {
-        for (let attempt = 0; attempt < 8; attempt += 1) {
-          const candidate = makeCode();
-          if (!(await readPlayer(store, candidate))) {
-            nextCode = candidate;
-            break;
-          }
+      let current = await own();
+      if (!current) {
+        if (code && await readPlayer(store, code)) {
+          return ok(403, { error: 'Ese perfil no es tuyo. Abre el juego en este móvil.' });
         }
+        for (let attempt = 0; attempt < 8 && !current; attempt += 1) {
+          const created = freshPlayer(attempt === 0 && code ? code : makeCode(), token.length >= 16 ? token : makeToken(), body);
+          if (await createPlayer(store, created)) current = created;
+        }
+        if (!current) return ok(503, { error: 'No se pudo crear el perfil. Prueba otra vez.' });
       }
-      if (!nextCode) return ok(503, { error: 'No se pudo crear el perfil. Prueba otra vez.' });
-      const created = fresh(nextCode, token && token.length >= 16 ? token : makeToken(), body);
-      const done = await finishHello(store, created, body);
-      return ok(200, { ...reply(created, done.friends), reward: done.reward });
+      const done = await greet(store, current, body);
+      return ok(200, { ...reply(done.player, await hydrate(store, done.player)), reward: done.reward });
     }
 
     if (action === 'metrics') {
@@ -384,29 +196,18 @@ export async function handler(event) {
       const already = mine.some((entry) => entry.code === friendCode);
       if (action === 'add') {
         if (!already && mine.length >= FRIEND_CAP) return ok(409, { error: 'La lista de amigos está llena.' });
-        if (!already) player.friends = mine.concat([{ code: friend.code, name: friend.name, avatar: friend.avatar || 'pipo' }]);
-        const theirs = friend.friends || [];
-        if (!theirs.some((entry) => entry.code === player.code)) {
-          friend.friends = theirs.concat([{ code: player.code, name: player.name, avatar: player.avatar || 'pipo' }]);
-          await writePlayer(store, friend);
-        }
-        await writePlayer(store, player);
-        return ok(200, reply(player, await hydrate(store, player), already ? 'Ya lo tenías agregado.' : `${friend.name} está en tus amigos.`));
+        const saved = await changePlayer(store, player.code, (card) => link(card, friend));
+        await changePlayer(store, friend.code, (card) => link(card, player));
+        return ok(200, reply(saved, await hydrate(store, saved), already ? 'Ya lo tenías agregado.' : `${friend.name} está en tus amigos.`));
       }
-      player.friends = mine.filter((entry) => entry.code !== friendCode);
-      player.inbox = sanitizeInbox(player.inbox).filter((entry) => entry.from !== friendCode);
-      if (friend) {
-        friend.friends = (friend.friends || []).filter((entry) => entry.code !== player.code);
-        friend.inbox = sanitizeInbox(friend.inbox).filter((entry) => entry.from !== player.code);
-        await writePlayer(store, friend);
-      }
-      await writePlayer(store, player);
-      return ok(200, reply(player, await hydrate(store, player), 'Amigo quitado.'));
+      const saved = await changePlayer(store, player.code, (card) => unlink(card, friendCode));
+      if (friend) await changePlayer(store, friend.code, (card) => unlink(card, player.code));
+      return ok(200, reply(saved, await hydrate(store, saved), 'Amigo quitado.'));
     }
 
     if (action === 'invite') {
       const friendCode = normalizeCode(body.friend);
-      const room = normalizeRoom(body.room);
+      const room = normalizeCode(body.room, ROOM_LEN);
       if (!friendCode) return ok(400, { error: 'El código de amigo tiene 6 letras.' });
       if (!room) return ok(400, { error: 'La sala no está lista.' });
       if (friendCode === player.code) return ok(400, { error: 'Ese código es el tuyo.' });
@@ -422,25 +223,27 @@ export async function handler(event) {
         room,
         at: Date.now(),
       };
-      const rest = sanitizeInbox(friend.inbox).filter((entry) => entry.from !== player.code);
-      friend.inbox = [invite, ...rest].slice(0, INBOX_CAP);
-      await writePlayer(store, friend);
+      await changePlayer(store, friend.code, (card) => {
+        const rest = sanitizeInbox(card.inbox).filter((entry) => entry.from !== player.code);
+        card.inbox = [invite, ...rest].slice(0, INBOX_CAP);
+      });
       return ok(200, reply(player, await hydrate(store, player), `Invitación enviada a ${friend.name}.`));
     }
 
     if (action === 'ranks') {
       const now = monthKey();
-      const life = (await readBoard(store, 'rank:life')).map(publicRank);
-      const month = (await readBoard(store, `rank:${now}`)).map(publicRank);
-      const trophies = (await readBoard(store, 'rank:trophies')).map(publicRank);
+      const life = (await readBoard(store, 'rank:life')).map((row) => publicRank(row, player.code));
+      const month = (await readBoard(store, `rank:${now}`)).map((row) => publicRank(row, player.code));
+      const trophies = (await readBoard(store, 'rank:trophies')).map((row) => publicRank(row, player.code));
       return ok(200, { ...reply(player, await hydrate(store, player)), life, month, trophies });
     }
 
     if (action === 'drop-invite') {
       const id = String(body.invite || '').trim();
-      player.inbox = sanitizeInbox(player.inbox).filter((entry) => entry.id !== id);
-      await writePlayer(store, player);
-      return ok(200, reply(player, await hydrate(store, player), ''));
+      const saved = await changePlayer(store, player.code, (card) => {
+        card.inbox = sanitizeInbox(card.inbox).filter((entry) => entry.id !== id);
+      });
+      return ok(200, reply(saved, await hydrate(store, saved), ''));
     }
 
     return ok(400, { error: 'Acción desconocida.' });

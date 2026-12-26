@@ -1,7 +1,7 @@
-import { getStore } from '@netlify/blobs';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { applyNuckMove, newNuck, rulesFromSeed, serverRoll } from '../../src/game/nuck.ts';
 import { clipTaunt } from '../../src/game/emotes.ts';
+import { creditMatch, openStore, ownPlayer, playerStore, sameToken } from '../lib/players.mjs';
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
@@ -185,17 +185,35 @@ async function updateRoom(store, code, change) {
   return { conflict: true };
 }
 
-function sameToken(given, stored) {
-  const left = Buffer.from(String(given || ''));
-  const right = Buffer.from(String(stored || ''));
-  if (!stored || left.length < 16 || left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
-}
-
 function sideFor(room, token) {
   if (sameToken(token, room.hostToken)) return 'you';
   if (sameToken(token, room.guestToken)) return 'foe';
   return null;
+}
+
+/** Código de quien llama, solo si demuestra que el perfil es suyo. */
+async function whoIs(body) {
+  return ownPlayer(playerStore(), body.player, body.key);
+}
+
+function freshSeed() {
+  return randomInt(1, 0xffffffff);
+}
+
+/** Apunta el resultado en los dos perfiles. winner: 'you' | 'foe' | '' si hay empate. */
+async function creditRoom(room, winner, abandon = false) {
+  const { hostId, guestId } = room;
+  if (hostId && hostId === guestId) return;
+  const store = playerStore();
+  const pay = (code, side, rival) => (code ? creditMatch(store, code, {
+    outcome: !winner ? 'draw' : winner === side ? 'win' : 'loss',
+    ranked: !!room.ranked,
+    cup: room.kind === 'cup',
+    rival: rival || 'anon',
+    abandon,
+  }) : null);
+  const paid = await Promise.allSettled([pay(hostId, 'you', guestId), pay(guestId, 'foe', hostId)]);
+  for (const one of paid) if (one.status === 'rejected') console.error('No se apuntó un resultado', one.reason);
 }
 
 async function snapshot(store, code, token) {
@@ -213,11 +231,7 @@ export async function handler(event) {
   }
 
   try {
-    const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
-    const blobsToken = process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_AUTH_TOKEN;
-    const store = siteID && blobsToken
-      ? getStore({ name: 'nuck-rooms', consistency: 'strong', siteID, token: blobsToken })
-      : getStore({ name: 'nuck-rooms', consistency: 'strong' });
+    const store = openStore('nuck-rooms');
 
     if (event.httpMethod === 'GET') {
       return ok(405, { error: 'La sala se consulta sin poner la clave en el enlace.' });
@@ -234,6 +248,7 @@ export async function handler(event) {
     }
 
     if (action === 'create') {
+      const me = await whoIs(body);
       for (let attempt = 0; attempt < 8; attempt += 1) {
         const code = makeCode();
         const existing = await readRoom(store, code);
@@ -244,6 +259,9 @@ export async function handler(event) {
           hostName: clipName(body.name, 'Anfitrión'),
           hostPartner: clipName(body.partner, ''),
           hostToken: makeToken(),
+          hostId: me?.code || '',
+          guestId: '',
+          ranked: false,
           guestName: null,
           guestPartner: '',
           guestToken: null,
@@ -276,6 +294,7 @@ export async function handler(event) {
       const code = normalizeCode(body.code);
       if (!code) return ok(400, { error: 'Código inválido.' });
       const guestToken = makeToken();
+      const me = await whoIs(body);
       const result = await updateRoom(store, code, (room) => {
         if (room.status !== 'lobby') return { done: true, error: 409, body: { error: 'Esa partida ya empezó.' } };
         if (room.guestToken) return { done: true, error: 409, body: { error: 'La sala ya tiene invitado.' } };
@@ -284,6 +303,7 @@ export async function handler(event) {
         room.guestBoard = clipSkin(body.board, 'clasico');
         room.guestDie = clipSkin(body.die, 'hueso');
         room.guestToken = guestToken;
+        room.guestId = me?.code || '';
         room.guestSeen = Date.now();
         room.notice = '';
         return { room };
@@ -310,9 +330,11 @@ export async function handler(event) {
         await store.setJSON(key, { waiters: fresh.filter((waiter) => waiter.ticket !== ticket), stamp: (current.stamp || 0) + 1 });
         return ok(200, { matched: true, ...mine.room });
       }
+      const me = await whoIs(body);
+      const cups = me ? me.trophies : 0;
       let other = null;
       if (kind === 'rank') {
-        const mineBand = rankBand(body.trophies);
+        const mineBand = rankBand(cups);
         let gap = 99;
         for (const waiter of fresh) {
           if (waiter.ticket === ticket || waiter.room) continue;
@@ -337,6 +359,9 @@ export async function handler(event) {
           hostName: other.name,
           hostPartner: other.partner || '',
           hostToken,
+          hostId: other.id || '',
+          guestId: me?.code || '',
+          ranked: kind === 'rank',
           guestName: clipName(body.name, 'Jugador'),
           guestPartner: clipName(body.partner, ''),
           guestToken,
@@ -363,19 +388,20 @@ export async function handler(event) {
         return ok(200, { matched: true, code, token: guestToken, role: 'guest' });
       }
       if (mine && !mine.room) {
-        mine.trophies = Math.max(0, Math.min(100000, Math.floor(Number(body.trophies) || 0)));
+        mine.trophies = cups;
         mine.at = Date.now();
       }
       const waiters = mine
         ? fresh
         : fresh.concat([{
           ticket,
+          id: me?.code || '',
           name: clipName(body.name, 'Jugador'),
           partner: clipName(body.partner, ''),
           board: clipSkin(body.board, 'clasico'),
           die: clipSkin(body.die, 'hueso'),
           token: makeToken(),
-          trophies: Math.max(0, Math.min(100000, Math.floor(Number(body.trophies) || 0))),
+          trophies: cups,
           at: Date.now(),
         }]);
       await store.setJSON(key, { waiters, stamp: (current.stamp || 0) + 1 });
@@ -426,12 +452,16 @@ export async function handler(event) {
     }
 
     if (action === 'leave') {
+      let quit = null;
       const result = await updateRoom(store, code, (room) => {
+        quit = null;
         const side = sideFor(room, token);
         if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
+        if (room.ranked && room.status === 'playing' && room.table && !room.table.over) quit = { room: structuredClone(room), winner: side === 'you' ? 'foe' : 'you' };
         if (side === 'you') return { done: true, remove: true };
         room.guestName = null;
         room.guestToken = null;
+        room.guestId = '';
         room.guestPartner = '';
         room.guestBoard = 'clasico';
         room.guestDie = 'hueso';
@@ -448,17 +478,16 @@ export async function handler(event) {
       if (result.error) return ok(result.error, result.body);
       if (result.remove) {
         await store.delete(code);
+        if (quit) await creditRoom(quit.room, quit.winner, true);
         return ok(200, { ok: true });
       }
       if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      if (quit) await creditRoom(quit.room, quit.winner, true);
       return ok(200, { ok: true });
     }
 
     if (action === 'start') {
-      const seed = Number(body.seed);
-      if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
-        return ok(400, { error: 'Semilla inválida.' });
-      }
+      const seed = freshSeed();
       const result = await updateRoom(store, code, (room) => {
         const side = sideFor(room, token);
         if (!side) return { done: true, error: 403, body: { error: 'No perteneces a esta sala.' } };
@@ -501,11 +530,14 @@ export async function handler(event) {
         if (move.kind === 'restart' && side !== 'you') {
           return { done: true, error: 403, body: { error: 'Solo el anfitrión pasa de ronda.' } };
         }
-        const next = move.kind === 'roll'
-          ? (room.table.turn === side ? serverRoll(room.table) : room.table)
+        // El azar se renueva en cada tirada: ver la mesa no sirve para saber qué sale después.
+        const dealt = move.kind === 'roll' || move.kind === 'coin' ? { ...room.table, rng: freshSeed() } : room.table;
+        const played = move.kind === 'roll'
+          ? (room.table.turn === side ? serverRoll(dealt) : dealt)
           : move.kind === 'restart'
-            ? applyNuckMove(room.table, 'you', { kind: 'restart', seed: randomBytes(4).readUInt32BE(0) || 1 })
-            : applyNuckMove(room.table, side, move);
+            ? applyNuckMove(room.table, 'you', { kind: 'restart', seed: freshSeed() })
+            : applyNuckMove(dealt, side, move);
+        const next = played === dealt ? room.table : played;
         if (next === room.table) {
           return { done: true, error: 409, body: { error: 'Esa jugada no vale.', room: publicRoom(room) } };
         }
@@ -519,6 +551,8 @@ export async function handler(event) {
       if (result.missing) return ok(404, { error: 'Esa sala no existe o ya caducó.' });
       if (result.error) return ok(result.error, result.body);
       if (!result.room) return ok(409, { error: 'La sala estaba ocupada. Prueba otra vez.' });
+      const table = result.room.table;
+      if (table.over) await creditRoom(result.room, table.draw ? '' : table.youWin ? 'you' : 'foe');
       return ok(200, publicRoom(result.room));
     }
 
@@ -532,7 +566,7 @@ export async function handler(event) {
         if (side === 'you') room.rematchHost = true;
         else room.rematchGuest = true;
         if (room.rematchHost && room.rematchGuest) {
-          const seed = randomBytes(4).readUInt32BE(0) || 1;
+          const seed = freshSeed();
           const opened = tableForStart(room, seed, room.rules);
           room.seed = seed;
           room.rules = opened.rules;

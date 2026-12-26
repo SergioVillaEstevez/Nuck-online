@@ -1,8 +1,9 @@
 import {
-  applyNuckMove, isRules, newNuck, rulesFromSeed, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
+  applyNuckMove, isRules, newNuck, type EffectFace, type NuckFace, type NuckMove, type NuckRules, type NuckSetup, type NuckSide, type NuckTable,
 } from './nuck';
 import { ownedSkin } from './shop';
 import { clipTaunt } from './emotes';
+import { loadPlayer } from './player';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
 export type RoomKind = 'classic' | 'duo' | 'cup' | 'wild' | 'rank';
@@ -84,6 +85,12 @@ interface Snapshot {
 
 type Listener = () => void;
 
+/** Con esto el servidor sabe en qué ficha apuntar el resultado de la sala. */
+function whoAmI(): { player: string; key: string } {
+  const { code, token } = loadPlayer();
+  return { player: code, key: token };
+}
+
 export interface RoomTaunt {
   side: NuckSide;
   id: string;
@@ -143,6 +150,7 @@ export class NuckRoom {
   private revision = 0;
   private rulesHold: NuckRules | '' = '';
   private closed = false;
+  private starting = false;
   private syncTail: Promise<void> = Promise.resolve();
   private timer?: number;
   private listeners = new Set<Listener>();
@@ -191,7 +199,7 @@ export class NuckRoom {
   }
 
   static async host(name: string, extra: { kind?: RoomKind; partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', name, kind: extra.kind, partner: extra.partner, board: extra.board, die: extra.die }) });
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'create', ...whoAmI(), name, kind: extra.kind, partner: extra.partner, board: extra.board, die: extra.die }) });
     if (!data.token || !data.code) throw new Error('No se pudo crear la sala.');
     const room = new NuckRoom('host', data.code);
     room.token = data.token;
@@ -205,7 +213,7 @@ export class NuckRoom {
   static async join(raw: string, name: string, extra: { partner?: string; board?: string; die?: string } = {}): Promise<NuckRoom> {
     const code = normalizeRoomCode(raw);
     if (!code) throw new Error('El código de sala debe tener 5 letras o números.');
-    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', code, name, partner: extra.partner, board: extra.board, die: extra.die }) });
+    const data = await api<Snapshot>({ method: 'POST', body: JSON.stringify({ action: 'join', ...whoAmI(), code, name, partner: extra.partner, board: extra.board, die: extra.die }) });
     if (!data.token) throw new Error('No se pudo entrar en la sala.');
     const room = new NuckRoom('guest', code);
     room.token = data.token;
@@ -255,33 +263,26 @@ export class NuckRoom {
 
   start(setup: NuckSetup = {}): boolean {
     if (this.role !== 'host' || this.status !== 'lobby' || !this.bothHere || this.closed) return false;
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const rolled = this.kind === 'cup' || this.kind === 'wild';
-    const rules = rolled ? rulesFromSeed(seed) : this.kind === 'rank' ? 'classic' : (setup.rules ?? this.rules);
-    if (rolled || this.kind === 'rank') this.rules = rules;
-    const table = newNuck(seed, { ...setup, rules });
-    this.revision = 0;
-    this.table = table;
-    this.status = 'playing';
+    if (this.starting) return true;
+    this.starting = true;
     this.notice = '';
-    this.emit();
+    // La mesa y su azar los crea el servidor: aquí se espera a que la mande.
     void api<Snapshot>({
       method: 'POST',
-      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, seed, table, rules: this.rules, board: this.hostBoard, die: this.hostDie }),
+      body: JSON.stringify({ action: 'start', code: this.code, token: this.token, rules: setup.rules ?? this.rules, board: this.hostBoard, die: this.hostDie }),
     }).then((data) => this.apply(data)).catch((error) => {
       if (this.closed) return;
-      this.status = 'lobby';
-      this.table = null;
-      this.revision = 0;
       this.notice = error instanceof Error ? error.message : 'No se pudo empezar.';
       this.emit();
+    }).finally(() => {
+      this.starting = false;
     });
     return true;
   }
 
   act(move: NuckMove): boolean {
     if (!this.table || this.status !== 'playing' || this.closed) return false;
-    const serverDeals = move.kind === 'roll';
+    const serverDeals = move.kind === 'roll' || move.kind === 'coin';
     const next = serverDeals ? this.table : applyNuckMove(this.table, this.side, move);
     if (!serverDeals && next === this.table) return false;
     const revision = this.revision;
@@ -460,10 +461,10 @@ export interface QueueHit {
   role?: 'host' | 'guest';
 }
 
-export async function seekMatch(name: string, ticket: string, kind: RoomKind, partner = '', look: { board?: string; die?: string; trophies?: number } = {}): Promise<QueueHit> {
+export async function seekMatch(name: string, ticket: string, kind: RoomKind, partner = '', look: { board?: string; die?: string } = {}): Promise<QueueHit> {
   return api<QueueHit>({
     method: 'POST',
-    body: JSON.stringify({ action: 'queue', name, ticket, kind, partner, board: look.board, die: look.die, trophies: look.trophies || 0 }),
+    body: JSON.stringify({ action: 'queue', ...whoAmI(), name, ticket, kind, partner, board: look.board, die: look.die }),
   });
 }
 

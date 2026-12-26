@@ -19,13 +19,14 @@ import {
 import { EMOTES, clipTaunt, dieCubeHtml, emoteById, emoteOwned, flightBits, flightHtml, isDieShow, loadout, shopEmotes } from './game/emotes';
 import { PASS_DOLLS, PASS_PETS, STARTER_DOLLS, STARTER_PETS, dollById, dollSvg, isPet } from './game/avatars';
 import {
-  CUP_ROUNDS, addFriend, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
+  CUP_ROUNDS, addFriend, adoptCard, applyTrophies, countVisit, dropFriend, dropInvite, earnTitle, equipTitle, helloPlayer, loadGate, loadPlayer, loadRanks, monthKey, pullReward, rememberMatch, savePlayer, sendInvite, titleName,
   type Gate,
   type Outcome, type Player, type RankRow,
 } from './game/player';
+import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
-import { friendsSvg, homeIcon, profileSvg, robotSvg, sceneSvg } from './game/scene';
+import { friendsSvg, homeIcon, introSvg, profileSvg, robotSvg, sceneSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -99,15 +100,15 @@ const invite = normalizeRoomCode(params.get('nuck') || '');
 const seat = savedSeat();
 const resume = Boolean(seat && (!invite || invite === seat.code));
 
+const OFFLINE_NOTE = 'No se pudo comprobar la partida. No suma.';
 const HOME_NOTE = '¡Elige tu mesa!';
-const INTRO_KEY = 'nuck-intro';
 /** El rótulo cae solo al llegar a la portada, no cada vez que se repinta. */
 let homeSeen = false;
 let ranksBack: 'pick' | 'online' = 'online';
 
 let screen: Screen = resume ? 'room' : invite ? 'friend' : 'pick';
-/** La presentación sale una sola vez por móvil: después se entra directo a la portada. */
-let intro: 'on' | 'off' = resume || localStorage.getItem(INTRO_KEY) === '1' ? 'off' : 'on';
+/** La presentación sale siempre al abrir. Si vuelves a una partida a medias, se salta. */
+let intro: 'on' | 'off' = resume ? 'off' : 'on';
 let introTimer = 0;
 let introLeaving = false;
 let mode: Mode = resume || invite ? 'online' : null;
@@ -177,6 +178,10 @@ let metricsOpen = false;
 let meter: Gate | null = null;
 let meterNote = '';
 let rewarded = false;
+/** Árbitro de la partida contra la IA. Sin él se juega, pero no suma. */
+let proof: RefereedMatch | null = null;
+/** Esperando la moneda del servidor. */
+let dealing = false;
 let rematchHold = false;
 let emoteSlot = 0;
 let emotePreview = '';
@@ -310,11 +315,12 @@ function tickShot(): void {
 
 function rushEventOne(): void {
   clearShot();
-  if (!local || !eventStake || local.over || local.turn !== 'you' || rolling || impact) return;
+  if (!local || !eventStake || local.over || local.turn !== 'you' || rolling || dealing || impact) return;
   local = { ...local, die: 1, offer: null, rolling: false };
   const cols = openColumns(local.you, local.rules);
   if (!cols.length) return;
   const col = cols[0]!;
+  proof?.log({ kind: 'rush' });
   const fx = planImpact(local, col);
   local = placeNuck(local, col);
   if (fx) armImpact(fx);
@@ -360,7 +366,42 @@ function syncPlayer(): void {
   });
 }
 
+/** Los resultados online los apunta el servidor al cerrar la jugada: se recogen un momento después. */
+function syncSoon(): void {
+  window.setTimeout(() => syncPlayer(), 1500);
+}
+
+function trust(card: Record<string, unknown>): void {
+  player = adoptCard(player, card);
+}
+
+/** Cierra la partida con el árbitro. Si no la da por buena, la ficha vuelve a lo que tiene el servidor. */
+function settleProof(): void {
+  const run = proof;
+  proof = null;
+  if (!run) return;
+  void run.finish().then((card) => {
+    if (card) {
+      trust(card);
+      return;
+    }
+    if (screen === 'npc' && !proof) {
+      if (ranked) trophyNote = OFFLINE_NOTE;
+      if (intent === 'cup') cupNote = OFFLINE_NOTE;
+      note = OFFLINE_NOTE;
+      render();
+    }
+    syncPlayer();
+  });
+}
+
+/** Tirada o moneda de la mesa local. La da el árbitro; sin conexión, el móvil. */
+async function deal(want: { kind: 'roll' } | { kind: 'coin'; call: 'cara' | 'cruz' }): Promise<NuckTable | null> {
+  return proof?.counts ? proof.deal(want) : null;
+}
+
 function resetVisuals(): void {
+  dealing = false;
   clearTimers();
   clearImpact();
   clearSkullFx();
@@ -606,7 +647,9 @@ function onRoom(next: NuckRoom): void {
     }
   }
   if (next.status === 'ended' && !next.table && (screen === 'room' || screen === 'play')) {
-    const line = next.notice || 'La sala ya no está.';
+    const quit = ranked && screen === 'play' && !rewarded;
+    const line = quit ? 'El rival se fue. Si la partida había empezado, ganas por abandono.' : next.notice || 'La sala ya no está.';
+    if (quit) syncSoon();
     forgetSeat();
     setRoom(null);
     screen = 'pick';
@@ -657,7 +700,7 @@ function onRoom(next: NuckRoom): void {
       rewarded = true;
       trophyNote = trophyWords(before, 'win');
       note = 'El rival se fue. Victoria por abandono.';
-      syncPlayer();
+      syncSoon();
     } else note = next.notice || 'La partida terminó.';
   }
 }
@@ -708,6 +751,7 @@ function goPick(): void {
 }
 
 function beginMatch(): void {
+  proof = null;
   rewarded = false;
   rematchHold = false;
   clearLiveTaunt();
@@ -760,6 +804,7 @@ function playEvent(kind: EventKind): void {
   setRoom(null);
   mode = 'npc';
   local = newNuck(seed, { rules });
+  proof = new RefereedMatch('event', rules, seed);
   screen = 'npc';
   note = `Entrada ${entry}. La mesa pone otras ${entry}. Bote ${eventStake.pot}.`;
   render();
@@ -835,8 +880,14 @@ function settleEvent(won: boolean, draw: boolean): void {
   }
   locker = advancePass(locker);
   const outcome: Outcome = draw ? 'draw' : won ? 'win' : 'loss';
-  player = rememberMatch(player, outcome);
-  syncPlayer();
+  if (proof?.counts && !eventStake.folded) player = rememberMatch(player, outcome);
+  if (!eventStake.folded) settleProof();
+}
+
+function openNpc(rules: NuckRules): void {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  local = newNuck(seed, { rules });
+  proof = new RefereedMatch('npc', rules, seed);
 }
 
 function playNpc(rules: NuckRules = 'classic'): void {
@@ -851,7 +902,7 @@ function playNpc(rules: NuckRules = 'classic'): void {
   resetVisuals();
   setRoom(null);
   mode = 'npc';
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], { rules });
+  openNpc(rules);
   screen = 'npc';
   note = '';
   render();
@@ -866,6 +917,10 @@ function openOnline(): void {
 }
 
 function settleCup(table: NuckTable): void {
+  if (mode === 'npc' && !proof?.counts) {
+    cupNote = OFFLINE_NOTE;
+    return;
+  }
   const index = Math.min(cupAt, CUP_ROUNDS.length - 1);
   const round = CUP_ROUNDS[index]!;
   if (table.draw) {
@@ -922,6 +977,7 @@ function playCupLocal(): void {
   const rules = rulesFromSeed(seed);
   localRules = rules;
   local = newNuck(seed, { rules });
+  proof = new RefereedMatch('cup', rules, seed);
   screen = 'npc';
   note = '';
   render();
@@ -943,6 +999,7 @@ function playRankedLocal(line = ''): void {
   mode = 'npc';
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
   local = newNuck(seed, { rules: 'classic' });
+  proof = new RefereedMatch('rank', 'classic', seed);
   local = {
     ...local,
     line: line || `${band.name} · CPU ${band.blurb}`,
@@ -1021,7 +1078,7 @@ function beginQueue(): void {
 function seekWithCap(ms: number): Promise<Awaited<ReturnType<typeof seekMatch>>> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => reject(new Error('La búsqueda tardó demasiado.')), ms);
-    seekMatch(mates.a.trim() || name, queueTicket, queueKind(), intent === 'duo' ? mates.b.trim() : '', { board: locker.board, die: locker.die, trophies: player.trophies }).then((hit) => {
+    seekMatch(mates.a.trim() || name, queueTicket, queueKind(), intent === 'duo' ? mates.b.trim() : '', { board: locker.board, die: locker.die }).then((hit) => {
       window.clearTimeout(timer);
       resolve(hit);
     }, (error: unknown) => {
@@ -1188,7 +1245,7 @@ function leave(): void {
   const live = ranked && (screen === 'npc' || screen === 'play');
   const table = live ? rawTable() : null;
   let abandon = '';
-  if (live && table && !table.over && !rewarded) {
+  if (live && table && !table.over && !rewarded && (mode === 'online' || proof?.counts)) {
     const before = player.trophies;
     player = applyTrophies(player, 'loss');
     player = rememberMatch(player, 'loss');
@@ -1197,7 +1254,8 @@ function leave(): void {
     abandon = player.trophies < before
       ? `Abandonas: −1 trofeo. Sigues en ${band.name}.`
       : `Abandonas. Sigues en 0 trofeos, ${band.name}.`;
-    syncPlayer();
+    if (mode === 'online') syncSoon();
+    else void proof?.drop().then((card) => { if (card) trust(card); });
   }
   goPick();
   if (abandon) {
@@ -1214,7 +1272,8 @@ function restartNpc(): void {
   beginMatch();
   dropTutorialOffer();
   resetVisuals();
-  local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], { rules: localRules });
+  if (duoLocal) local = newNuck(crypto.getRandomValues(new Uint32Array(1))[0], { rules: localRules });
+  else openNpc(localRules);
   render();
 }
 
@@ -1226,12 +1285,14 @@ function startMatch(): void {
   }
 }
 
-function playRoll(commit: () => void): void {
+function playRoll(commit: () => void, ready: Promise<unknown> = Promise.resolve()): void {
   rollSerial += 1;
+  const serial = rollSerial;
   rolling = true;
   render();
   const wait = reduceMotion.matches ? 140 : 880;
-  timers.push(window.setTimeout(() => {
+  timers.push(window.setTimeout(() => void ready.then(() => {
+    if (serial !== rollSerial) return;
     rolling = false;
     commit();
     settleUntil = performance.now() + (reduceMotion.matches ? 0 : 520);
@@ -1241,7 +1302,7 @@ function playRoll(commit: () => void): void {
         if (screen === 'npc' || screen === 'play') render();
       }, 540));
     }
-  }, wait));
+  }), wait));
 }
 
 function foeDelay(): number {
@@ -1267,14 +1328,26 @@ function foeAct(): void {
     return;
   }
   const power = foePowerMove(local);
+  if (power?.kind === 'coin') {
+    tossCoin(power);
+    return;
+  }
   if (power) {
     local = applyNuckMove(local, 'foe', power);
     render();
     scheduleFoe();
     return;
   }
+  const asked = deal({ kind: 'roll' });
+  let dealt: NuckTable | null = null;
+  void asked.then((table) => { dealt = table; });
   playRoll(() => {
     if (!local || local.over || local.turn !== 'foe') return;
+    if (dealt) {
+      local = dealt;
+      timers.push(window.setTimeout(() => (local?.offer ? foeKeep() : foePlace()), reduceMotion.matches ? 80 : 640));
+      return;
+    }
     if (local.rules === 'hand') {
       const face = pullDie('foe', false);
       const mate = pullDie('foe', false);
@@ -1286,12 +1359,25 @@ function foeAct(): void {
     }
     local = applyNuckMove(local, 'foe', { kind: 'roll', face: pullDie('foe', local.rules === 'fx') });
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 640));
+  }, asked);
+}
+
+function tossCoin(move: { kind: 'coin'; call: 'cara' | 'cruz' }): void {
+  if (!local || dealing) return;
+  const serial = rollSerial;
+  dealing = true;
+  void deal(move).then((dealt) => {
+    if (serial !== rollSerial || !local) return;
+    dealing = false;
+    local = dealt ?? applyNuckMove(local, local.turn, move);
+    render();
+    scheduleFoe();
   });
 }
 
 function npcLevel(): CpuLevel {
   if (eventStake) return 'hard';
-  return ranked ? cpuLevel : 'hard';
+  return ranked ? proof?.skill?.level ?? cpuLevel : 'hard';
 }
 
 function foeKeep(): void {
@@ -1311,7 +1397,7 @@ function foePlace(): void {
     timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
     return;
   }
-  const col = foeNuckPick(local, npcLevel(), !eventStake && ranked && cpuLegend);
+  const col = foeNuckPick(local, npcLevel(), !eventStake && ranked && (proof?.skill?.legend ?? cpuLegend));
   const fx = planImpact(local, col);
   local = placeNuck(local, col);
   if (fx) armImpact(fx);
@@ -1325,19 +1411,22 @@ function localPlay(): boolean {
 
 function roll(): void {
   const table = viewTable();
-  if (impact || skullFx || !table || rolling || table.over || table.die !== null || kitOf(table).aim) return;
+  if (impact || skullFx || !table || rolling || dealing || table.over || table.die !== null || kitOf(table).aim) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
   if (localPlay()) {
+    const asked = deal({ kind: 'roll' });
+    let dealt: NuckTable | null = null;
+    void asked.then((next) => { dealt = next; });
     const face = pullDie(table.turn, table.rules === 'fx');
     const drawn = table.rules === 'hand' ? pullDie(table.turn, false) : undefined;
     const mate = drawn && isPip(drawn) ? drawn : undefined;
     const move = mate && isPip(face) ? { kind: 'roll' as const, face, mate } : { kind: 'roll' as const, face };
     playRoll(() => {
       if (!local || local.turn === undefined) return;
-      local = applyNuckMove(local, local.turn, move);
-    });
+      local = dealt ?? applyNuckMove(local, local.turn, move);
+    }, asked);
     return;
   }
   if (!room) return;
@@ -1357,6 +1446,7 @@ function keepFace(index: 0 | 1): void {
   if (!duoLocal && table.turn !== 'you') return;
   if (localPlay()) {
     if (!local) return;
+    proof?.log({ kind: 'keep', index });
     local = applyNuckMove(local, local.turn, { kind: 'keep', index });
     render();
     scheduleFoe();
@@ -1371,6 +1461,7 @@ function chooseFace(face: NuckFace): void {
   if (!duoLocal && table.turn !== 'you') return;
   if (localPlay()) {
     if (!local) return;
+    proof?.log({ kind: 'choose', face });
     local = chooseNumber(local, face);
     render();
     return;
@@ -1380,7 +1471,7 @@ function chooseFace(face: NuckFace): void {
 
 function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil' } | { kind: 'ward'; col: number } | { kind: 'smash'; col: number }): void {
   const table = viewTable();
-  if (impact || skullFx || !table || rolling || table.over) return;
+  if (impact || skullFx || !table || rolling || dealing || table.over) return;
   if (!duoLocal && table.turn !== 'you') return;
   coinAsk = false;
   armingWard = false;
@@ -1388,6 +1479,11 @@ function usePower(move: { kind: 'coin'; call: 'cara' | 'cruz' } | { kind: 'veil'
     if (!local) return;
     const next = applyNuckMove(local, local.turn, move);
     if (next === local) return;
+    if (move.kind === 'coin') {
+      tossCoin(move);
+      return;
+    }
+    proof?.log(move);
     local = next;
     render();
     scheduleFoe();
@@ -1405,6 +1501,7 @@ function place(col: number): void {
   const fx = planImpact(table, col);
   if (localPlay()) {
     if (!local) return;
+    proof?.log({ kind: 'place', col });
     local = applyNuckMove(local, local.turn, { kind: 'place', col });
     if (fx) armImpact(fx);
     render();
@@ -2739,14 +2836,16 @@ function renderMatch(): string {
         locker = grantCoins(locker, purseNote);
         locker = advancePass(locker);
         const outcome: Outcome = table.draw ? 'draw' : table.youWin ? 'win' : 'loss';
+        const counts = mode === 'online' || !!proof?.counts;
         if (ranked) {
           const before = player.trophies;
-          player = applyTrophies(player, outcome);
-          trophyNote = trophyWords(before, outcome);
+          if (counts) player = applyTrophies(player, outcome);
+          trophyNote = counts ? trophyWords(before, outcome) : OFFLINE_NOTE;
         }
-        player = rememberMatch(player, outcome);
+        if (counts) player = rememberMatch(player, outcome);
         if (intent === 'cup') settleCup(table);
-        syncPlayer();
+        if (mode === 'online') syncSoon();
+        else settleProof();
       }
     }
   }
@@ -3130,14 +3229,6 @@ function shell(): string {
   `;
 }
 
-function introCube(side: 'a' | 'b'): string {
-  const faces = ([1, 2, 3, 4, 5, 6] as NuckFace[])
-    .map((n) => `<div class="cube-face f${n}">${pipsHtml(n)}</div>`)
-    .join('');
-  const label = side === 'a' ? 'Dado 6' : 'Dado 1';
-  return `<div class="cube-scene intro-scene ${side}" role="img" aria-label="${label}"><div class="cube intro-cube ${side}">${faces}</div></div>`;
-}
-
 function adHtml(): string {
   if (!adUntil) return '';
   const left = Math.max(0, Math.ceil((adUntil - performance.now()) / 1000));
@@ -3158,8 +3249,7 @@ function introHtml(): string {
   if (intro !== 'on' || introLeaving) return '';
   return `
     <div class="intro" data-act="skip-intro">
-      <div class="intro-dice">${introCube('a')}${introCube('b')}</div>
-      <p class="intro-word">Neiver <span>Games</span></p>
+      ${introSvg()}
       <p class="intro-skip">Toca para seguir</p>
     </div>`;
 }
@@ -3187,9 +3277,8 @@ function dismissIntro(): void {
 
 function armIntro(): void {
   if (intro !== 'on' || introTimer || introLeaving) return;
-  localStorage.setItem(INTRO_KEY, '1');
   playCasinoDice();
-  introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 900 : 2600);
+  introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 1200 : 3000);
 }
 
 function render(): void {
@@ -3864,6 +3953,7 @@ app.addEventListener('click', (event) => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
       const carried = local;
       resetVisuals();
+      proof = null;
       local = continueMatch(carried, seed);
       render();
       scheduleFoe();

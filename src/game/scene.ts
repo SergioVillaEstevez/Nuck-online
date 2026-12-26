@@ -115,6 +115,29 @@ export function sceneSvg(avatar: string): string {
   </svg>`;
 }
 
+/** Presentación del estudio: las letras caen como dados sobre la mesa. */
+export function introSvg(): string {
+  const word = [...'NEIVER'];
+  return `<svg class="intro-scene" viewBox="0 0 400 330" role="img" aria-label="Neiver Games">
+    ${DEFS}
+    <g class="intro-rays" fill="#ffcf5a">${Array.from({ length: 12 }, (_, i) => `<path d="M200 150 105-900h190z" transform="rotate(${i * 30} 200 150)"/>`).join('')}</g>
+    <ellipse cx="200" cy="165" rx="200" ry="135" fill="url(#hm-glow)"/>
+    <g class="intro-table">${TABLE}${chip(70, 238, '#7b5cff', 3)}${chip(332, 238, '#ff4d8d', 3)}</g>
+    <g class="intro-roll left">${die(166, 222, 54, -9, 6, 'gold')}</g>
+    <g class="intro-roll right">${die(234, 226, 54, 8, 6, 'gold')}</g>
+    ${word.map((char, i) => `<g class="intro-letter" style="--i:${i}"><g transform="translate(${38 + i * 64.8} ${i % 2 ? 84 : 92}) rotate(${[-6, 4, -3, 5, -4, 6][i]}) scale(.72)">
+      <rect x="-39" y="-31" width="78" height="78" rx="17" fill="#c69a68" stroke="${INK}" stroke-width="4"/>
+      <rect x="-39" y="-39" width="78" height="78" rx="17" fill="url(#hm-bone)" stroke="${INK}" stroke-width="4"/>
+      <text y="23" text-anchor="middle" font-family="Bungee, sans-serif" font-size="60" fill="#e0355f" stroke="${INK}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${char}</text>
+    </g></g>`).join('')}
+    <g class="intro-games">
+      <path d="M92 132h216l-14 20 14 20H92l14-20z" fill="#7b3fe4" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <text x="205" y="163" text-anchor="middle" font-family="Bungee, sans-serif" font-size="29" letter-spacing="10" fill="#ffd23a" stroke="${INK}" stroke-width="5" paint-order="stroke" stroke-linejoin="round">GAMES</text>
+    </g>
+    <g class="intro-stars" fill="#ffd23a"><path d="M24 24l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/><path d="M370 14l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#ff7fae"/><path d="M52 160l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#7ecbff"/><path d="M350 150l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>
+  </svg>`;
+}
+
 function bulbs(): string {
   const tones = ['#ffd23a', '#ff7fae', '#7ecbff', '#6fe08f'];
   return `<path d="M0 10q50 34 100 0q50 34 100 0q50 34 100 0q50 34 100 0" fill="none" stroke="#6b4a86" stroke-width="3"/>${[25, 50, 75, 125, 150, 175, 225, 250, 275, 325, 350, 375]

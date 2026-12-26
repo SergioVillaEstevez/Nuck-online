@@ -27,6 +27,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/nuck-match"
+  to = "/.netlify/functions/nuck-match"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

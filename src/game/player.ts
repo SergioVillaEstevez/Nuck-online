@@ -267,27 +267,41 @@ async function post(body: unknown): Promise<Record<string, unknown>> {
   return data;
 }
 
+/** El marcador lo lleva el servidor: lo que diga sustituye a lo que hubiera en el móvil. */
+function scores(local: Player, data: Record<string, unknown>): Partial<Player> {
+  const pick = (key: 'played' | 'won' | 'lost' | 'draws' | 'cups' | 'cupRound' | 'monthWins' | 'trophies'): number =>
+    (typeof data[key] === 'number' ? num(data[key]) : local[key]);
+  return {
+    played: pick('played'),
+    won: pick('won'),
+    lost: pick('lost'),
+    draws: pick('draws'),
+    titles: Array.isArray(data.titles) ? clipTitles(data.titles) : local.titles,
+    title: typeof data.title === 'string' ? data.title : local.title,
+    cupRound: pick('cupRound'),
+    cups: pick('cups'),
+    month: typeof data.month === 'string' ? data.month : local.month,
+    monthWins: pick('monthWins'),
+    trophies: pick('trophies'),
+  };
+}
+
+/** Aplica el resultado que acaba de apuntar el servidor sin tocar nombre, amigos ni avisos. */
+export function adoptCard(local: Player, card: Record<string, unknown>): Player {
+  const next = sanitize({ ...local, ...scores(local, card) });
+  savePlayer(next);
+  return next;
+}
+
 function adopt(local: Player, data: Record<string, unknown>): Player {
   const friends = Array.isArray(data.friends) ? data.friends : local.friends;
   const inbox = Array.isArray(data.inbox) ? data.inbox : local.inbox;
-  const titles = clipTitles([...(local.titles || []), ...(Array.isArray(data.titles) ? data.titles : [])]);
-  const month = typeof data.month === 'string' && /^\d{4}-\d{2}$/.test(data.month) ? data.month : local.month;
   const next = sanitize({
     code: typeof data.code === 'string' ? data.code : local.code,
     token: typeof data.token === 'string' ? data.token : local.token,
     name: typeof data.name === 'string' ? data.name : local.name,
     avatar: typeof data.avatar === 'string' && data.avatar ? data.avatar : local.avatar,
-    played: Math.max(local.played, num(data.played)),
-    won: Math.max(local.won, num(data.won)),
-    lost: Math.max(local.lost, num(data.lost)),
-    draws: Math.max(local.draws, num(data.draws)),
-    titles,
-    title: typeof data.title === 'string' ? data.title : local.title,
-    cupRound: typeof data.cupRound === 'number' ? data.cupRound : local.cupRound,
-    cups: Math.max(local.cups, num(data.cups)),
-    month,
-    monthWins: month === local.month ? Math.max(local.monthWins, num(data.monthWins)) : num(data.monthWins),
-    trophies: typeof data.trophies === 'number' ? num(data.trophies) : local.trophies,
+    ...scores(local, data),
     friends,
     inbox,
   });
@@ -302,17 +316,7 @@ function payload(player: Player, action: string, extra: Record<string, unknown> 
     token: player.token,
     name: player.name,
     avatar: player.avatar,
-    played: player.played,
-    won: player.won,
-    lost: player.lost,
-    draws: player.draws,
-    titles: player.titles,
     title: player.title,
-    cupRound: player.cupRound,
-    cups: player.cups,
-    month: monthKey(),
-    monthWins: player.month === monthKey() ? player.monthWins : 0,
-    trophies: player.trophies,
     ...extra,
   };
 }
