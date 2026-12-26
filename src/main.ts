@@ -25,6 +25,7 @@ import {
 } from './game/player';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
+import { homeIcon, robotSvg, sceneSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -98,8 +99,15 @@ const invite = normalizeRoomCode(params.get('nuck') || '');
 const seat = savedSeat();
 const resume = Boolean(seat && (!invite || invite === seat.code));
 
+const HOME_NOTE = '¡Elige tu mesa!';
+const INTRO_KEY = 'nuck-intro';
+/** El rótulo cae solo al llegar a la portada, no cada vez que se repinta. */
+let homeSeen = false;
+let ranksBack: 'pick' | 'online' = 'online';
+
 let screen: Screen = resume ? 'room' : invite ? 'friend' : 'pick';
-let intro: 'on' | 'off' = resume ? 'off' : 'on';
+/** La presentación sale una sola vez por móvil: después se entra directo a la portada. */
+let intro: 'on' | 'off' = resume || localStorage.getItem(INTRO_KEY) === '1' ? 'off' : 'on';
 let introTimer = 0;
 let introLeaving = false;
 let mode: Mode = resume || invite ? 'online' : null;
@@ -120,7 +128,7 @@ let note = resume
   ? 'Volviendo a la mesa…'
   : invite
     ? `Sala ${invite} lista. Escribe tu nombre y pulsa Entrar.`
-    : '¡Elige tu mesa!';
+    : HOME_NOTE;
 let busy = false;
 let room: NuckRoom | null = null;
 let local: NuckTable | null = null;
@@ -694,7 +702,7 @@ function goPick(): void {
   noticesOpen = false;
   rematchHold = false;
   clearLiveTaunt();
-  note = '¡Elige tu mesa!';
+  note = HOME_NOTE;
   render();
 }
 
@@ -2108,71 +2116,45 @@ function renderBuddies(): string {
 }
 
 function renderPick(): string {
+  const who = player.name.trim() || 'Jugador';
+  const news = note && note !== HOME_NOTE ? `<p class="tip hm-news" role="status">${escapeHtml(note)}</p>` : '';
   return `
     <section class="lobby home">
-      <article class="id-card">
-        <button type="button" class="id-open" data-act="profile">
-          <span class="id-portrait">${dollSvg(player.avatar)}</span>
-          <span class="id-copy">
-            <span class="id-kicker">${escapeHtml(player.title ? titleName(player.title) : 'Tu ficha')}</span>
-            <strong>${escapeHtml(player.name.trim() || 'Jugador')}</strong>
-            <small>${escapeHtml(rankFor(player.trophies).name)}</small>
-            <em>${escapeHtml(player.code)}</em>
-          </span>
-          <ul class="id-stats">
-            <li class="played"><b>${player.played}</b><span>Partidas</span></li>
-            <li class="won"><b>${player.won}</b><span>Ganadas</span></li>
-            <li class="lost"><b>${player.lost}</b><span>Derrotas</span></li>
-            <li class="draw"><b>${player.draws}</b><span>Empates</span></li>
-          </ul>
+      <div class="hm-top">
+        <button type="button" class="hm-me" data-act="profile" aria-label="Tu ficha, ${escapeAttr(who)}">
+          <span class="hm-face">${dollSvg(player.avatar)}</span>
+          <span class="hm-who"><strong>${escapeHtml(who)}</strong>${cupsHtml(player.trophies, false)}</span>
         </button>
         ${crestButton(player.trophies, player.name || 'Tú')}
-        <button type="button" class="cup-count" data-act="rank-map" data-cups="${player.trophies}" data-who="${escapeAttr(player.name || 'Tú')}" aria-label="${player.trophies} trofeos"><b>${player.trophies}</b>${trophySvg()}</button>
-      </article>
-      <ul class="party-tags">
-        <li>×2 iguales</li>
-        <li>×3 triple</li>
-        <li>¡Ruina!</li>
-      </ul>
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="local">
-          <span class="kicker">Contra la IA</span>
-          <strong>Partida local</strong>
-          <small>Enfréntate a la IA</small>
-        </button>
-        <button type="button" class="mode friends" data-act="online">
-          <span class="kicker">Con otros</span>
-          <strong>Online</strong>
-          <small>Jugar con amigo o buscar partida</small>
-        </button>
-        <button type="button" class="mode cup" data-act="tournament">
-          <span class="kicker">Octavos a la final</span>
-          <strong>Torneo</strong>
-          <small>Local u online</small>
-        </button>
-        <button type="button" class="mode fx" data-act="modes">
-          <span class="kicker">Dados especiales</span>
-          <strong>Modos</strong>
-          <small>Oro, cara o cruz, astucia y 2 vs 2</small>
-        </button>
-        <button type="button" class="mode event" data-act="events">
-          <span class="kicker">Apuesta</span>
-          <strong>${coinMark()} Eventos</strong>
-          <small>Entrada, bote y cosméticos</small>
-        </button>
-        <button type="button" class="mode shop" data-act="shop">
-          <span class="kicker">${locker.coins} monedas · ${locker.gems} gemas</span>
-          <strong>Tienda</strong>
-          <small>Épocas, gala y pase</small>
-        </button>
-        <button type="button" class="mode pals" data-act="buddies">
-          <span class="kicker">${player.friends.length} ${player.friends.length === 1 ? 'amigo' : 'amigos'}</span>
-          <strong>Amigos</strong>
-          <small>Códigos e invitaciones</small>
-        </button>
       </div>
-      ${tutorialButton('panel')}
-      <p class="tip">${escapeHtml(note)}</p>
+      <header class="hm-hero${homeSeen ? '' : ' enter'}">
+        <h1 class="hm-sr">Nuck</h1>
+        ${sceneSvg(player.avatar)}
+        <p class="hm-line">Multiplica tus dados. <b>Rompe los del rival.</b></p>
+      </header>
+      <div class="hm-play">
+        <button type="button" class="hm-go solo" data-act="local">
+          <span><strong>Partida local</strong><small>Juega ya contra la IA</small></span>
+          <span class="hm-cast" aria-hidden="true">${robotSvg()}</span>
+        </button>
+        <button type="button" class="hm-go net" data-act="online">
+          <span><strong>Online</strong><small>Con un amigo o un rival</small></span>
+          <span class="hm-cast" aria-hidden="true">${dollSvg('lula')}${dollSvg('menta')}</span>
+        </button>
+        <button type="button" class="hm-learn${offerTutorial ? ' new' : ''}" data-act="tutorial">${offerTutorial ? '¿Primera vez? ' : ''}<b>Cómo se juega</b></button>
+        ${news}
+      </div>
+      <div class="hm-more">
+        <button type="button" class="hm-tile cup" data-act="tournament">${homeIcon('cup')}<strong>Torneo</strong><small>Gana la final</small></button>
+        <button type="button" class="hm-tile fx" data-act="modes">${homeIcon('star')}<strong>Modos</strong><small>Dados especiales</small></button>
+        <button type="button" class="hm-tile event" data-act="events">${homeIcon('coins')}<strong>Eventos</strong><small>Apuesta monedas</small></button>
+      </div>
+      <nav class="hm-nav" aria-label="Menú">
+        <button type="button" data-act="shop" aria-label="Tienda, tienes ${locker.coins} monedas y ${locker.gems} gemas">${homeIcon('shop')}<span>Tienda</span><i class="hm-coins">${coinMark()}${locker.coins}</i></button>
+        <button type="button" data-act="buddies">${homeIcon('pals')}<span>Amigos</span></button>
+        <button type="button" data-act="ranks">${homeIcon('ranks')}<span>Ranking</span></button>
+        <button type="button" data-act="profile">${homeIcon('me')}<span>Perfil</span></button>
+      </nav>
     </section>
   `;
 }
@@ -2483,7 +2465,7 @@ function renderRanks(): string {
     : `<p class="tip">${rankTab === 'month' ? 'Este mes todavía no hay victorias.' : 'Todavía no hay victorias.'}</p>`;
   return `
     <section class="lobby desk">
-      <button type="button" class="back-party" data-act="online-back">← Online</button>
+      <button type="button" class="back-party" data-act="${ranksBack === 'pick' ? 'back' : 'online-back'}">← ${ranksBack === 'pick' ? 'Inicio' : 'Online'}</button>
       ${gate('online', 'Clasificación', 'Trofeos públicos, amigos y el mes.')}
       <div class="rank-tabs" role="tablist">
         <button type="button" class="${rankTab === 'trophies' ? 'on' : ''}" data-act="rank-tab" data-tab="trophies">Trofeos</button>
@@ -3209,14 +3191,16 @@ function dismissIntro(): void {
 
 function armIntro(): void {
   if (intro !== 'on' || introTimer || introLeaving) return;
+  localStorage.setItem(INTRO_KEY, '1');
   playCasinoDice();
-  introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 900 : 3400);
+  introTimer = window.setTimeout(() => dismissIntro(), reduceMotion.matches ? 900 : 2600);
 }
 
 function render(): void {
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
   app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + adHtml() + introHtml();
+  homeSeen = screen === 'pick' && intro === 'off';
   if (adUntil) paintAd();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'emotes' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
@@ -3818,6 +3802,7 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (act === 'ranks') {
+    ranksBack = screen === 'pick' ? 'pick' : 'online';
     screen = 'ranks';
     note = '';
     render();
