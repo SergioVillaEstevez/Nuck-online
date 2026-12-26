@@ -28,6 +28,7 @@ import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { clearFx, fxCombo, fxComet, fxCurse, fxParty, fxShatter, fxThump, fxWord, type Spot } from './game/fx';
+import { paintBoards } from './game/worlds';
 import { friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
@@ -97,6 +98,7 @@ const PIPS: Record<NuckFace, number[]> = {
 };
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
+paintBoards();
 const params = new URLSearchParams(location.search);
 const invite = normalizeRoomCode(params.get('nuck') || '');
 const seat = savedSeat();

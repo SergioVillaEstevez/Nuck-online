@@ -10,11 +10,11 @@ export interface ShopItem {
 }
 
 export const BOARDS: ShopItem[] = [
-  { id: 'clasico', name: 'Clásico', blurb: 'Tapete de casino', price: 0, currency: 'coins' },
-  { id: 'roma', name: 'Roma', blurb: 'Mármol y terracota', price: 50, currency: 'coins' },
-  { id: 'medieval', name: 'Medieval', blurb: 'Tablas de taberna', price: 60, currency: 'coins' },
-  { id: 'belle', name: 'Belle Époque', blurb: 'Terciopelo burdeos', price: 75, currency: 'coins' },
-  { id: 'diner', name: 'Años 50', blurb: 'Soda y formica', price: 70, currency: 'coins' },
+  { id: 'clasico', name: 'Clásico', blurb: 'Luces de recreativa', price: 0, currency: 'coins' },
+  { id: 'roma', name: 'Roma', blurb: 'Un templo de mármol', price: 50, currency: 'coins' },
+  { id: 'medieval', name: 'Medieval', blurb: 'Un castillo con antorchas', price: 60, currency: 'coins' },
+  { id: 'belle', name: 'Belle Époque', blurb: 'Un teatro de terciopelo', price: 75, currency: 'coins' },
+  { id: 'diner', name: 'Años 50', blurb: 'Una cafetería con batidos', price: 70, currency: 'coins' },
 ];
 
 export const DICE: ShopItem[] = [
@@ -26,11 +26,11 @@ export const DICE: ShopItem[] = [
 ];
 
 export const PREMIUM_BOARDS: ShopItem[] = [
-  { id: 'egipto', name: 'Egipto', blurb: 'Oro y lapislázuli', price: 4, currency: 'gems' },
-  { id: 'edo', name: 'Edo', blurb: 'Laca roja', price: 4, currency: 'gems' },
-  { id: 'barroco', name: 'Barroco', blurb: 'Terciopelo de corte', price: 5, currency: 'gems' },
-  { id: 'deco', name: 'Art Déco', blurb: 'Abanico negro y oro', price: 5, currency: 'gems' },
-  { id: 'futuro', name: 'Futuro', blurb: 'Ciudad de neón', price: 6, currency: 'gems' },
+  { id: 'egipto', name: 'Egipto', blurb: 'Un templo entre la arena', price: 4, currency: 'gems' },
+  { id: 'edo', name: 'Edo', blurb: 'Un tejado con farolillos', price: 4, currency: 'gems' },
+  { id: 'barroco', name: 'Barroco', blurb: 'Un palacio con velas', price: 5, currency: 'gems' },
+  { id: 'deco', name: 'Art Déco', blurb: 'Un rascacielos negro y oro', price: 5, currency: 'gems' },
+  { id: 'futuro', name: 'Futuro', blurb: 'Una ciudad de noche', price: 6, currency: 'gems' },
 ];
 
 export const PREMIUM_DICE: ShopItem[] = [
@@ -63,7 +63,7 @@ export const LEGACY_DICE: ShopItem[] = [
 ];
 
 export const PASS_BOARDS: ShopItem[] = [
-  { id: 'confeti', name: 'Confeti', blurb: 'Del pase Fiesta', price: 0, currency: 'pass' },
+  { id: 'confeti', name: 'Confeti', blurb: 'Una fiesta con globos', price: 0, currency: 'pass' },
 ];
 
 export const PASS_DICE: ShopItem[] = [
