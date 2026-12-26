@@ -261,6 +261,25 @@ export function fxBreak(count: number, delay = 0): void {
   for (let i = 0; i < hits; i++) snap(time + i * 0.07, 0.42 + i * 0.08);
 }
 
+/** El dado cae en su sitio. */
+export function fxDrop(delay = 0): void {
+  if (muted) return;
+  const audio = ensure();
+  void audio.resume();
+  const time = audio.currentTime + delay;
+  burst(time, 0.07, 260, 1.2, 0.5, 'lowpass');
+  burst(time, 0.03, 1900, 1.4, 0.2, 'bandpass');
+}
+
+/** Pareja o trío: dos o cuatro notas que suben. */
+export function fxCount(count: number, delay = 0): void {
+  if (muted) return;
+  const audio = ensure();
+  void audio.resume();
+  const time = audio.currentTime + delay;
+  [587.33, 880, 1174.66, 1760].slice(0, count >= 3 ? 4 : 2).forEach((freq, i) => bell(time + i * 0.07, freq, 0.24));
+}
+
 export function playCasinoDice(): void {
   if (muted) return;
   const el = document.querySelector<HTMLAudioElement>('#dice-throw');

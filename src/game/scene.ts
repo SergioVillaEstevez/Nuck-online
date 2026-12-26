@@ -216,6 +216,126 @@ export function friendsSvg(avatar: string, friends: string[]): string {
   </svg>`;
 }
 
+const STAR = 'M0-11 3.2-3.6 11-3 5 2.2 7 10 0 5.8-7 10-5 2.2-11-3-3.2-3.6z';
+
+/** Dado con un signo en la cara: estrella, calavera o interrogante. */
+function signDie(cx: number, cy: number, size: number, turn: number, sign: 'star' | 'skull' | 'ask'): string {
+  const r = size / 2;
+  const tone = { star: ['#6fe08f', '#1f8f4c'], skull: ['#5b4475', '#241533'], ask: ['#a98bff', '#5230cf'] }[sign];
+  const mark = sign === 'star'
+    ? `<path d="${STAR}" transform="scale(${size / 34})" fill="#fffdf8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`
+    : sign === 'skull'
+      ? `<g transform="scale(${size / 34})"><path d="M0-10a9 9 0 0 1 9 9c0 3-1 5-3.5 6v4h-11v-4C-8 4-9 2-9-1a9 9 0 0 1 9-9z" fill="#fff6e8" stroke="${INK}" stroke-width="2"/><circle cx="-3.6" cy="-1" r="2.5" fill="${INK}"/><circle cx="3.6" cy="-1" r="2.5" fill="${INK}"/><path d="M-2 5v3M2 5v3" stroke="${INK}" stroke-width="1.5"/></g>`
+      : `<text y="${size * 0.27}" text-anchor="middle" font-family="Bungee, sans-serif" font-size="${size * 0.74}" fill="#fffdf8" stroke="${INK}" stroke-width="${size * 0.1}" paint-order="stroke" stroke-linejoin="round">?</text>`;
+  return `<g transform="translate(${cx} ${cy}) rotate(${turn})" stroke-linejoin="round">
+    <rect x="${-r}" y="${-r + size * 0.13}" width="${size}" height="${size}" rx="${size * 0.22}" fill="${tone[1]}" stroke="${INK}" stroke-width="3"/>
+    <rect x="${-r}" y="${-r}" width="${size}" height="${size}" rx="${size * 0.22}" fill="${tone[0]}" stroke="${INK}" stroke-width="3"/>
+    <ellipse cx="${-r * 0.42}" cy="${-r * 0.7}" rx="${r * 0.32}" ry="${r * 0.11}" fill="#fff" opacity=".6"/>
+    ${mark}
+  </g>`;
+}
+
+/** Tablero de tres por tres tumbado sobre la mesa. */
+function mat(x: number, y: number, fill: string, dark: string, faces: number[]): string {
+  const cells = faces.map((face, index) => {
+    const cx = -26 + (index % 3) * 26;
+    const cy = -26 + Math.floor(index / 3) * 26;
+    return face ? die(cx, cy, 20, 0, face, 'bone') : `<rect x="${cx - 10}" y="${cy - 10}" width="20" height="20" rx="5" fill="${dark}"/>`;
+  }).join('');
+  return `<g transform="translate(${x} ${y}) scale(1 .52)"><rect x="-45" y="-39" width="90" height="90" rx="13" fill="${dark}" stroke="${INK}" stroke-width="4"/><rect x="-45" y="-45" width="90" height="90" rx="13" fill="${fill}" stroke="${INK}" stroke-width="4"/>${cells}</g>`;
+}
+
+/** Local: la máquina te espera al otro lado, bajo la lámpara. */
+export function localSvg(avatar: string): string {
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 232" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="lo-clip"><rect width="400" height="232" rx="22"/></clipPath>
+      <linearGradient id="lo-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3f8f"/><stop offset="1" stop-color="#0c1740"/></linearGradient>
+      <linearGradient id="lo-lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".6"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g clip-path="url(#lo-clip)">
+      <rect width="400" height="232" fill="url(#lo-wall)"/>
+      <path d="M0 30h400M0 62h400M0 94h400M0 126h400M50 0v30M150 0v30M250 0v30M350 0v30M0 30v32M100 30v32M300 30v32M50 62v32M350 62v32M0 94v32M100 94v32M300 94v32" stroke="#000" stroke-opacity=".16" stroke-width="3"/>
+      <g stroke="${INK}" stroke-width="3">
+        <path d="M18 34h72v104H18z" fill="#ff4d8d"/><path d="M26 58h56v38H26z" fill="#1a1030"/><path d="M18 34h72v16H18z" fill="#ffd23a"/><path d="M14 104h80v14H14z" fill="#c22c67"/>
+        <path d="M310 34h72v104h-72z" fill="#2ebd6a"/><path d="M318 58h56v38h-56z" fill="#1a1030"/><path d="M310 34h72v16h-72z" fill="#ffd23a"/><path d="M306 104h80v14h-80z" fill="#178a48"/>
+      </g>
+      ${rect(38, 66, 8, 8, '#ffd23a')}${rect(54, 78, 8, 8, '#7ecbff')}${rect(66, 66, 8, 8, '#ff4d8d')}${rect(330, 78, 8, 8, '#ff4d8d')}${rect(342, 66, 8, 8, '#7ff0a4')}${rect(356, 78, 8, 8, '#ffd23a')}
+      <circle cx="40" cy="111" r="4" fill="#fffdf8"/><circle cx="62" cy="111" r="4" fill="#ffd23a"/><circle cx="332" cy="111" r="4" fill="#fffdf8"/><circle cx="354" cy="111" r="4" fill="#ffd23a"/>
+      <path d="M170 26h60l96 180H74z" fill="url(#lo-lamp)"/>
+      <path d="M200-4v14" stroke="${INK}" stroke-width="5"/><path d="M182 10h36l18 20h-72z" fill="#ffd23a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <g class="hm-foe">${seat(robotSvg(), 151, 32, 98)}</g>
+      <path d="M-8 156q208-34 416 0v90H-8z" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+      <path d="M8 164q192-30 384 0v80H8z" fill="url(#hm-felt)" stroke="#ffd23a" stroke-width="3"/>
+      ${mat(104, 188, '#ff5d6c', '#8e1424', [0, 4, 0, 2, 4, 0, 6, 1, 5])}
+      ${mat(296, 188, '#4d8cff', '#163a9a', [0, 0, 6, 3, 0, 6, 3, 5, 6])}
+      <g class="hm-dice">${die(200, 184, 38, -10, 6, 'gold')}</g>
+      ${chip(156, 212, '#7b5cff', 2)}${chip(243, 214, '#ff4d8d', 3)}
+      <g class="hm-you">${seat(dollSvg(avatar), 332, 128, 74)}</g>
+    </g>
+  </svg>`;
+}
+
+/** Online: tú y tu rival, cada uno en su isla, con el mundo en medio. */
+export function onlineSvg(avatar: string, rival = 'lula'): string {
+  const island = (x: number, top: string): string => `<g transform="translate(${x} 158)"><path d="M-56 8q10 34 34 38q10 22 22 24q14-4 24-26q24-6 32-36z" fill="#6b4022" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><ellipse cy="8" rx="58" ry="15" fill="${top}" stroke="${INK}" stroke-width="4"/><path d="M-30 6h12M10 12h16" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/></g>`;
+  const stars = [[24, 34], [62, 18], [96, 58], [138, 24], [262, 20], [304, 52], [340, 22], [378, 46], [150, 208], [246, 214], [26, 210], [372, 206]];
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 232" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="on-clip"><rect width="400" height="232" rx="22"/></clipPath>
+      <clipPath id="on-globe"><circle cx="200" cy="118" r="54"/></clipPath>
+      <linearGradient id="on-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23125c"/><stop offset="1" stop-color="#6a2f9c"/></linearGradient>
+    </defs>
+    <g clip-path="url(#on-clip)">
+      <rect width="400" height="232" fill="url(#on-sky)"/>
+      <g class="hm-spark" fill="#ffe9a0">${stars.map(([x, y], i) => `<path d="M${x} ${y! - 5}l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.500z" transform="translate(0 ${i % 2})"/>`).join('')}</g>
+      <circle cx="200" cy="118" r="92" fill="url(#hm-glow)"/>
+      <circle cx="200" cy="118" r="54" fill="#39a7ff"/>
+      <g clip-path="url(#on-globe)">
+        <path d="M150 86h26v-12h22v14h-10v16h-16v12h-22zM214 70h30v14h12v26h-20v-10h-14V86h-8zM168 132h26v12h10v24h-16v-12h-12v-10h-8zM222 128h24v18h-12v12h-12z" fill="#6fe08f"/>
+        <path d="M254 60c10 60-20 112-74 118h90V60z" fill="#0f2a7a" opacity=".35"/>
+        <path d="M146 118h108M200 64v108" stroke="#fff" stroke-opacity=".25" stroke-width="2"/><ellipse cx="200" cy="118" rx="28" ry="54" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+      </g>
+      <circle cx="200" cy="118" r="54" fill="none" stroke="${INK}" stroke-width="4"/>
+      <path class="on-link" d="M88 84Q200-34 312 84" fill="none" stroke="#ffd23a" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 13"/>
+      ${island(72, '#4d8cff')}${island(328, '#ff5d6c')}
+      <g class="hm-you">${seat(dollSvg(avatar), 28, 60, 88)}</g>
+      <g class="hm-foe">${seat(dollSvg(rival), 284, 60, 88)}</g>
+      <g class="hm-dice">${die(200, 30, 36, 12, 5, 'gold')}</g>
+    </g>
+  </svg>`;
+}
+
+/** Cola: el radar da vueltas y tú estás en el centro. */
+export function radarSvg(avatar: string): string {
+  const blip = (x: number, y: number, i: number): string => `<g class="ra-blip" style="--i:${i}" transform="translate(${x} ${y})"><path d="M-10-14h20v18h-20zM-13 6h26v17h-26z" fill="#2ebd6a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
+  return `<svg class="hm-scene pg-scene ra" viewBox="0 0 400 300" aria-hidden="true">
+    <defs><linearGradient id="ra-beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7ff0a4" stop-opacity="0"/><stop offset="1" stop-color="#7ff0a4" stop-opacity=".75"/></linearGradient></defs>
+    <circle cx="200" cy="150" r="144" fill="#0c3a2c" stroke="${INK}" stroke-width="5"/>
+    <circle cx="200" cy="150" r="137" fill="none" stroke="#ffd23a" stroke-width="4"/>
+    <g fill="none" stroke="#7ff0a4" stroke-opacity=".35" stroke-width="2"><circle cx="200" cy="150" r="100"/><circle cx="200" cy="150" r="62"/><path d="M66 150h268M200 16v268"/></g>
+    <path class="ra-sweep" d="M200 150V18A132 132 0 0 0 86 84z" fill="url(#ra-beam)"/>
+    ${blip(116, 96, 0)}${blip(292, 112, 1)}${blip(270, 226, 2)}${blip(128, 220, 3)}
+    <circle cx="200" cy="154" r="44" fill="#1d1128" stroke="#ffd23a" stroke-width="4"/>
+    ${seat(dollSvg(avatar), 170, 114, 60)}
+  </svg>`;
+}
+
+const ARTS = {
+  classic: () => `${die(38, 46, 40, -10, 4, 'gold')}${die(80, 52, 40, 9, 4, 'gold')}`,
+  fx: () => `${signDie(38, 46, 40, -10, 'star')}${signDie(80, 52, 40, 9, 'skull')}`,
+  wild: () => `${die(26, 58, 28, -14, 2, 'bone')}${die(94, 58, 28, 14, 5, 'bone')}${signDie(60, 42, 48, -4, 'ask')}`,
+  pals: () => `${seat(dollSvg('menta'), 12, 6, 58)}${seat(dollSvg('fresa'), 50, 12, 58)}`,
+  seek: () => `${die(50, 44, 44, -8, 5, 'gold')}<path d="M88 66l18 18" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M88 66l18 18" stroke="#a5673a" stroke-width="7" stroke-linecap="round"/><circle cx="74" cy="52" r="21" fill="#c4f1ff" fill-opacity=".45" stroke="${INK}" stroke-width="10"/><circle cx="74" cy="52" r="21" fill="none" stroke="#ffd23a" stroke-width="5"/>`,
+};
+
+/** Dibujo de cada forma de jugar. */
+export function modeArt(id: keyof typeof ARTS): string {
+  return `<svg class="pl-art" viewBox="0 0 120 88" aria-hidden="true">${DEFS}${ARTS[id]()}</svg>`;
+}
+
 export type Stall = 'coins' | 'premium' | 'pass';
 
 /** El mapache tendero. Cambia de gorro según el puesto. */

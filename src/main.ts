@@ -9,7 +9,7 @@ import {
   NuckRoom, cancelSeek, claimRoom, drawFace, forgetSeat, inviteUrl, normalizeRoomCode, savedSeat, seekMatch, whatsAppUrl,
   type RoomKind,
 } from './game/room';
-import { fxBreak, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxBreak, fxCount, fxDrop, fxFull, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   ALL_BOARDS, ALL_DICE,
@@ -27,7 +27,8 @@ import {
 import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
-import { friendsSvg, gemMark, homeIcon, introSvg, profileSvg, robotSvg, sceneSvg, shopSvg } from './game/scene';
+import { clearFx, fxCombo, fxComet, fxCurse, fxParty, fxShatter, fxThump, fxWord, type Spot } from './game/fx';
+import { friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -511,6 +512,10 @@ function punch(cleared: number): void {
   navigator.vibrate?.(cleared > 1 ? [16, 40, 22] : 14);
 }
 
+/** Cuándo toca la mesa el dado que colocas, y cuándo llega el golpe al rival. */
+const LAND_MS = 220;
+const BLAST_MS = 460;
+
 function planImpact(table: NuckTable, col: number): Impact | null {
   if (!isPip(table.die) || col < 0 || col > 2) return null;
   const face = table.die;
@@ -521,14 +526,14 @@ function planImpact(table: NuckTable, col: number): Impact | null {
   const slot = own[col].findIndex((cell) => cell === null);
   if (slot < 0) return null;
   own[col][slot] = face;
+  const mult = own[col].filter((cell) => cell === face).length;
   const dying: Hit[] = [];
   other[col].forEach((cell, row) => {
     if (cell === face) dying.push({ side: victim, col, row });
   });
-  const mult = own[col].filter((cell) => cell === face).length;
   return {
     at: performance.now(),
-    dur: reduceMotion.matches ? 240 : dying.length ? 860 + (dying.length - 1) * 90 : 540,
+    dur: reduceMotion.matches ? 240 : dying.length ? BLAST_MS + 700 + (dying.length - 1) * 90 : mult >= 3 ? 1000 : mult === 2 ? 760 : 560,
     you: actor === 'you' ? own : other,
     foe: actor === 'foe' ? own : other,
     dying,
@@ -548,9 +553,15 @@ function armImpact(next: Impact | null): void {
   impactTimer = 0;
   impact = next;
   if (!next) return;
-  punch(next.cleared);
-  if (next.bornRow === 2) fxFull();
-  if (next.cleared) fxBreak(next.cleared, next.bornRow === 2 ? 0.26 : 0);
+  const calm = reduceMotion.matches;
+  const land = calm ? 0 : LAND_MS / 1000;
+  fxDrop(land);
+  if (next.mult >= 2) fxCount(next.mult, land + 0.04);
+  if (next.bornRow === 2) fxFull(land + (next.mult >= 2 ? 0.2 : 0));
+  if (next.cleared) {
+    fxBreak(next.cleared, calm ? 0 : BLAST_MS / 1000);
+    timers.push(window.setTimeout(() => punch(next.cleared), calm ? 0 : BLAST_MS));
+  }
   const saved = next;
   impactTimer = window.setTimeout(() => {
     if (impact !== saved) return;
@@ -651,7 +662,7 @@ function onRoom(next: NuckRoom): void {
   }
   if (next.status === 'ended' && !next.table && (screen === 'room' || screen === 'play')) {
     const quit = ranked && screen === 'play' && !rewarded;
-    const line = quit ? 'El rival se fue. Si la partida había empezado, ganas por abandono.' : next.notice || 'La sala ya no está.';
+    const line = quit ? 'El rival se fue. Si la partida había empezado, ganas por abandono.' : screen === 'play' ? 'Tu rival se fue y la partida se ha cerrado.' : next.notice || 'La sala ya no está.';
     if (quit) syncSoon();
     forgetSeat();
     setRoom(null);
@@ -915,7 +926,7 @@ function openOnline(): void {
   intent = 'classic';
   mode = 'online';
   screen = 'online';
-  note = 'Juega con un amigo o busca un rival.';
+  note = '';
   render();
 }
 
@@ -1059,7 +1070,7 @@ function queueNote(): string {
   if (queueMode === 'wild') return 'Buscando una partida aleatoria…';
   if (queueMode === 'rank') {
     const band = rankFor(player.trophies);
-    return `Buscando en ${band.name}. Si no hay nadie, baja de rango.`;
+    return `Buscando en ${band.name} y en los rangos de abajo.`;
   }
   if (intent === 'duo') return 'Buscando otra pareja…';
   if (intent === 'cup') return 'Buscando rival para el torneo…';
@@ -1154,7 +1165,7 @@ async function createRoom(): Promise<void> {
     const kind = intent === 'duo' ? 'duo' : intent === 'cup' ? 'cup' : 'classic';
     setRoom(await NuckRoom.host(mates.a.trim() || name, { kind, partner: intent === 'duo' ? mates.b.trim() : '', board: locker.board, die: locker.die }));
     screen = 'room';
-    note = 'Comparte el código o mándalo por WhatsApp.';
+    note = '';
   } catch (error) {
     note = error instanceof Error ? error.message : 'No se pudo crear la sala.';
   } finally {
@@ -1230,7 +1241,7 @@ async function joinRoom(raw = draft): Promise<void> {
     setRoom(null);
     setRoom(await NuckRoom.join(code, mates.a.trim() || name, { partner: intent === 'duo' ? mates.b.trim() : '', board: locker.board, die: locker.die }));
     screen = 'room';
-    note = 'Dentro. Cuando estéis los dos, el anfitrión pulsa Jugar.';
+    note = '';
     clearInviteFromUrl();
   } catch (error) {
     note = error instanceof Error ? error.message : 'No se pudo entrar.';
@@ -1536,14 +1547,127 @@ function dieHtml(face: EffectFace, extra = '', lag = 0, look: string | false = l
     const cls = ['die', 'fx', face, extra].filter(Boolean).join(' ');
     return `<span class="${cls}" role="img" aria-label="${label}"><b>${mark}</b></span>`;
   }
-  const flying = extra.includes('smash')
-    ? Array.from({ length: 8 }, (_, index) => `<b class="shard" style="--i:${index}"></b>`).join('')
-    : '';
   const crack = extra.includes('smash') ? '<i class="crack"></i>' : '';
   const style = lag ? ` style="--lag:${lag}ms"` : '';
   const skin = look ? dieSkinClass(look) : '';
   const cls = ['die', extra, skin].filter(Boolean).join(' ');
-  return `<span class="${cls}"${style} role="img" aria-label="Dado ${face}">${crack}${pipsHtml(face)}${flying}</span>`;
+  return `<span class="${cls}"${style} role="img" aria-label="Dado ${face}">${crack}${pipsHtml(face)}</span>`;
+}
+
+let impactShown: Impact | null = null;
+let skullShown = 0;
+let rollShown = '';
+let partyShown = false;
+
+function spotOf(selector: string): Spot | null {
+  const node = app.querySelector(selector);
+  if (!node) return null;
+  const box = node.getBoundingClientRect();
+  return box.width ? { x: box.left, y: box.top, w: box.width, h: box.height } : null;
+}
+
+/** Las filas se pintan de arriba abajo, así que la 0 es la última. */
+function slotPath(side: NuckSide, col: number, row: number): string {
+  return `.lane.${side} .column:nth-child(${col + 1}) .slot:nth-child(${3 - row})`;
+}
+
+function dieTones(selector: string): string[] {
+  const node = app.querySelector(`${selector} .die`);
+  const look = node ? getComputedStyle(node) : null;
+  const tone = (name: string, spare: string): string => look?.getPropertyValue(name).trim() || spare;
+  return [tone('--face-a', '#fffefb'), tone('--face-b', '#f3e2c6'), tone('--face-c', '#e4c9a4'), tone('--pip', '#3a1f14')];
+}
+
+/** Lanza los efectos de la jugada. Se llama tras pintar, cuando los dados ya están en su sitio. */
+function matchFx(): void {
+  if (!app.querySelector('.stage')) {
+    clearFx();
+    impactShown = null;
+    rollShown = '';
+    partyShown = false;
+    return;
+  }
+  if (reduceMotion.matches) return;
+  const well = spotOf('.well');
+  if (impact) {
+    const now = impact;
+    const path = slotPath(now.bornSide, now.bornCol, now.bornRow);
+    const home = spotOf(path);
+    const node = app.querySelector<HTMLElement>(`${path} .die`);
+    if (home && well && node) {
+      const dx = well.x + well.w / 2 - (home.x + home.w / 2);
+      const dy = well.y + well.h / 2 - (home.y + home.h / 2);
+      const spin = dx < 0 ? 200 : -200;
+      const flight = node.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(1.35) rotate(${spin}deg)`, easing: 'cubic-bezier(.4, 0, .9, .6)' },
+        { transform: 'scale(1.12, .84)', offset: 0.5, easing: 'ease-out' },
+        { transform: 'scale(.94, 1.08)', offset: 0.72 },
+        { transform: 'none' },
+      ], { duration: LAND_MS * 2, fill: 'backwards' });
+      flight.currentTime = performance.now() - now.at;
+    }
+    if (impactShown !== now && home) {
+      impactShown = now;
+      const tone = now.actor === 'you' ? '#ffd23a' : '#ff6b6b';
+      const table = rawTable();
+      const own = now[now.actor][now.col];
+      const before = own.map((cell, row) => (row === now.bornRow ? null : cell)) as NuckColumn;
+      const times = table?.rules === 'gold' && table.gold === now.col ? 2 : 1;
+      const veiled = !!table && kitOf(viewTable() ?? table).veilFoe > 0;
+      const gain = (columnScore(own) - columnScore(before)) * times;
+      fxThump(home, tone, LAND_MS);
+      const column = spotOf(`.lane.${now.actor} .column:nth-child(${now.col + 1})`);
+      if (!(veiled && now.actor === 'foe')) {
+        fxWord({ ...home, y: home.y - home.h * 0.62 }, `+${gain}`, now.actor === 'you' ? '#7ff0a4' : '#ffd0d0', now.mult >= 2 ? 30 : 23, LAND_MS);
+        if (now.mult >= 2 && column) {
+          fxCombo(column, now.mult, LAND_MS);
+          if (now.mult >= 3) fxWord(column, '¡TRIPLE!', '#ffd23a', 38, LAND_MS + 90);
+        }
+      }
+      const victim: NuckSide = now.actor === 'you' ? 'foe' : 'you';
+      now.dying.forEach((hit, index) => {
+        const goal = slotPath(hit.side, hit.col, hit.row);
+        const spot = spotOf(goal);
+        if (!spot) return;
+        const lag = index * 90;
+        fxComet(home, spot, tone, LAND_MS + lag, BLAST_MS - LAND_MS);
+        fxShatter(spot, dieTones(goal), tone, BLAST_MS + lag);
+      });
+      const hurt = spotOf(`.lane.${victim} .column:nth-child(${now.col + 1})`);
+      if (now.dying.length && hurt && !(veiled && victim === 'foe')) {
+        const hitColumn = now[victim][now.col];
+        const left = hitColumn.map((cell) => (cell === now.face ? null : cell)) as NuckColumn;
+        fxWord({ ...hurt, y: hurt.y + hurt.h * 0.3 }, `−${(columnScore(hitColumn) - columnScore(left)) * times}`, '#ff8d9d', 28, BLAST_MS + 180);
+      }
+    }
+  }
+  if (skullFx?.phase === 'mark' && skullShown !== skullFx.at) {
+    skullShown = skullFx.at;
+    const spot = spotOf(slotPath(skullFx.side, skullFx.col, skullFx.row));
+    if (spot) fxCurse(spot);
+  }
+  if (skullFx?.phase === 'break' && skullShown !== skullFx.at) {
+    skullShown = skullFx.at;
+    const path = slotPath(skullFx.side, skullFx.col, skullFx.row);
+    const spot = spotOf(path);
+    if (spot) {
+      fxCurse(spot);
+      fxShatter(spot, dieTones(path), '#a86bff', 760);
+    }
+  }
+  const shown = app.querySelector('.well .cube.fresh, .well .cube-scene.flat .die:not(.tumble)');
+  const key = shown ? `${rollSerial}:${shown.className}` : '';
+  if (key && key !== rollShown && !impact) {
+    rollShown = key;
+    const spot = spotOf('.well .cube-scene');
+    if (spot) fxThump(spot, shown?.classList.contains('skull') ? '#a86bff' : '#ffd23a', 330);
+  }
+  const won = !!app.querySelector('.verdict.win');
+  if (won && !partyShown) {
+    fxParty();
+    fxCount(3, 0.1);
+  }
+  partyShown = !!app.querySelector('.verdict');
 }
 
 function heatOf(column: NuckColumn, face: NuckFace): string {
@@ -1576,6 +1700,17 @@ function columnLabel(column: NuckColumn, col: number, can: boolean): string {
 function boomText(fx: Impact): string {
   if (fx.actor === 'you') return fx.cleared > 1 ? '¡RUINA!' : '¡FUERA!';
   return fx.cleared > 1 ? '¡ROTO!' : '¡AY!';
+}
+
+/** Muñeco de cada asiento. La sala no dice cuál lleva el rival, así que sale el de tu lista de amigos si está. */
+function rivalDoll(): string {
+  const who = room ? (room.role === 'host' ? room.guestName : room.hostName) : '';
+  return player.friends.find((card) => card.name === who)?.avatar || 'lula';
+}
+
+function laneFace(side: NuckSide): string {
+  if (side === 'you') return dollSvg(player.avatar);
+  return mode === 'npc' && !duoLocal ? robotSvg() : dollSvg(rivalDoll());
 }
 
 function headPop(side: NuckSide, stamp: Settle | null): string {
@@ -1659,11 +1794,10 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       glow ? 'glow' : '',
     ].filter(Boolean).join(' ');
     const boom = blast && (skullCol || impact)
-      ? `<em class="boom">${skullCol ? '¡FUERA!' : boomText(impact!)}</em><span class="burst" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`
+      ? `<em class="boom">${skullCol ? '¡FUERA!' : boomText(impact!)}</em>`
       : '';
-    const mult = glow && impact && impact.mult >= 2 ? `<em class="mult">×${impact.mult}</em>` : '';
     const ward = opts.guard === col ? '<em class="ward">Blindada</em>' : '';
-    const inner = `${cells}${ward}${boom}${mult}`;
+    const inner = `${cells}${ward}${boom}`;
     const act = smashing ? 'smash' : warding ? 'ward-col' : '';
     if (opts.clickable || smashing || warding) {
       return `<button type="button" class="${cls}" ${act ? `data-act="${act}"` : ''} data-col="${col}" aria-label="${columnLabel(board[col], col, can)}" ${can ? '' : 'disabled'}>${inner}</button>`;
@@ -1678,7 +1812,7 @@ function boardHtml(side: NuckSide, board: NuckBoard, opts: {
       else if (side === opts.stamp.victim && opts.stamp.cleared) pop = 'pop down';
     }
     const shown = opts.veil ? '·' : opts.rules === 'gold' && opts.gold === col ? columnScore(column) * 2 : columnScore(column);
-    return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}">${shown}</small>`;
+    return `<small class="${[pop, columnHot(column), opts.rules === 'gold' && opts.gold === col ? 'ore' : '', opts.rules === 'king' && columnScore(column) > columnScore(opts.rival[col]) && columnScore(column) > 0 ? 'crown' : ''].filter(Boolean).join(' ')}"><span>${shown}</span>${!opts.veil && columnHot(column) ? `<b>×${columnHot(column) === 'hot' ? 3 : 2}</b>` : ''}</small>`;
   }).join('');
 
   return `<div class="mat">${opts.rail || ''}<div class="board">${cols}</div><div class="colscores">${scores}</div></div>`;
@@ -2258,11 +2392,6 @@ function crestButton(trophies: number, who: string): string {
   return `<button type="button" class="crest-hit" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}" aria-label="Mapa de rangos, ${escapeAttr(band.name)}">${crestSvg(band.id)}</button>`;
 }
 
-function crestMini(trophies: number, who: string): string {
-  const band = rankFor(trophies);
-  return `<span class="crest-mini" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}" role="button" tabindex="0" aria-label="Mapa de rangos, ${escapeAttr(band.name)}">${crestSvg(band.id)}</span>`;
-}
-
 /** Tu rango y cuánto falta para el siguiente. Al tocarlo se abre el mapa. */
 function rankStrip(trophies: number, who: string): string {
   const band = rankFor(trophies);
@@ -2342,11 +2471,6 @@ function rankMapHtml(): string {
   </div>`;
 }
 
-function localRankTip(): string {
-  const band = rankFor(player.trophies);
-  const clock = band.clock ? 'Tras tirar, 10 segundos.' : 'Plástico coloca sin límite de tiempo.';
-  return `Victoria +3 trofeos, derrota −1. ${band.name}: CPU ${band.blurb}. ${clock} En la aleatoria sale un dado en 3D.`;
-}
 
 function coinMark(): string {
   return '<i class="coin-ico" aria-hidden="true"></i>';
@@ -2389,72 +2513,58 @@ function renderEvents(): string {
   `;
 }
 
+/** Botón de un modo, con su dibujo. */
+function playCard(act: string, look: string, art: Parameters<typeof modeArt>[0], title: string, line: string): string {
+  return `<button type="button" class="pl-card ${look}" data-act="${act}">${modeArt(art)}<span><strong>${title}</strong><small>${line}</small></span></button>`;
+}
+
+/** Clasificatorio: tu rango, lo que falta para el siguiente y lo que te juegas. */
+function rankedCard(act: string): string {
+  const band = rankFor(player.trophies);
+  const next = nextRank(player.trophies);
+  const share = next ? Math.round(((player.trophies - band.min) / (next.min - band.min)) * 100) : 100;
+  return `<button type="button" class="pg-card pg-rank pl-rank" data-act="${act}">
+      ${crestSvg(band.id)}
+      <span class="pg-rank-copy">
+        <span class="pg-rank-top"><strong>Clasificatorio</strong>${cupsHtml(player.trophies, false)}</span>
+        <span class="pg-meter" aria-hidden="true"><i style="width:${share}%"></i></span>
+        <small>${escapeHtml(band.name)}. Ganas 3 trofeos o pierdes 1.</small>
+      </span>
+    </button>`;
+}
+
+const newsHtml = (): string => `<p class="tip pg-news" role="status">${escapeHtml(note)}</p>`;
+
+const backTitle = (act: string, label: string, title: string): string => `<h1 class="pg-title"><button type="button" class="pg-back" data-act="${act}" aria-label="${label}">←</button>${title}</h1>`;
+
 function renderLocal(): string {
+  const band = rankFor(player.trophies);
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('local', 'Local', 'Clásica, con efectos, o un dado que elige.')}
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="npc-classic">
-          <span class="kicker">Dado normal</span>
-          <strong>Partida clásica</strong>
-          <small>Del 1 al 6, contra la IA</small>
-        </button>
-        <button type="button" class="mode fx" data-act="npc-fx">
-          <span class="kicker">Dados especiales</span>
-          <strong>Partida con efectos</strong>
-          <small>Estrella o calavera, contra la IA</small>
-        </button>
-        <button type="button" class="mode cup" data-act="npc-random">
-          <span class="kicker">Tira el dado</span>
-          <strong>Partida aleatoria</strong>
-          <small>Clásico, efectos, oro, rey, mano o relámpago</small>
-        </button>
-        <button type="button" class="mode ladder" data-act="npc-rank">
-          <span class="kicker">${trophySvg()} Trofeos</span>
-          <strong>Clasificatorio</strong>
-          <small>${crestMini(player.trophies, player.name || 'Tú')} ${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
-        </button>
+    <section class="lobby pg pl">
+      ${backTitle('back', 'Volver a Inicio', 'Local')}
+      <div class="pg-stage">${localSvg(player.avatar)}</div>
+      ${newsHtml()}
+      ${playCard('npc-classic', 'main blue', 'classic', 'Clásica', 'Dados del 1 al 6 contra la máquina')}
+      <div class="pl-pair">
+        ${playCard('npc-fx', 'green', 'fx', 'Con efectos', 'Salen estrellas y calaveras')}
+        ${playCard('npc-random', 'violet', 'wild', 'Aleatoria', 'Un dado elige las reglas')}
       </div>
-      <p class="tip">${escapeHtml(localRankTip())}</p>
+      ${rankedCard('npc-rank')}
+      <p class="pl-foot">En ${escapeHtml(band.name)} la máquina juega en ${escapeHtml(band.blurb.toLowerCase())}${band.clock ? ' y tienes 10 segundos para colocar' : ' y colocas sin límite de tiempo'}.</p>
     </section>
   `;
 }
 
 function renderOnline(): string {
+  const friend = playCard('friend', intent === 'classic' ? 'pink' : 'main pink', 'pals', 'Con un amigo', 'Le pasas un código');
+  const seek = playCard('queue', 'main blue', 'seek', 'Buscar rival', intent === 'duo' ? 'Otra pareja al azar' : 'Alguien al azar, partida clásica');
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="back">← Inicio</button>
-      ${gate('online', 'Online', intent === 'cup' ? 'Torneo. Si ganas, subes de ronda.' : intent === 'duo' ? '2 contra 2 con otra pareja.' : 'Amigo, cola, aleatoria o clasificatorio.')}
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="friend">
-          <span class="kicker">Sala</span>
-          <strong>Jugar con amigo</strong>
-          <small>Creas el código o entras al suyo</small>
-        </button>
-        <button type="button" class="mode friends" data-act="queue">
-          <span class="kicker">Cola</span>
-          <strong>Buscar partida</strong>
-          <small>${intent === 'duo' ? 'Otra pareja al azar' : 'Un rival al azar'}</small>
-        </button>
-        ${intent === 'classic' ? `
-        <button type="button" class="mode wild" data-act="queue-wild">
-          <span class="kicker">Dado al azar</span>
-          <strong>Buscar partida aleatoria</strong>
-          <small>El modo sale al empezar</small>
-        </button>
-        <button type="button" class="mode ladder" data-act="queue-rank">
-          <span class="kicker">${trophySvg()} Trofeos</span>
-          <strong>Clasificatorio</strong>
-          <small>${crestMini(player.trophies, player.name || 'Tú')} ${escapeHtml(rankFor(player.trophies).name)} · ${cupsHtml(player.trophies, false)}</small>
-        </button>` : ''}
-        <button type="button" class="mode ranks" data-act="ranks">
-          <span class="kicker">Victorias</span>
-          <strong>Clasificación</strong>
-          <small>Amigos, el mundo y el mes</small>
-        </button>
-      </div>
-      <p class="tip">${escapeHtml(note)}</p>
+    <section class="lobby pg pl">
+      ${backTitle('back', 'Volver a Inicio', 'Online')}
+      <div class="pg-stage">${onlineSvg(player.avatar)}</div>
+      ${newsHtml()}
+      ${seek}
+      ${intent === 'classic' ? `<div class="pl-pair">${friend}${playCard('queue-wild', 'violet', 'wild', 'Aleatoria', 'Un dado elige las reglas')}</div>${rankedCard('queue-rank')}` : friend}
     </section>
   `;
 }
@@ -2681,93 +2791,85 @@ function renderDuoNames(): string {
 }
 
 function renderQueue(): string {
-  const title = queueMode === 'rank' ? 'Clasificatorio' : queueMode === 'wild' ? 'Aleatoria' : 'Buscando';
+  const title = queueMode === 'rank' ? 'Clasificatorio' : queueMode === 'wild' ? 'Aleatoria' : 'Buscar rival';
   const line = queueMode === 'rank'
-    ? 'Mismo rango. Si no hay nadie, baja. Si sigue vacío, CPU.'
+    ? 'Si no aparece nadie, juegas contra la máquina.'
     : queueMode === 'wild'
-      ? 'El dado elige el modo cuando empieza la partida.'
-      : 'En cuanto haya rival, se abre la sala.';
+      ? 'Un dado elige las reglas cuando empieza la partida.'
+      : 'En cuanto entre alguien, se abre la mesa.';
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="queue-stop">← Cancelar</button>
-      ${gate('online', title, line)}
-      <p class="purse"><span>Cola</span><strong>…</strong></p>
-      <p class="tip">${escapeHtml(note)}</p>
+    <section class="lobby pg pl pl-queue">
+      ${backTitle('queue-stop', 'Dejar de buscar', 'Cola')}
+      <div class="pg-stage" style="--spin:${-(Date.now() % 12000)}ms">${radarSvg(player.avatar)}</div>
+      <h2>${title}</h2>
+      ${line ? `<p class="pl-foot">${line}</p>` : ''}
+      ${newsHtml()}
+      <button type="button" class="pg-plain" data-act="queue-stop">Dejar de buscar</button>
     </section>
   `;
 }
 
 function renderFriend(): string {
-  const partner = intent === 'duo' ? `
-    <label>Tu pareja
-      <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />
-    </label>` : '';
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="to-online">${intent === 'duo' ? '← Modos' : '← Online'}</button>
-      ${gate(intent === 'duo' ? 'modes' : 'online', 'Sala', 'Crea el código o entra al de un amigo.')}
-      ${partner}
-      <div class="modes">
-        <div class="mode-card machine">
-          <span class="kicker">Anfitrión</span>
-          <strong>Crear lobby</strong>
-          <label>Tu nombre
-            <input id="name" maxlength="24" value="${escapeAttr(mates.a)}" placeholder="Tu nombre" />
-          </label>
-          <button type="button" class="gold" data-act="create" ${busy ? 'disabled' : ''}>Abrir sala</button>
-        </div>
-        <div class="mode-card friends">
-          <span class="kicker">Invitado</span>
-          <strong>Entrar</strong>
-          <label>Código de sala
-            <input id="code" maxlength="5" value="${escapeAttr(draft)}" placeholder="ABC12" />
-          </label>
-          <button type="button" class="join" data-act="join" ${busy ? 'disabled' : ''}>Unirme</button>
-        </div>
+    <section class="lobby pg pl">
+      ${backTitle('to-online', intent === 'duo' ? 'Volver a Modos' : 'Volver a Online', 'Sala')}
+      <div class="pg-stage">${onlineSvg(player.avatar, 'menta')}</div>
+      ${newsHtml()}
+      <div class="pg-card pg-form pl-form">
+        <strong>Crea la sala</strong>
+        <label for="name">Tu nombre</label>
+        <input id="name" maxlength="24" value="${escapeAttr(mates.a)}" placeholder="Tu nombre" autocomplete="nickname" />
+        ${intent === 'duo' ? `<label for="mate-b">Tu pareja</label>
+        <input id="mate-b" maxlength="16" value="${escapeAttr(mates.b)}" />` : ''}
+        <button type="button" class="pg-gold" data-act="create" ${busy ? 'disabled' : ''}>Crear sala</button>
+      </div>
+      <div class="pg-card pg-form pl-form">
+        <strong>O entra en la suya</strong>
+        <label for="code">Código de tu amigo</label>
+        <input id="code" class="code-in" maxlength="5" value="${escapeAttr(draft)}" placeholder="ABC12" autocomplete="off" autocapitalize="characters" />
+        <button type="button" class="pg-gold" data-act="join" ${busy ? 'disabled' : ''}>Entrar</button>
       </div>
       ${tutorialButton('panel')}
-      <p class="tip">${escapeHtml(note)}</p>
     </section>
   `;
 }
 
 function renderRoom(): string {
   if (!room) return renderFriend();
-  const ready = room.bothHere && !busy;
+  const table = room;
+  const ready = table.bothHere && !busy;
+  const names = (main: string, mate: string): string => (table.kind === 'duo' && mate ? `${main} · ${mate}` : main);
+  const chair = (side: 'host' | 'guest'): string => {
+    const who = side === 'host' ? names(table.hostName, table.hostPartner) : names(table.guestName, table.guestPartner);
+    const mine = table.role === side;
+    return `<div class="pl-seat ${side}${who ? '' : ' empty'}"><span class="pg-doll big">${who ? dollSvg(mine ? player.avatar : rivalDoll()) : '<b>?</b>'}</span><strong>${escapeHtml(who || 'Esperando…')}</strong><small>${mine ? 'Tú' : side === 'host' ? 'Anfitrión' : who ? 'Rival' : 'Falta tu rival'}</small></div>`;
+  };
+  const rules = table.kind === 'cup' || table.kind === 'wild'
+    ? '<p class="pl-foot">Un dado elige las reglas al empezar: clásico, efectos, oro, rey, mano o relámpago.</p>'
+    : table.kind === 'rank'
+      ? `<p class="pl-foot">Clasificatorio. Ganas 3 trofeos o pierdes 1. ${rankFor(player.trophies).clock ? 'Tienes 10 segundos para colocar.' : 'Colocas sin límite de tiempo.'}</p>`
+      : table.kind !== 'classic' ? ''
+        : table.role === 'host'
+          ? `<div class="pg-card pl-rules"><strong>Reglas</strong><div class="pg-chips" role="group" aria-label="Reglas de la partida">${RULES.map((item) => `<button type="button" class="${table.rules === item.id ? 'on' : ''}" data-act="rules" data-rules="${item.id}" aria-pressed="${table.rules === item.id}">${item.name}</button>`).join('')}</div><small>${escapeHtml(RULES.find((item) => item.id === table.rules)?.line || '')}</small></div>`
+          : `<p class="pl-foot"><b>${escapeHtml(ruleName(table.rules))}.</b> ${escapeHtml(RULES.find((item) => item.id === table.rules)?.line || '')}</p>`;
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="leave">← Salir</button>
-      ${gate(room.kind === 'cup' ? 'cup' : room.kind === 'duo' ? 'modes' : 'online', 'Lobby', room.kind === 'cup' || room.kind === 'wild' ? 'Al pulsar Jugar, un dado elige el modo.' : room.kind === 'rank' ? 'Clasificatorio. Clásico. Victoria +3, derrota −1.' : 'Comparte el código y elegid cómo jugar.')}
-      <p class="code">${escapeHtml(room.code)}</p>
-      ${room.kind === 'cup' || room.kind === 'wild' ? `<p class="note">El modo se tira al empezar. Puede salir clásico, efectos, oro, rey, mano o relámpago.</p>` : room.kind === 'rank' ? `<p class="note">${escapeHtml(rankFor(player.trophies).name)} · ${player.trophies} trofeos. ${rankFor(player.trophies).clock ? 'Tras tirar, 10 segundos.' : 'Sin límite de tiempo.'}</p>` : room.kind === 'classic' ? (room.role === 'host' ? `
-        <div class="rule-pick" role="group" aria-label="Modo de partida">
-          ${RULES.map((item) => `<button type="button" class="${room.rules === item.id ? 'on' : ''}" data-act="rules" data-rules="${item.id}">${item.name}</button>`).join('')}
-        </div>` : `<p class="note">${escapeHtml(ruleName(room.rules))}. ${escapeHtml(RULES.find((item) => item.id === room.rules)?.line || '')}</p>`) : ''}
-      <div class="modes">
-        <button type="button" class="mode machine" data-act="copy-code">
-          <span class="kicker">Para decirlo</span>
-          <strong>Copiar código</strong>
-          <small>Lo pegas en el chat</small>
-        </button>
-        <button type="button" class="mode friends" data-act="whatsapp">
-          <span class="kicker">Para invitar</span>
-          <strong>WhatsApp</strong>
-          <small>Manda la sala y el enlace</small>
-        </button>
+    <section class="lobby pg pl">
+      ${backTitle('leave', 'Salir de la sala', 'Sala')}
+      <div class="pl-vs">${chair('host')}<i aria-hidden="true">VS</i>${chair('guest')}</div>
+      <p class="tip pg-news" role="status">${escapeHtml(note || table.notice)}</p>
+      ${table.role === 'host'
+        ? `<button type="button" class="pg-gold pl-start" data-act="start" ${ready ? '' : 'disabled'}>${table.bothHere ? 'Jugar' : 'Jugar cuando entre tu rival'}</button>`
+        : `<p class="pl-foot">${table.bothHere ? 'Espera a que el anfitrión empiece la partida.' : 'Estás dentro. Falta el anfitrión.'}</p>`}
+      <div class="pg-card pl-code">
+        <span>Código de la sala</span>
+        <strong>${escapeHtml(table.code)}</strong>
+        <div class="pg-pair">
+          <button type="button" class="pg-plain" data-act="copy-code">Copiar código</button>
+          <button type="button" class="pg-plain" data-act="copy-link">Copiar enlace</button>
+        </div>
+        <button type="button" class="pg-plain wa" data-act="whatsapp">Invitar por WhatsApp</button>
       </div>
-      <button type="button" class="back-party wide" data-act="copy-link">Copiar enlace</button>
-      <ul class="seats">
-        <li><span>${room.kind === 'duo' ? 'Equipo anfitrión' : 'Anfitrión'}</span><strong>${escapeHtml(room.kind === 'duo' && room.hostPartner ? `${room.hostName || '—'} · ${room.hostPartner}` : (room.hostName || '—'))}</strong></li>
-        <li class="${room.guestName ? '' : 'waiting'}"><span>${room.kind === 'duo' ? 'Equipo invitado' : 'Invitado'}</span><strong>${escapeHtml(room.guestName ? (room.kind === 'duo' && room.guestPartner ? `${room.guestName} · ${room.guestPartner}` : room.guestName) : 'Esperando…')}</strong></li>
-      </ul>
-      ${room.role === 'host'
-        ? `<button type="button" class="mode machine" data-act="start" ${ready ? '' : 'disabled'}>
-            <span class="kicker">${room.bothHere ? 'Listos' : 'Lobby'}</span>
-            <strong>Jugar</strong>
-            <small>${room.bothHere ? 'Los dos estáis. ¡A la mesa!' : 'Cuando tu amigo entre, se activa.'}</small>
-          </button>`
-        : `<p class="note">${room.bothHere ? 'Esperando a que el anfitrión pulse Jugar…' : 'Conectado. Esperando al anfitrión…'}</p>`}
-      <p class="tip">${escapeHtml(note || room.notice)}</p>
+      ${rules}
     </section>
   `;
 }
@@ -2878,7 +2980,7 @@ function renderMatch(): string {
       : `Se elimina el ${skullFx.face}`;
   } else if (impact) {
     hint = impact.cleared
-      ? (impact.actor === 'you' ? 'Le rompes la columna' : 'Te rompe un dado')
+      ? `${impact.actor === 'you' ? 'Le rompes' : 'Te rompe'} ${impact.cleared === 1 ? 'un dado' : `${impact.cleared} dados`}`
       : (impact.actor === 'you' ? 'Dado colocado' : 'El rival coloca');
   } else if (table.offer && acting) hint = 'Elige un dado. El otro se descarta.';
   else if (table.die === 'star' && acting) hint = 'Elige el número de la estrella';
@@ -2898,7 +3000,7 @@ function renderMatch(): string {
     return `
       <article class="lane ${side} ${live ? 'live' : ''} ${shake}">
         <header>
-          <p class="who">${live ? '<i class="now" aria-hidden="true"></i>' : ''}<span>${escapeHtml(title)}</span></p>
+          <p class="who"><i class="who-face" aria-hidden="true">${laneFace(side)}</i><span>${escapeHtml(title)}</span></p>
           <strong class="score ${headPop(side, stamp)}">${side === 'foe' && kit.veilFoe > 0 ? '···' : score}</strong>
         </header>
         <div class="felt ${boardSkinClass(sideBoard(side))}">
@@ -2927,17 +3029,15 @@ function renderMatch(): string {
   };
 
   let well = '';
+  let finish = '';
   if ((table.over || folded) && !impact && !skullFx) {
     const title = folded ? 'Se retiran' : champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
     const mood = folded || table.youWin ? 'win' : table.draw ? 'draw' : 'lose';
-    const bits = table.youWin
-      ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`
-      : '';
-    well = `
+    finish = `
       <div class="verdict ${mood}">
-        ${bits}
+        ${verdictArt(mood)}
         <strong>${title}</strong>
-        <span>${scoreBoards(table.rules, table.gold, table.you, table.foe).you} — ${scoreBoards(table.rules, table.gold, table.you, table.foe).foe}</span>
+        <span class="vd-score"><b>${youScore}</b><i>${escapeHtml(youLabel)}</i><b>${foeScore}</b><i>${escapeHtml(foeLabel)}</i></span>
         ${purseNote ? `<em class="loot">${eventStake ? coinMark() : ''}+${purseNote}${eventStake ? '' : ' monedas'}</em>` : ''}
         ${eventNote ? `<p class="cup-rise">${escapeHtml(eventNote)}</p>` : ''}
         ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
@@ -2947,8 +3047,9 @@ function renderMatch(): string {
         ${rematchButton(table)}
       </div>`;
   } else if (room?.status === 'ended' && !impact && !skullFx) {
-    well = `
+    finish = `
       <div class="verdict win">
+        ${verdictArt('win')}
         <strong>Victoria</strong>
         <span>El rival se fue</span>
         ${trophyNote ? `<em class="loot">${trophySvg()} ${escapeHtml(trophyNote)}</em>` : ''}
@@ -2977,12 +3078,11 @@ function renderMatch(): string {
   const seconds = shotUntil > performance.now() ? Math.ceil((shotUntil - performance.now()) / 1000) : 0;
 
   return `
-    <div class="stage" style="--age:${age}">
+    <div class="stage${acting && !table.over ? ' mine' : ''}" style="--age:${age};--hit:${impact?.cleared && !reduceMotion.matches ? BLAST_MS : 0}">
       <header class="topbar">
         <button type="button" class="ghost tiny" data-act="leave">Salir</button>
         <div class="top-status">
           ${bellButton()}
-          ${eyeButton()}
           <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar ritmo' : 'Activar ritmo'}">♪</button>
           ${seconds ? `<p class="phase clock">${seconds} s</p>` : ''}
         </div>
@@ -2995,9 +3095,14 @@ function renderMatch(): string {
         ${lane('you', youLabel, youScore, youLive)}
         ${tauntFlight()}
       </div>
+      ${finish ? `<div class="vd${partyShown ? '' : ' enter'}">${finish}</div>` : ''}
       ${coinLayer(table)}
     </div>
   `;
+}
+
+function verdictArt(mood: 'win' | 'draw' | 'lose'): string {
+  return `<div class="vd-art" aria-hidden="true"><i class="vd-rays"></i>${mood === 'win' ? '<svg class="vd-crown" viewBox="0 0 48 32"><path d="M4 28 2 8l12 8L24 2l10 14 12-8-2 20z" fill="#ffd23a" stroke="#1a120e" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="20" r="3.5" fill="#ff4d8d"/></svg>' : ''}${dollSvg(player.avatar)}</div>`;
 }
 
 function token(act: string, label: string, ready: boolean, mark: string, extra = ''): string {
@@ -3304,6 +3409,7 @@ function render(): void {
   const liveMatch = match.length > 0;
   const roadAt = app.querySelector('.sh-road')?.scrollLeft;
   app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + shopLookHtml() + adHtml() + leaveHtml() + introHtml();
+  matchFx();
   homeSeen = screen === 'pick' && intro === 'off';
   if (adUntil) paintAd();
   syncBeat(liveMatch && intro === 'off');
@@ -3789,7 +3895,7 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'local') {
     screen = 'local';
-    note = 'Clásica, con efectos, o un dado que elige.';
+    note = '';
     render();
     return;
   }
@@ -3890,7 +3996,7 @@ app.addEventListener('click', (event) => {
   if (act === 'friend') {
     mode = 'online';
     screen = 'friend';
-    note = intent === 'duo' ? 'Tu pareja va contigo en este móvil.' : 'Crea una sala o escribe el código de un amigo.';
+    note = intent === 'duo' ? 'Tu pareja va contigo en este móvil.' : '';
     render();
     return;
   }
@@ -3958,7 +4064,7 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'online-back') {
     screen = 'online';
-    note = intent === 'cup' ? `Torneo · ${CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!.name}.` : 'Juega con un amigo o busca un rival.';
+    note = intent === 'cup' ? `Torneo · ${CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!.name}.` : '';
     render();
     return;
   }
