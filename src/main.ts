@@ -29,7 +29,7 @@ import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { clearFx, fxCombo, fxComet, fxCurse, fxParty, fxShatter, fxThump, fxWord, type Spot } from './game/fx';
 import { paintBoards } from './game/worlds';
-import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
+import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, podiumSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -108,7 +108,6 @@ const OFFLINE_NOTE = 'No se pudo comprobar la partida. No suma.';
 const HOME_NOTE = '¡Elige tu mesa!';
 /** El rótulo cae solo al llegar a la portada, no cada vez que se repinta. */
 let homeSeen = false;
-let ranksBack: 'pick' | 'online' = 'online';
 
 let screen: Screen = resume ? 'room' : invite ? 'friend' : 'pick';
 /** La presentación sale siempre al abrir. Si vuelves a una partida a medias, se salta. */
@@ -1972,11 +1971,6 @@ function tutorialHtml(): string {
     </div>`;
 }
 
-function gate(tone: string, title: string, line: string): string {
-  return `<header class="gate ${tone}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(line)}</p></header>`;
-}
-
-
 function money(currency: ShopItem['currency'] | undefined): string {
   return currency === 'gems' ? gemMark() : coinMark();
 }
@@ -2465,7 +2459,7 @@ function rankMapHtml(): string {
     </li>`;
   }).join('');
   return `<div class="teach rank-map" data-act="rank-map-close">
-    <div class="teach-card road-card" data-act="rank-map-card" role="dialog" aria-label="Mapa de rangos">
+    <div class="teach-card friend-sheet road-card" data-act="rank-map-card" role="dialog" aria-label="Mapa de rangos">
       <div class="road-hero">
         ${crestSvg(band.id)}
         <div>
@@ -2477,7 +2471,7 @@ function rankMapHtml(): string {
       <div class="road-scroll">
         <ol class="road">${stops}</ol>
       </div>
-      <button type="button" class="gold" data-act="rank-map-close">Cerrar</button>
+      <button type="button" class="pg-gold" data-act="rank-map-close">Cerrar</button>
     </div>
   </div>`;
 }
@@ -2674,8 +2668,46 @@ function withMeTrophies(rows: RankRow[]): RankRow[] {
   return next.slice(0, 40);
 }
 
+const RANK_TABS = [
+  { id: 'trophies', name: 'Trofeos', line: 'Los que más trofeos tienen.' },
+  { id: 'friends', name: 'Amigos', line: 'Tú y tus amigos, por trofeos.' },
+  { id: 'life', name: 'General', line: 'Más victorias desde el principio.' },
+  { id: 'month', name: 'Mes', line: 'Más victorias este mes.' },
+] as const;
+
+/** Lo que cobra cada puesto a fin de mes. La misma tabla está en netlify/lib/players.mjs (PRIZES). */
+const MONTH_PRIZES = [[80, 2], [60, 2], [45, 2], [30, 1], [20, 1]] as const;
+
+const winsText = (wins: number): string => `${wins} ${wins === 1 ? 'victoria' : 'victorias'}`;
+
+/** Tu puesto y lo que te falta para adelantar al de delante. */
+function myRankCard(rows: RankRow[], cups: boolean, wins: number): string {
+  const band = rankFor(player.trophies);
+  const next = nextRank(player.trophies);
+  const at = rows.findIndex((row) => row.code === player.code);
+  const score = (row: RankRow): number => (cups ? row.trophies : row.wins);
+  const mine = cups ? player.trophies : wins;
+  const gap = at > 0 ? score(rows[at - 1]!) - mine : 0;
+  const unit = (count: number): string => (cups ? `${count} ${count === 1 ? 'trofeo' : 'trofeos'}` : winsText(count));
+  const chase = at < 0
+    ? wins || cups ? 'Todavía no entras en los 40 primeros.' : 'Gana una partida y entras en la lista.'
+    : at === 0 ? rows.length > 1 ? 'Vas en cabeza.' : 'Aún no hay rivales en la lista.'
+      : gap > 0 ? `A ${unit(gap)} de ${escapeHtml(rows[at - 1]!.name)}.` : `Empate con ${escapeHtml(rows[at - 1]!.name)}.`;
+  const share = next ? Math.round(((player.trophies - band.min) / (next.min - band.min)) * 100) : 100;
+  return `<button type="button" class="pg-card rk-me" data-act="rank-map" data-cups="${player.trophies}" data-who="${escapeAttr(player.name || 'Tú')}">
+      <b class="rk-spot"><small>Tu puesto</small>${at < 0 ? '–' : at + 1}</b>
+      <span class="rk-info">
+        <strong>${cups ? cupsHtml(player.trophies) : winsText(wins)}</strong>
+        <small>${chase}</small>
+        ${cups ? `<span class="pg-meter" aria-hidden="true"><i style="width:${share}%"></i></span><small>${escapeHtml(band.name)}${next ? `. ${next.min - player.trophies} para ${escapeHtml(next.name)}` : ', el rango más alto'}</small>` : ''}
+      </span>
+      ${crestSvg(band.id)}
+    </button>`;
+}
+
 function renderRanks(): string {
   const monthWins = player.month === monthKey() ? player.monthWins : 0;
+  const cups = rankTab === 'trophies' || rankTab === 'friends';
   const rows = rankTab === 'friends'
     ? friendBoard()
     : rankTab === 'life'
@@ -2683,32 +2715,37 @@ function renderRanks(): string {
       : rankTab === 'trophies'
         ? withMeTrophies(rankTrophies)
         : withMe(rankMonth, monthWins);
-  const showCrest = rankTab === 'trophies' || rankTab === 'friends';
-  const list = rows.length
-    ? `<ol class="rank-list${showCrest ? ' with-crest' : ''}">${rows.map((row, index) => `
-        <li class="${index < 5 ? 'podium' : ''}${row.code === player.code ? ' me' : ''}">
-          <b>${index + 1}</b>
-          <span class="rank-doll">${dollSvg(row.avatar || 'pipo')}</span>
-          ${showCrest ? crestButton(row.trophies, row.name) : ''}
-          <span>
-            <strong>${escapeHtml(row.name)}</strong>
-            <small>${row.title ? `${escapeHtml(titleName(row.title))} · ` : ''}${showCrest ? `${escapeHtml(rankFor(row.trophies).name)} · ${cupsHtml(row.trophies, false)}` : `${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`}</small>
-          </span>
-        </li>`).join('')}</ol>`
-    : `<p class="tip">${rankTab === 'month' ? 'Este mes todavía no hay victorias.' : 'Todavía no hay victorias.'}</p>`;
+  const score = (row: RankRow): string => (cups ? cupsHtml(row.trophies, false) : `<span class="rk-wins">${winsText(row.wins)}</span>`);
+  const name = (row: RankRow): string => `<strong>${escapeHtml(row.name)}</strong>`;
+  const honour = (row: RankRow): string => (row.title ? `<em>${escapeHtml(titleName(row.title))}</em>` : '');
+  const mine = (row: RankRow): string => (row.code === player.code ? 'me' : '');
+  const top = [0, 1, 2].map((index) => {
+    const row = rows[index];
+    return row
+      ? `<li class="${mine(row)}">${name(row)}${score(row)}${cups ? crestButton(row.trophies, row.name) : ''}${honour(row)}</li>`
+      : '<li class="empty"><strong>Libre</strong></li>';
+  }).join('');
+  const rest = rows.slice(3).map((row, index) => `<li class="${mine(row)}">
+      <b>${index + 4}</b>
+      <span class="rk-doll">${dollSvg(row.avatar || 'pipo')}</span>
+      <span class="rk-who">${name(row)}${honour(row)}</span>
+      ${score(row)}
+      ${cups ? crestButton(row.trophies, row.name) : ''}
+    </li>`).join('');
   return `
-    <section class="lobby desk">
-      <button type="button" class="back-party" data-act="${ranksBack === 'pick' ? 'back' : 'online-back'}">← ${ranksBack === 'pick' ? 'Inicio' : 'Online'}</button>
-      ${gate('online', 'Clasificación', 'Trofeos públicos, amigos y el mes.')}
-      <div class="rank-tabs" role="tablist">
-        <button type="button" class="${rankTab === 'trophies' ? 'on' : ''}" data-act="rank-tab" data-tab="trophies">Trofeos</button>
-        <button type="button" class="${rankTab === 'friends' ? 'on' : ''}" data-act="rank-tab" data-tab="friends">Amigos</button>
-        <button type="button" class="${rankTab === 'life' ? 'on' : ''}" data-act="rank-tab" data-tab="life">General</button>
-        <button type="button" class="${rankTab === 'month' ? 'on' : ''}" data-act="rank-tab" data-tab="month">Mes</button>
-      </div>
-      ${list}
-      <p class="tip">Trofeos y rango son públicos. A final de mes los 5 con más victorias cobran monedas, gemas y el título Del podio.</p>
-      <p class="tip">${escapeHtml(note)}</p>
+    <section class="lobby pg pl rk">
+      <h1 class="pg-title">Ranking</h1>
+      <nav class="sh-tabs rk-tabs" aria-label="Clasificaciones">${RANK_TABS.map((tab) => `<button type="button" class="${rankTab === tab.id ? 'on' : ''}" data-act="rank-tab" data-tab="${tab.id}" aria-pressed="${rankTab === tab.id}">${tab.name}</button>`).join('')}</nav>
+      <section class="rk-podium" aria-label="${RANK_TABS.find((tab) => tab.id === rankTab)!.line}">
+        ${podiumSvg([0, 1, 2].map((index) => rows[index] && (rows[index]!.avatar || 'pipo')))}
+        <ol class="rk-top">${top}</ol>
+      </section>
+      ${newsHtml()}
+      ${myRankCard(rows, cups, rankTab === 'month' ? monthWins : player.won)}
+      ${rest ? `<ol class="rk-list" start="4">${rest}</ol>` : ''}
+      ${rankTab === 'friends' && !player.friends.length ? '<button type="button" class="pg-gold" data-act="buddies">Añadir amigos</button>' : ''}
+      ${rankTab === 'month' ? `<section class="pg-card rk-prizes"><strong>Premios del mes</strong><small>Para los 5 primeros, con el título Del podio.</small><ol>${MONTH_PRIZES.map(([coins, gems], index) => `<li><b>${index + 1}</b><span>${coinMark()}${coins}</span><span>${gemMark()}${gems}</span></li>`).join('')}</ol></section>` : ''}
+      <p class="pl-foot">${RANK_TABS.find((tab) => tab.id === rankTab)!.line}${cups ? ' Toca un escudo para ver los rangos.' : ''}</p>
     </section>
   `;
 }
@@ -2722,7 +2759,7 @@ async function refreshRanks(): Promise<void> {
     rankTrophies = boards.trophies;
     if (note.startsWith('La clasificación')) note = '';
   } catch (error) {
-    note = error instanceof Error ? error.message : 'La clasificación general necesita conexión.';
+    note = error instanceof Error && !(error instanceof TypeError) ? error.message : 'La clasificación no tiene conexión. Solo ves tus datos.';
   }
   if (screen === 'ranks') render();
 }
@@ -4029,7 +4066,6 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (act === 'ranks') {
-    ranksBack = screen === 'online' ? 'online' : 'pick';
     screen = 'ranks';
     note = '';
     render();
@@ -4039,12 +4075,6 @@ app.addEventListener('click', (event) => {
   if (act === 'rank-tab') {
     const tab = button.getAttribute('data-tab');
     if (tab === 'friends' || tab === 'life' || tab === 'month' || tab === 'trophies') rankTab = tab;
-    render();
-    return;
-  }
-  if (act === 'online-back') {
-    screen = 'online';
-    note = intent === 'cup' ? `Torneo · ${CUP_ROUNDS[Math.min(player.cupRound, CUP_ROUNDS.length - 1)]!.name}.` : '';
     render();
     return;
   }

@@ -570,3 +570,33 @@ export function betSvg(): string {
 export function cupMark(): string {
   return `<svg class="cu-mark" viewBox="-46 -50 92 100" aria-hidden="true">${DEFS}${CUP}</svg>`;
 }
+
+/** El podio, entre nubes. Los sitios sin nadie se quedan con una interrogación. */
+export function podiumSvg(dolls: readonly (string | undefined)[]): string {
+  const spots = ([[3, 332, 168, 66, '#ffb27a', '#b5602a'], [2, 68, 150, 66, '#eef3fb', '#8b9ab4'], [1, 200, 128, 82, '#ffe27a', '#eda21a']] as const).map(([place, x, y, size, light, dark]) => {
+    const who = dolls[place - 1];
+    return `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M${x - 62} ${y + 8}h124v120h-124z" fill="${dark}"/><path d="M${x - 66} ${y}h132v15h-132z" fill="${light}"/></g>
+      <text x="${x}" y="${y + 52}" text-anchor="middle" font-family="Bungee, sans-serif" font-size="34" fill="${light}" stroke="${INK}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${place}</text>
+      ${who
+        ? `<g class="${place === 1 ? 'hm-you' : 'hm-foe'}">${seat(dollSvg(who), x - size / 2, y - size * 1.2, size)}</g>`
+        : `<text x="${x}" y="${y - 14}" text-anchor="middle" font-family="Bungee, sans-serif" font-size="46" fill="#fff" fill-opacity=".75" stroke="${INK}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">?</text>`}`;
+  }).join('');
+  const cloud = (x: number, y: number, k: number): string => `<path transform="translate(${x} ${y}) scale(${k})" d="M-60 24c-14 0-14-20 2-20 0-18 26-22 32-8 8-18 38-14 38 4 14-8 32 2 28 14 12 0 12 10 2 10z"/>`;
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 232" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <clipPath id="po-clip"><path d="M0 22A22 22 0 0 1 22 0h356a22 22 0 0 1 22 22v210H0z"/></clipPath>
+      <linearGradient id="po-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3fb8"/><stop offset=".55" stop-color="#a24ac0"/><stop offset="1" stop-color="#ff9a5a"/></linearGradient>
+    </defs>
+    <g clip-path="url(#po-clip)">
+      <rect width="400" height="232" fill="url(#po-sky)"/>
+      <g class="rk-rays" fill="#ffe9a0" fill-opacity=".2">${Array.from({ length: 12 }, (_, i) => `<path d="M200 84 164-260h72z" transform="rotate(${i * 30} 200 84)"/>`).join('')}</g>
+      <circle cx="200" cy="84" r="80" fill="url(#hm-glow)"/>
+      <g fill="#fff" fill-opacity=".9">${cloud(64, 34, 0.55)}${cloud(346, 26, 0.6)}</g>
+      <g class="hm-spark" fill="#fff3bd"><path d="${STAR}" transform="translate(128 40)"/><path d="${STAR}" transform="translate(276 52) scale(.8)"/><path d="${STAR}" transform="translate(24 88) scale(.7)"/><path d="${STAR}" transform="translate(382 92) scale(.7)"/></g>
+      <g fill="#ffe3d2">${cloud(10, 190, 1.2)}${cloud(134, 196, 1)}${cloud(266, 196, 1)}${cloud(398, 190, 1.2)}</g>
+      ${spots}
+      ${dolls[0] ? `<path d="M180 30l-4-19 12 8 12-14 12 14 12-8-4 19z" fill="#ffd23a" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="200" cy="22" r="3" fill="#ff4d8d"/>` : ''}
+    </g>
+  </svg>`;
+}
