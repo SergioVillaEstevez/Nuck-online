@@ -9,7 +9,7 @@ import {
   NuckRoom, cancelSeek, claimRoom, drawFace, forgetSeat, inviteUrl, normalizeRoomCode, savedSeat, seekMatch, whatsAppUrl,
   type RoomKind,
 } from './game/room';
-import { fxBreak, fxClang, fxCoinEnd, fxCoinToss, fxCount, fxDrop, fxFull, fxUnveil, fxVeil, fxWard, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
+import { fxHeart, fxStreak, fxTally, fxWorldSound, fxZap, setHeat, fxBreak, fxClang, fxCoinEnd, fxCoinToss, fxCount, fxDrop, fxFull, fxUnveil, fxVeil, fxWard, playCasinoDice, pokeAudio, soundOn, syncBeat, toggleSound } from './audio/beat';
 import { lobbyLabel, nudgeLobby, syncLobby } from './audio/lobby';
 import {
   ALL_BOARDS, ALL_DICE,
@@ -28,7 +28,8 @@ import { RefereedMatch } from './game/match';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
 import { aimSvg, bigEyeSvg, coinHtml, fogHtml, shieldSvg } from './game/powers';
-import { clearFx, fxBlock, fxCoinLand, fxCombo, fxComet, fxCurse, fxEye, fxFog, fxParty, fxShatter, fxShield, fxThump, fxWord, type Spot } from './game/fx';
+import { fxBlaze, fxCrown, fxDie, fxGoldRain, fxLightning, fxPoof, fxStarUp, fxWorld, hasWorld, WORLD_HIT, worldHits, worldNoise } from './game/spectacle';
+import { clearFx, fxBlock, fxCoinLand, fxCombo, fxComet, fxCurse, fxEye, fxFog, fxParty, fxCanvas, fxShatter, fxShield, fxThump, fxWord, type Spot } from './game/fx';
 import { paintBoards } from './game/worlds';
 import { betSvg, cupMark, cupSvg, friendsSvg, gemMark, homeIcon, introSvg, localSvg, modeArt, onlineSvg, podiumSvg, profileSvg, radarSvg, robotSvg, sceneSvg, shopSvg, wheelSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
@@ -67,6 +68,11 @@ interface Impact {
   dying: Hit[];
   /** Había dados iguales, pero la columna está blindada. */
   blocked: boolean;
+  /** El dado que acaba la partida: todo va a cámara lenta. */
+  final: boolean;
+  /** Cuándo toca la mesa y cuándo llega el golpe al rival. */
+  land: number;
+  blast: number;
   bornSide: NuckSide;
   bornCol: number;
   bornRow: number;
@@ -435,6 +441,7 @@ function resetVisuals(): void {
   coinUntil = 0;
   powers = [];
   powerSeen = null;
+  calmTable();
   forgetReveal();
 }
 
@@ -534,6 +541,10 @@ function punch(cleared: number): void {
 /** Cuándo toca la mesa el dado que colocas, y cuándo llega el golpe al rival. */
 const LAND_MS = 220;
 const BLAST_MS = 460;
+const FINAL_LAND = 1150;
+const FINAL_BLAST = 1500;
+/** Lo que dura el recuento antes de decir quién gana. */
+const TALLY_MS = 1700;
 
 /** El ojo se cierra y tapa el tablero; el escudo cae; la columna revienta. */
 const VEIL_SHUT = 1000;
@@ -590,6 +601,8 @@ function trackPowers(table: NuckTable): void {
     const at = Math.max(now, coinUntil);
     start({ kind: 'smash', side, col, at, dur: SMASH_HIT + 760, dice: seen[side][col] });
     const wait = at - now + SMASH_HIT;
+    feel(side, 'ouch', wait);
+    feel(other, 'laugh', wait);
     fxBreak(3, wait / 1000);
     timers.push(window.setTimeout(() => punch(3), wait));
   }
@@ -600,6 +613,40 @@ function livePower(kind: Power['kind'], side: NuckSide): Power | undefined {
 }
 
 const powerAge = (power: Power): number => Math.round(performance.now() - power.at);
+
+/** Rachas de cada lado: turnos seguidos rompiendo dados. */
+let streak: Record<NuckSide, number> = { you: 0, foe: 0 };
+type Mood = 'cheer' | 'laugh' | 'ouch' | 'angry';
+let moods: Partial<Record<NuckSide, { kind: Mood; at: number }>> = {};
+
+function feel(side: NuckSide, kind: Mood, wait: number): void {
+  moods = { ...moods, [side]: { kind, at: performance.now() + wait } };
+}
+
+/** Los muñecos y la racha responden a la jugada. */
+function react(now: Impact): void {
+  const rival: NuckSide = now.actor === 'you' ? 'foe' : 'you';
+  const run = now.cleared ? streak[now.actor] + 1 : 0;
+  streak = { ...streak, [now.actor]: run };
+  setHeat(Math.max(streak.you, streak.foe));
+  if (reduceMotion.matches) return;
+  if (now.mult >= 3) feel(now.actor, 'cheer', now.land);
+  else if (now.cleared) feel(now.actor, 'laugh', now.blast);
+  else if (now.blocked) feel(now.actor, 'angry', now.blast);
+  if (now.cleared) feel(rival, now.cleared > 1 ? 'ouch' : 'angry', now.blast);
+  else if (now.blocked) feel(rival, 'laugh', now.blast);
+  if (run >= 2) fxStreak(run, now.blast / 1000 + 0.3);
+  if (now.mult >= 3 && hasWorld(sideBoard(now.actor))) fxWorldSound(worldNoise(sideBoard(now.actor)), (now.land + 240) / 1000);
+}
+
+function calmTable(): void {
+  streak = { you: 0, foe: 0 };
+  moods = {};
+  tallyAt = 0;
+  setHeat(0);
+}
+
+let tallyAt = 0;
 
 function planImpact(table: NuckTable, col: number): Impact | null {
   if (!isPip(table.die) || col < 0 || col > 2) return null;
@@ -619,13 +666,22 @@ function planImpact(table: NuckTable, col: number): Impact | null {
   });
   const blocked = hits.length > 0 && (victim === 'you' ? kit.guardYou : kit.guardFoe) === col;
   const dying = blocked ? [] : hits;
+  const calm = reduceMotion.matches;
+  const final = !calm && placeNuck({ ...table, rolling: false, over: false }, col).over;
+  const land = final ? FINAL_LAND : LAND_MS;
+  const blast = final ? FINAL_BLAST : BLAST_MS;
+  const show = mult >= 3 && hasWorld(sideBoard(actor)) ? land + 1480 : 0;
+  const base = dying.length ? blast + 700 + (dying.length - 1) * 90 : blocked ? blast + 800 : land + (mult >= 3 ? 780 : mult === 2 ? 540 : 340);
   return {
     at: performance.now(),
-    dur: reduceMotion.matches ? 240 : dying.length ? BLAST_MS + 700 + (dying.length - 1) * 90 : blocked ? BLAST_MS + 800 : mult >= 3 ? 1000 : mult === 2 ? 760 : 560,
+    dur: calm ? 240 : Math.max(base, show) + (final ? 520 : 0),
     you: actor === 'you' ? own : other,
     foe: actor === 'foe' ? own : other,
     dying,
     blocked,
+    final,
+    land,
+    blast,
     bornSide: actor,
     bornCol: col,
     bornRow: slot,
@@ -643,15 +699,17 @@ function armImpact(next: Impact | null): void {
   impact = next;
   if (!next) return;
   const calm = reduceMotion.matches;
-  const land = calm ? 0 : LAND_MS / 1000;
+  const land = calm ? 0 : next.land / 1000;
   fxDrop(land);
   if (next.mult >= 2) fxCount(next.mult, land + 0.04);
   if (next.bornRow === 2) fxFull(land + (next.mult >= 2 ? 0.2 : 0));
   if (next.cleared) {
-    fxBreak(next.cleared, calm ? 0 : BLAST_MS / 1000);
-    timers.push(window.setTimeout(() => punch(next.cleared), calm ? 0 : BLAST_MS));
+    fxBreak(next.cleared, calm ? 0 : next.blast / 1000);
+    timers.push(window.setTimeout(() => punch(next.cleared), calm ? 0 : next.blast));
   }
-  if (next.blocked) fxClang(calm ? 0 : BLAST_MS / 1000);
+  if (next.blocked) fxClang(calm ? 0 : next.blast / 1000);
+  react(next);
+  if (next.final && !calm) fxHeart(next.land / 1000);
   const saved = next;
   impactTimer = window.setTimeout(() => {
     if (impact !== saved) return;
@@ -679,6 +737,7 @@ function trackRival(table: NuckTable): void {
       turn: 'foe',
       die: table.last.face,
       rolling: false,
+      over: false,
     }, table.last.col);
     if (fx) armImpact(fx);
   } else if (
@@ -869,6 +928,7 @@ function beginMatch(): void {
   bagStamp = '';
   powers = [];
   powerSeen = null;
+  calmTable();
 }
 
 function followTable(table: NuckTable): void {
@@ -1489,10 +1549,18 @@ function npcLevel(): CpuLevel {
   return ranked ? proof?.skill?.level ?? cpuLevel : 'hard';
 }
 
+/** El dado que no se elige desaparece en una nube. */
+function dropMate(kept: 0 | 1): void {
+  const spot = spotOf(`.hand-pick button:nth-child(${2 - kept})`);
+  if (spot) fxPoof(spot);
+}
+
 function foeKeep(): void {
   if (!local || local.over || local.turn !== 'foe' || !local.offer) return;
   const skill = npcLevel();
-  local = applyNuckMove(local, 'foe', { kind: 'keep', index: foeKeepIndex(local, skill) });
+  const index = foeKeepIndex(local, skill);
+  dropMate(index);
+  local = applyNuckMove(local, 'foe', { kind: 'keep', index });
   render();
   timers.push(window.setTimeout(() => foePlace(), reduceMotion.matches ? 80 : 520));
 }
@@ -1555,12 +1623,14 @@ function keepFace(index: 0 | 1): void {
   if (!duoLocal && table.turn !== 'you') return;
   if (localPlay()) {
     if (!local) return;
+    dropMate(index);
     proof?.log({ kind: 'keep', index });
     local = applyNuckMove(local, local.turn, { kind: 'keep', index });
     render();
     scheduleFoe();
     return;
   }
+  dropMate(index);
   room?.act({ kind: 'keep', index });
 }
 
@@ -1675,6 +1745,89 @@ function dieTones(selector: string): string[] {
   return [tone('--face-a', '#fffefb'), tone('--face-b', '#f3e2c6'), tone('--face-c', '#e4c9a4'), tone('--pip', '#3a1f14')];
 }
 
+/** La cámara se acerca al último dado. El lienzo se mueve igual para que los efectos no se descoloquen. */
+function zoom(now: Impact): void {
+  const table = app.querySelector<HTMLElement>('.table');
+  const layer = fxCanvas();
+  const home = spotOf(slotPath(now.bornSide, now.bornCol, now.bornRow));
+  if (!table || !home) return;
+  const box = table.getBoundingClientRect();
+  const x = home.x + home.w / 2;
+  const y = home.y + home.h / 2;
+  const close = { transform: 'scale(1.5)' };
+  const frames: Keyframe[] = [
+    { transform: 'none', easing: 'cubic-bezier(.3, 0, .2, 1)' },
+    { ...close, offset: (now.land * 0.9) / now.dur },
+    { ...close, offset: (now.blast + 260) / now.dur, easing: 'cubic-bezier(.5, 0, .3, 1)' },
+    { transform: 'none' },
+  ];
+  const move = (node: HTMLElement, left: number, top: number): void => {
+    node.style.transformOrigin = `${x - left}px ${y - top}px`;
+    node.animate(frames, { duration: now.dur }).currentTime = performance.now() - now.at;
+  };
+  move(table, box.left, box.top);
+  if (layer && zoomed !== now) {
+    zoomed = now;
+    move(layer, 0, 0);
+  }
+}
+let zoomed: Impact | null = null;
+
+/** Lo que añade cada mundo, cada racha y cada modo a la jugada. */
+function extras(now: Impact): void {
+  const table = rawTable();
+  const view = viewTable();
+  if (!table || !view) return;
+  const at = (side: NuckSide, col: number): Spot | null => spotOf(`.lane.${side} .column:nth-child(${col + 1})`);
+  const column = at(now.actor, now.col);
+  const board = spotOf(`.lane.${now.actor} .felt`);
+  if (!column || !board) return;
+  const shrouded = now.actor === 'foe' && kitOf(view).veilFoe > 0;
+  if (now.mult >= 3 && !shrouded) fxWorld(sideBoard(now.actor), board, column, now.land + 240);
+  if (streak[now.actor] >= 2) {
+    fxBlaze(board, streak[now.actor], now.blast + 300);
+    fxWord({ ...board, y: board.y + board.h * 0.12, h: 20 }, `¡RACHA ×${streak[now.actor]}!`, streak[now.actor] >= 4 ? '#8fe3ff' : '#ff9a3a', 36, now.blast + 420);
+  }
+  if (table.rules === 'gold' && table.gold === now.col) fxGoldRain(column, now.land);
+  if (table.rules === 'flash' && (now.bornRow === 1 || now.cleared)) {
+    fxLightning(column, now.land);
+    fxZap(now.land / 1000);
+  }
+  if (table.rules === 'king') {
+    const lord = (you: NuckColumn, foe: NuckColumn): NuckSide | null => {
+      const gap = columnScore(you) - columnScore(foe);
+      return gap > 0 ? 'you' : gap < 0 ? 'foe' : null;
+    };
+    const born = now[now.actor][now.col].map((cell, row) => (row === now.bornRow ? null : cell)) as NuckColumn;
+    const before = now.actor === 'you' ? lord(born, now.foe[now.col]) : lord(now.you[now.col], born);
+    const hit = (side: NuckSide): NuckColumn => now[side][now.col].map((cell) => (now.cleared && side !== now.actor && cell === now.face ? null : cell)) as NuckColumn;
+    const after = lord(hit('you'), hit('foe'));
+    const goal = after && at(after, now.col);
+    if (goal && after !== before) fxCrown(before && at(before, now.col), goal, (now.cleared ? now.blast : now.land) + 120);
+  }
+}
+
+/** Recuento: los dos marcadores suben a la vez y el que más tiene sigue solo. */
+function tick(): void {
+  const nodes = app.querySelectorAll<HTMLElement>('.ty-num');
+  if (!nodes.length || !tallyAt) return;
+  const t = Math.min(1, Math.max(0, (performance.now() - tallyAt - 200) / (TALLY_MS - 500)));
+  const top = Math.max(1, ...Array.from(nodes, (node) => Number(node.dataset.to)));
+  const level = top * (1 - (1 - t) ** 2);
+  nodes.forEach((node) => {
+    const now = Math.min(Number(node.dataset.to), level);
+    node.textContent = String(Math.round(now));
+    node.parentElement?.style.setProperty('--fill', String(now / top));
+  });
+  if (t < 1 && !tallyFrame) {
+    tallyFrame = requestAnimationFrame(() => {
+      tallyFrame = 0;
+      tick();
+    });
+  }
+}
+let tallyFrame = 0;
+
 /** Lanza los efectos de la jugada. Se llama tras pintar, cuando los dados ya están en su sitio. */
 function matchFx(): void {
   if (!app.querySelector('.stage')) {
@@ -1700,7 +1853,7 @@ function matchFx(): void {
         { transform: 'scale(1.12, .84)', offset: 0.5, easing: 'ease-out' },
         { transform: 'scale(.94, 1.08)', offset: 0.72 },
         { transform: 'none' },
-      ], { duration: LAND_MS * 2, fill: 'backwards' });
+      ], { duration: now.land * 2, fill: 'backwards' });
       flight.currentTime = performance.now() - now.at;
     }
     if (impactShown !== now && home) {
@@ -1712,13 +1865,16 @@ function matchFx(): void {
       const times = table?.rules === 'gold' && table.gold === now.col ? 2 : 1;
       const veiled = !!table && kitOf(viewTable() ?? table).veilFoe > 0;
       const gain = (columnScore(own) - columnScore(before)) * times;
-      fxThump(home, tone, LAND_MS);
+      fxThump(home, tone, now.land);
+      if (well) fxDie(sideDie(now.actor), { ...well, y: well.y + well.h * 0.3, h: well.h * 0.6 }, home, now.land);
+      if (now.final && well) fxWord({ ...well, y: well.y - 8, h: 30 }, '¡ÚLTIMO DADO!', '#fff', Math.min(26, window.innerWidth * 0.058), 60);
+      extras(now);
       const column = spotOf(`.lane.${now.actor} .column:nth-child(${now.col + 1})`);
       if (!(veiled && now.actor === 'foe')) {
-        fxWord({ ...home, y: home.y - home.h * 0.62 }, `+${gain}`, now.actor === 'you' ? '#7ff0a4' : '#ffd0d0', now.mult >= 2 ? 30 : 23, LAND_MS);
+        fxWord({ ...home, y: home.y - home.h * 0.62 }, `+${gain}`, now.actor === 'you' ? '#7ff0a4' : '#ffd0d0', now.mult >= 2 ? 30 : 23, now.land);
         if (now.mult >= 2 && column) {
-          fxCombo(column, now.mult, LAND_MS);
-          if (now.mult >= 3) fxWord(column, '¡TRIPLE!', '#ffd23a', 38, LAND_MS + 90);
+          fxCombo(column, now.mult, now.land);
+          if (now.mult >= 3) fxWord(column, '¡TRIPLE!', '#ffd23a', 38, now.land + 90);
         }
       }
       const victim: NuckSide = now.actor === 'you' ? 'foe' : 'you';
@@ -1727,26 +1883,27 @@ function matchFx(): void {
         const spot = spotOf(goal);
         if (!spot) return;
         const lag = index * 90;
-        fxComet(home, spot, tone, LAND_MS + lag, BLAST_MS - LAND_MS);
-        fxShatter(spot, dieTones(goal), tone, BLAST_MS + lag);
+        fxComet(home, spot, tone, now.land + lag, now.blast - now.land);
+        fxShatter(spot, dieTones(goal), tone, now.blast + lag);
       });
       const hurt = spotOf(`.lane.${victim} .column:nth-child(${now.col + 1})`);
       if (now.dying.length && hurt && !(veiled && victim === 'foe')) {
         const hitColumn = now[victim][now.col];
         const left = hitColumn.map((cell) => (cell === now.face ? null : cell)) as NuckColumn;
-        fxWord({ ...hurt, y: hurt.y + hurt.h * 0.3 }, `−${(columnScore(hitColumn) - columnScore(left)) * times}`, '#ff8d9d', 28, BLAST_MS + 180);
+        fxWord({ ...hurt, y: hurt.y + hurt.h * 0.3 }, `−${(columnScore(hitColumn) - columnScore(left)) * times}`, '#ff8d9d', 28, now.blast + 180);
       }
     }
   }
+  if (impact?.final) zoom(impact);
   if (impact?.blocked && blockShown !== impact) {
     blockShown = impact;
     const victim: NuckSide = impact.actor === 'you' ? 'foe' : 'you';
     const from = spotOf(slotPath(impact.bornSide, impact.bornCol, impact.bornRow));
     const wall = spotOf(`.lane.${victim} .column:nth-child(${impact.col + 1})`);
     if (from && wall) {
-      fxComet(from, wall, impact.actor === 'you' ? '#ffd23a' : '#ff6b6b', LAND_MS, BLAST_MS - LAND_MS);
-      fxBlock(wall, impact.actor === 'you' ? 1 : -1, BLAST_MS);
-      fxWord(wall, '¡BLOQUEADO!', '#8fe3ff', 30, BLAST_MS + 60);
+      fxComet(from, wall, impact.actor === 'you' ? '#ffd23a' : '#ff6b6b', impact.land, impact.blast - impact.land);
+      fxBlock(wall, impact.actor === 'you' ? 1 : -1, impact.blast);
+      fxWord(wall, '¡BLOQUEADO!', '#8fe3ff', 30, impact.blast + 60);
     }
   }
   powers.filter((power) => !powerShown.has(power)).forEach((power) => {
@@ -1805,13 +1962,18 @@ function matchFx(): void {
     rollShown = key;
     const spot = spotOf('.well .cube-scene');
     if (spot) fxThump(spot, shown?.classList.contains('skull') ? '#a86bff' : '#ffd23a', 330);
+    if (spot && shown?.classList.contains('star')) fxStarUp(spot);
+  }
+  if (app.querySelector('.verdict.tally')) {
+    tick();
+    return;
   }
   const won = !!app.querySelector('.verdict.win');
   if (won && !partyShown) {
     fxParty();
     fxCount(3, 0.1);
   }
-  partyShown = !!app.querySelector('.verdict');
+  partyShown = !!app.querySelector('.verdict:not(.tally)');
 }
 
 function heatOf(column: NuckColumn, face: NuckFace): string {
@@ -1850,6 +2012,36 @@ function boomText(fx: Impact): string {
 function rivalDoll(): string {
   const who = room ? (room.role === 'host' ? room.guestName : room.hostName) : '';
   return player.friends.find((card) => card.name === who)?.avatar || 'lula';
+}
+
+const flameSvg = (): string => '<svg viewBox="0 0 20 28" aria-hidden="true"><path class="fl-a" d="M10 0c1 6 9 9 9 18a9 9 0 0 1-18 1C1 13 6 12 5 6c3 1 4 3 4 5 2-3 2-7 1-11z"/><path class="fl-b" d="M10 12c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-4 5-9z"/></svg>';
+
+/** El borde del tablero arde mientras dura la racha. */
+function blazeHtml(side: NuckSide): string {
+  const level = Math.min(4, streak[side]);
+  if (level < 2) return '';
+  const phase = Math.round(performance.now() % 4000);
+  const wait = impact?.actor === side && level === streak[side] && level === 2 ? impact.blast + 300 - (performance.now() - impact.at) : 0;
+  return `<div class="blaze b${level}" style="--ph:${-phase}ms;--in:${Math.round(Math.max(0, wait))}ms" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<i style="--i:${i}">${flameSvg()}</i>`).join('')}</div>`;
+}
+
+/** El muñeco salta, se ríe, se enfada o se lleva las manos a la cabeza. */
+function faceHtml(side: NuckSide): string {
+  const mood = moods[side];
+  const age = mood ? performance.now() - mood.at : 0;
+  if (!mood || age > 1700) return `<i class="who-face" aria-hidden="true">${laneFace(side)}</i>`;
+  return `<i class="who-face mood ${mood.kind}" style="--md:${Math.round(-age)}ms" aria-hidden="true"><span class="mood-body">${laneFace(side)}${mood.kind === 'ouch' ? handsSvg() : ''}</span>${moodMark(mood.kind)}</i>`;
+}
+
+function handsSvg(): string {
+  return '<svg class="mood-hands" viewBox="0 0 16 20" shape-rendering="crispEdges"><g fill="#1a120e"><path d="M1 4h4v4H4v6H1zM11 4h4v10h-3V8h-1z"/><path d="M7 8h3v3H7z"/></g><g fill="#fff"><path d="M2 5h2v2H2zM12 5h2v2h-2z"/></g><path fill="#ffd9b0" d="M2 7h1v6H2zM13 7h1v6h-1z"/></svg>';
+}
+
+function moodMark(kind: Mood): string {
+  if (kind === 'laugh') return '<b class="mood-say">¡JA!</b><b class="mood-say two">¡JA!</b>';
+  if (kind === 'angry') return '<svg class="mood-vein" viewBox="0 0 24 24"><path d="M9 2v7H2M15 2v7h7M9 22v-7H2M15 22v-7h7" fill="none" stroke="#1a120e" stroke-width="7"/><path d="M9 2v7H2M15 2v7h7M9 22v-7H2M15 22v-7h7" fill="none" stroke="#ff3b4e" stroke-width="3.5"/></svg>';
+  if (kind === 'ouch') return '<svg class="mood-tears" viewBox="0 0 40 24"><path d="M5 2c5 7 4 13 0 13S0 9 5 2zM35 2c5 7 4 13 0 13s-5-6 0-13z" fill="#7fd6ff" stroke="#1a120e" stroke-width="2"/></svg>';
+  return '<svg class="mood-stars" viewBox="0 0 60 40"><g fill="#ffd23a" stroke="#1a120e" stroke-width="2.5" stroke-linejoin="round"><path d="m9 14 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="m51 14 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="m30 0 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g></svg>';
 }
 
 function laneFace(side: NuckSide): string {
@@ -3129,6 +3321,7 @@ function renderMatch(): string {
     endAction = 'events';
     endLabel = 'A eventos';
   }
+  if (!table.over) tallyAt = 0;
   if (!table.over && !folded && room?.status !== 'ended') rewarded = false;
   else if ((table.over || folded) && !impact && !skullFx) {
     if (eventStake) {
@@ -3180,6 +3373,7 @@ function renderMatch(): string {
   else if (canPlace) hint = 'Toca una columna libre';
   else if (!table.over && table.turn === 'foe') hint = rolling ? 'Está tirando…' : 'Mira su jugada';
 
+  let secret = !!impact?.final;
   const lane = (side: NuckSide, title: string, score: number, live: boolean): string => {
     const victim = impact?.cleared ? (impact.actor === 'you' ? 'foe' : 'you') : null;
     const shake = victim === side ? (impact && impact.cleared > 1 ? 'shake shake-hard' : 'shake') : '';
@@ -3190,8 +3384,8 @@ function renderMatch(): string {
     return `
       <article class="lane ${side} ${live ? 'live' : ''} ${shake}${shaking.cls}"${shaking.style}>
         <header>
-          <p class="who"><i class="who-face" aria-hidden="true">${laneFace(side)}</i><span>${escapeHtml(title)}</span></p>
-          <strong class="score ${headPop(side, stamp)}">${side === 'foe' && hidden ? '???' : score}</strong>
+          <p class="who">${faceHtml(side)}<span>${escapeHtml(title)}</span>${streak[side] >= 2 ? `<b class="streak" role="img" aria-label="Racha de ${streak[side]}">${flameSvg()}×${streak[side]}</b>` : ''}</p>
+          <strong class="score ${headPop(side, stamp)}">${side === 'foe' && hidden ? '???' : secret ? '?' : score}</strong>
         </header>
         <div class="felt ${boardSkinClass(sideBoard(side))}">
           ${boardHtml(side, boards[side], {
@@ -3211,6 +3405,7 @@ function renderMatch(): string {
             wardPick: armingWard && acting && side === (duoLocal ? table.turn : 'you'),
             rail: abilityRail(table, side, canRoll && side === (duoLocal ? table.turn : 'you')),
           })}
+          ${blazeHtml(side)}
           ${flash}
           ${tauntPop(side)}
           ${veilHtml(side, side === 'you' ? kit.veilYou : kit.veilFoe, side === 'foe' && hidden)}
@@ -3225,7 +3420,14 @@ function renderMatch(): string {
   if ((table.over || folded) && !impact && !skullFx) {
     const title = folded ? 'Se retiran' : champ === 'you' ? 'Campeón' : champ === 'foe' ? 'Subcampeón' : table.draw ? 'Empate' : table.youWin ? 'Victoria' : 'Derrota';
     const mood = folded || table.youWin ? 'win' : table.draw ? 'draw' : 'lose';
-    finish = `
+    if (!tallyAt && !folded && !partyShown && !reduceMotion.matches) {
+      tallyAt = performance.now();
+      fxTally((TALLY_MS - 200) / 1000);
+      timers.push(window.setTimeout(render, TALLY_MS + 10));
+    }
+    const counting = !folded && tallyAt > 0 && performance.now() - tallyAt < TALLY_MS;
+    secret = counting;
+    finish = counting ? tallyHtml(youLabel, youScore, foeLabel, foeScore) : `
       <div class="verdict ${mood}">
         ${verdictArt(mood)}
         <strong>${title}</strong>
@@ -3270,7 +3472,7 @@ function renderMatch(): string {
   const seconds = shotUntil > performance.now() ? Math.ceil((shotUntil - performance.now()) / 1000) : 0;
 
   return `
-    <div class="stage${acting && !table.over ? ' mine' : ''}" style="--age:${age};--hit:${(impact?.cleared || impact?.blocked) && !reduceMotion.matches ? BLAST_MS : 0}">
+    <div class="stage${acting && !table.over ? ' mine' : ''}${impact?.final ? ' finale' : ''}${secret ? ' secret' : ''}" style="--age:${age};--hit:${(impact?.cleared || impact?.blocked) && !reduceMotion.matches ? impact.blast : 0}">
       <header class="topbar">
         <button type="button" class="ghost tiny" data-act="leave">Salir</button>
         <div class="top-status">
@@ -3291,6 +3493,15 @@ function renderMatch(): string {
       ${coinLayer(table)}
     </div>
   `;
+}
+
+/** Mientras se cuentan los puntos no se dice quién gana. Un toque lo salta. */
+function tallyHtml(you: string, youScore: number, foe: string, foeScore: number): string {
+  const side = (who: NuckSide, name: string, score: number): string => `<div class="ty-side ${who}"><i class="ty-doll">${laneFace(who)}</i><div class="ty-bar"><b class="ty-num" data-to="${score}">0</b></div><span>${escapeHtml(name)}</span></div>`;
+  return `<button type="button" class="verdict tally" data-act="tally-skip" aria-label="Contando puntos. Toca para ver el resultado" style="--va:${Math.round(performance.now() - tallyAt)}">
+      <strong>¿Quién gana?</strong>
+      <div class="ty-race">${side('you', you, youScore)}${side('foe', foe, foeScore)}</div>
+    </button>`;
 }
 
 function verdictArt(mood: 'win' | 'draw' | 'lose'): string {
@@ -3330,6 +3541,9 @@ function veilHtml(side: NuckSide, left: number, hidden: boolean): string {
 function jolt(side: NuckSide): { cls: string; style: string } {
   const smash = livePower('smash', side);
   const hit = smash ?? livePower('ward', side);
+  if (impact?.actor === side && impact.mult >= 3 && worldHits(sideBoard(side)) && !reduceMotion.matches) {
+    return { cls: ' jolt jolt-hard', style: ` style="--jolt:${Math.round(impact.land + 240 + WORLD_HIT - (performance.now() - impact.at))}ms"` };
+  }
   if (!hit) return { cls: '', style: '' };
   return { cls: smash ? ' jolt jolt-hard' : ' jolt', style: ` style="--jolt:${(smash ? SMASH_HIT : WARD_SLAM) - powerAge(hit)}ms"` };
 }
@@ -4334,6 +4548,11 @@ app.addEventListener('click', (event) => {
   if (act === 'rule-local') {
     const picked = button.getAttribute('data-rules');
     if (isRules(picked) && picked !== 'classic' && picked !== 'fx') playNpc(picked);
+    return;
+  }
+  if (act === 'tally-skip') {
+    tallyAt = 1;
+    render();
     return;
   }
   if (act === 'coin-ask') {

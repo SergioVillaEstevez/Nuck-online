@@ -2,7 +2,7 @@
 
 export interface Spot { x: number; y: number; w: number; h: number; }
 
-type Shape = 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin' | 'hex';
+export type Shape = 'petal' | 'bolt' | 'gem' | 'bubble' | 'flake' | 'note' | 'bat' | 'shard' | 'dot' | 'spark' | 'star' | 'paper' | 'smoke' | 'coin' | 'hex';
 
 interface Bit {
   shape: Shape; x: number; y: number; vx: number; vy: number;
@@ -14,7 +14,10 @@ interface Comet { a: Spot; b: Spot; wait: number; age: number; life: number; ben
 interface Word { text: string; x: number; y: number; wait: number; age: number; life: number; size: number; color: string; }
 interface Pillar { spot: Spot; wait: number; age: number; life: number; color: string; }
 
-const MAX_BITS = 420;
+/** Una pieza que se dibuja sola: un cañón, un meteorito, una corona. */
+interface Prop { wait: number; age: number; life: number; draw: (ctx: CanvasRenderingContext2D, t: number) => void; }
+
+const MAX_BITS = 560;
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 let canvas: HTMLCanvasElement | null = null;
 let pen: CanvasRenderingContext2D | null = null;
@@ -23,15 +26,29 @@ let rings: Ring[] = [];
 let comets: Comet[] = [];
 let words: Word[] = [];
 let pillars: Pillar[] = [];
+let props: Prop[] = [];
 let frame = 0;
 let last = 0;
 
-const rnd = (low: number, high: number): number => low + Math.random() * (high - low);
-const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)]!;
-const midX = (spot: Spot): number => spot.x + spot.w / 2;
-const midY = (spot: Spot): number => spot.y + spot.h / 2;
+export const rnd = (low: number, high: number): number => low + Math.random() * (high - low);
+export const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)]!;
+export const midX = (spot: Spot): number => spot.x + spot.w / 2;
+export const midY = (spot: Spot): number => spot.y + spot.h / 2;
 
-function wake(): boolean {
+/** El lienzo, para acercar la cámara a la vez que la mesa. */
+export function fxCanvas(): HTMLCanvasElement | null {
+  return canvas;
+}
+
+export function addProp(wait: number, life: number, draw: Prop['draw']): void {
+  props.push({ wait, age: 0, life, draw });
+}
+
+export function addRing(ring: Omit<Ring, 'age'>): void {
+  rings.push({ ...ring, age: 0 });
+}
+
+export function wake(): boolean {
   if (calm.matches) return false;
   if (!canvas) {
     canvas = document.createElement('canvas');
@@ -56,7 +73,7 @@ function wake(): boolean {
   return true;
 }
 
-function add(bit: Partial<Bit> & Pick<Bit, 'shape' | 'x' | 'y' | 'color'>): void {
+export function add(bit: Partial<Bit> & Pick<Bit, 'shape' | 'x' | 'y' | 'color'>): void {
   if (bits.length >= MAX_BITS) return;
   bits.push({ vx: 0, vy: 0, pull: 0, drag: 1.4, wait: 0, age: 0, life: 700, size: 6, turn: rnd(0, 6.3), spin: rnd(-9, 9), ...bit });
 }
@@ -107,6 +124,72 @@ function drawBit(ctx: CanvasRenderingContext2D, bit: Bit): void {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#8a5208';
     ctx.stroke();
+  } else if (bit.shape === 'petal') {
+    ctx.rotate(bit.turn * 0.5);
+    ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(bit.turn * 0.8)));
+    ctx.beginPath();
+    ctx.moveTo(-s, 0);
+    ctx.quadraticCurveTo(0, -s * 0.8, s, 0);
+    ctx.quadraticCurveTo(0, s * 0.8, -s, 0);
+    ctx.fill();
+  } else if (bit.shape === 'bolt') {
+    ctx.rotate(bit.turn * 0.2);
+    ctx.beginPath();
+    for (const [x, y] of [[0.2, -1], [-0.6, 0.15], [-0.05, 0.15], [-0.2, 1], [0.6, -0.2], [0.05, -0.2]] as const) ctx.lineTo(x * s, y * s);
+    ctx.closePath();
+    ctx.fill();
+  } else if (bit.shape === 'gem') {
+    ctx.rotate(bit.turn * 0.3);
+    ctx.beginPath();
+    for (const [x, y] of [[0, 1], [-0.8, -0.2], [-0.45, -0.8], [0.45, -0.8], [0.8, -0.2]] as const) ctx.lineTo(x * s, y * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff99';
+    ctx.fillRect(-s * 0.3, -s * 0.6, s * 0.35, s * 0.3);
+  } else if (bit.shape === 'bubble') {
+    ctx.beginPath();
+    ctx.arc(0, 0, s, 0, 6.3);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = bit.color;
+    ctx.stroke();
+    ctx.globalAlpha *= 0.3;
+    ctx.fill();
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-s * 0.35, -s * 0.35, s * 0.2, 0, 6.3);
+    ctx.fill();
+  } else if (bit.shape === 'flake') {
+    ctx.rotate(bit.turn * 0.3);
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = bit.color;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const x = Math.cos((i * Math.PI) / 3) * s;
+      const y = Math.sin((i * Math.PI) / 3) * s;
+      ctx.moveTo(-x, -y);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else if (bit.shape === 'note') {
+    ctx.rotate(Math.sin(bit.turn) * 0.4);
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.3, s * 0.6, s * 0.45, s * 0.33, -0.4, 0, 6.3);
+    ctx.fill();
+    ctx.fillRect(0, -s, s * 0.18, s * 1.6);
+    ctx.fillRect(0, -s, s * 0.7, s * 0.3);
+  } else if (bit.shape === 'bat') {
+    const flap = Math.sin(bit.age * 0.03) * s * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.4);
+    ctx.quadraticCurveTo(-s * 0.6, 0, -s * 1.4, -flap);
+    ctx.lineTo(-s * 0.3, -s * 0.25);
+    ctx.lineTo(0, -s * 0.05);
+    ctx.lineTo(s * 0.3, -s * 0.25);
+    ctx.lineTo(s * 1.4, -flap);
+    ctx.quadraticCurveTo(s * 0.6, 0, 0, s * 0.4);
+    ctx.fill();
   } else if (bit.shape === 'hex') {
     ctx.rotate(bit.turn * 0.4);
     ctx.beginPath();
@@ -204,6 +287,13 @@ function tick(now: number): void {
     ctx.fill();
   });
 
+  props = advance(props, ms, (item) => {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    item.draw(ctx, item.age / item.life);
+    ctx.restore();
+  });
+
   bits = advance(bits, ms, (bit) => {
     const slow = Math.exp(-bit.drag * dt);
     bit.vx *= slow;
@@ -234,7 +324,7 @@ function tick(now: number): void {
   });
 
   ctx.globalAlpha = 1;
-  if (bits.length + rings.length + comets.length + words.length + pillars.length) frame = requestAnimationFrame(tick);
+  if (bits.length + rings.length + comets.length + words.length + pillars.length + props.length) frame = requestAnimationFrame(tick);
   else {
     frame = 0;
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -248,6 +338,7 @@ export function clearFx(): void {
   comets = [];
   words = [];
   pillars = [];
+  props = [];
 }
 
 /** El dado golpea la mesa: aro y polvo. */

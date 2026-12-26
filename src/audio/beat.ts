@@ -69,6 +69,9 @@ let timer = 0;
 let nextTime = 0;
 let step = 0;
 let playing = false;
+/** Racha más alta de la mesa: con 2 entra la percusión y con 3 corre más. */
+let heat = 0;
+let hushUntil = 0;
 let muted = localStorage.getItem('nuck-sound') === '0';
 
 export function soundOn(): boolean {
@@ -157,6 +160,15 @@ function piano(time: number, freq: number, gain: number, hold: number): void {
 
 function playStep(index: number, time: number): void {
   if (muted) return;
+  if (performance.now() < hushUntil) return;
+  if (heat >= 2) {
+    if (index % 8 === 0) slide(time, 150, 46, 0.16, 0.42);
+    if (index % 4 === 2) burst(time, 0.04, 7600, 0.8, 0.12, 'highpass');
+  }
+  if (heat >= 3) {
+    if (index % 8 === 4) burst(time, 0.11, 1700, 0.7, 0.26, 'bandpass');
+    if (index % 2 === 1) burst(time, 0.03, 8800, 0.8, 0.08, 'highpass');
+  }
   const note = TUNE[index];
   if (note) {
     const hold = Math.max(0.16, note.n * STEP * 1.7);
@@ -178,7 +190,7 @@ function schedule(): void {
   while (nextTime < horizon) {
     playStep(step, nextTime);
     step = (step + 1) % BARS;
-    nextTime += STEP;
+    nextTime += STEP * (heat >= 3 ? 0.86 : heat === 2 ? 0.93 : 1);
   }
   timer = window.setTimeout(schedule, 60);
 }
@@ -357,6 +369,68 @@ export function fxCoinEnd(ok: boolean, delay: number): void {
       slide(time, 330, 150, 0.45, 0.22, 'triangle');
       slide(time + 0.16, 247, 82, 0.5, 0.22, 'triangle');
     }
+  });
+}
+
+export function setHeat(level: number): void {
+  heat = level;
+}
+
+/** Último dado: la música se calla y solo queda el corazón. */
+export function fxHeart(land: number): void {
+  hushUntil = performance.now() + land * 1000 + 700;
+  sound(0, (time) => {
+    for (const at of [0, 0.2, 0.62, 0.82]) slide(time + at * land, 82, 40, 0.2, at % 0.62 ? 0.4 : 0.6);
+    slide(time, 120, 520, land, 0.1, 'triangle');
+    burst(time + land, 0.5, 180, 0.8, 0.7, 'lowpass');
+    slide(time + land, 160, 36, 0.6, 0.6);
+  });
+}
+
+/** Recuento final: las notas suben hasta el golpe. */
+export function fxTally(length: number): void {
+  hushUntil = performance.now() + length * 1000 + 200;
+  sound(0, (time) => {
+    for (let i = 0; i < 16; i++) bell(time + length * 0.86 * (i / 16) ** 0.8, 330 * 2 ** (i / 12), 0.1 + i * 0.006);
+    burst(time + length, 0.3, 260, 0.8, 0.5, 'lowpass');
+  });
+}
+
+export function fxStreak(level: number, delay = 0): void {
+  sound(delay, (time) => {
+    const up = 2 ** (Math.min(level, 6) / 12);
+    [392, 523.25, 659.25, 783.99].forEach((freq, i) => bell(time + i * 0.05, freq * up, 0.22));
+    burst(time, 0.5, 900, 0.6, 0.24, 'bandpass');
+  });
+}
+
+export function fxZap(delay = 0): void {
+  sound(delay, (time) => {
+    burst(time, 0.09, 4200, 0.7, 0.4, 'highpass');
+    slide(time, 1900, 90, 0.2, 0.22, 'sawtooth');
+    burst(time + 0.05, 0.45, 220, 0.8, 0.45, 'lowpass');
+  });
+}
+
+export function fxWorldSound(kind: 'boom' | 'ice' | 'ghost' | 'bells' | 'wind' | 'laser', delay = 0): void {
+  sound(delay, (time) => {
+    if (kind === 'boom') {
+      burst(time, 0.42, 900, 0.8, 0.2, 'bandpass');
+      burst(time + 0.42, 0.9, 210, 0.7, 0.9, 'lowpass');
+      slide(time + 0.42, 130, 32, 0.8, 0.6);
+    } else if (kind === 'ice') {
+      [2093, 2637, 3136, 2349, 3520].forEach((freq, i) => bell(time + i * 0.09, freq, 0.13));
+      burst(time + 1.13, 0.2, 5200, 0.8, 0.4, 'highpass');
+    } else if (kind === 'ghost') {
+      slide(time, 260, 620, 0.55, 0.16);
+      slide(time + 0.5, 610, 230, 0.7, 0.16);
+      slide(time + 0.12, 310, 700, 0.6, 0.08, 'triangle');
+    } else if (kind === 'wind') {
+      burst(time, 0.9, 1100, 0.7, 0.3, 'bandpass');
+      [659.25, 783.99, 987.77].forEach((freq, i) => bell(time + 0.1 + i * 0.09, freq, 0.13));
+    } else if (kind === 'laser') {
+      for (let i = 0; i < 6; i++) slide(time + i * 0.07, 1700 - i * 130, 240, 0.12, 0.13, 'sawtooth');
+    } else [1046.5, 1318.5, 1568, 2093, 2637].forEach((freq, i) => bell(time + i * 0.07, freq, 0.16));
   });
 }
 
