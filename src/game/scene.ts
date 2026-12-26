@@ -70,16 +70,24 @@ function chip(x: number, y: number, fill: string, high: number): string {
   }).join('');
 }
 
-/** La mesa vista de frente: tú a la izquierda, la IA a la derecha y una pareja de cuatros en medio. */
-export function sceneSvg(avatar: string): string {
-  return `<svg class="hm-scene" viewBox="0 0 400 300" aria-hidden="true">
-    <defs>
+const DEFS = `<defs>
       <linearGradient id="hm-bone" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset=".55" stop-color="#fbeed8"/><stop offset="1" stop-color="#e8cfa8"/></linearGradient>
       <linearGradient id="hm-gold" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff3bd"/><stop offset=".5" stop-color="#ffd23a"/><stop offset="1" stop-color="#eda21a"/></linearGradient>
       <linearGradient id="hm-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5673a"/><stop offset="1" stop-color="#5a2f1a"/></linearGradient>
       <radialGradient id="hm-felt" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#3cb17a"/><stop offset="1" stop-color="#12573a"/></radialGradient>
       <radialGradient id="hm-glow"><stop offset="0" stop-color="#ffcf5a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient>
-    </defs>
+    </defs>`;
+
+/** Mesa redonda centrada en (200, 232). */
+const TABLE = `<path d="M12 232v18c0 28 84 46 188 46s188-18 188-46v-18z" fill="#3b1d10" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="200" cy="232" rx="188" ry="46" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="200" cy="230" rx="170" ry="37" fill="url(#hm-felt)" stroke="#ffd23a" stroke-width="3"/>
+    <ellipse cx="200" cy="230" rx="152" ry="30" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-dasharray="7 6"/>`;
+
+/** La mesa vista de frente: tú a la izquierda, la IA a la derecha y una pareja de cuatros en medio. */
+export function sceneSvg(avatar: string): string {
+  return `<svg class="hm-scene" viewBox="0 0 400 300" aria-hidden="true">
+    ${DEFS}
     <ellipse cx="200" cy="165" rx="200" ry="135" fill="url(#hm-glow)"/>
     <g class="hm-spark" fill="#ffd23a">
       <path d="M22 118l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>
@@ -89,10 +97,7 @@ export function sceneSvg(avatar: string): string {
     </g>
     <g class="hm-you">${seat(dollSvg(avatar), 40, 116, 92)}</g>
     <g class="hm-foe">${seat(robotSvg(), 268, 116, 92)}</g>
-    <path d="M12 232v18c0 28 84 46 188 46s188-18 188-46v-18z" fill="#3b1d10" stroke="${INK}" stroke-width="4"/>
-    <ellipse cx="200" cy="232" rx="188" ry="46" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
-    <ellipse cx="200" cy="230" rx="170" ry="37" fill="url(#hm-felt)" stroke="#ffd23a" stroke-width="3"/>
-    <ellipse cx="200" cy="230" rx="152" ry="30" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-dasharray="7 6"/>
+    ${TABLE}
     ${chip(76, 238, '#7b5cff', 3)}
     ${chip(108, 248, '#ffd23a', 2)}
     ${chip(326, 238, '#ff4d8d', 3)}
@@ -110,7 +115,86 @@ export function sceneSvg(avatar: string): string {
   </svg>`;
 }
 
+function bulbs(): string {
+  const tones = ['#ffd23a', '#ff7fae', '#7ecbff', '#6fe08f'];
+  return `<path d="M0 10q50 34 100 0q50 34 100 0q50 34 100 0q50 34 100 0" fill="none" stroke="#6b4a86" stroke-width="3"/>${[25, 50, 75, 125, 150, 175, 225, 250, 275, 325, 350, 375]
+    .map((x, index) => {
+      const at = (x % 100) / 100;
+      const sag = 10 + 68 * at * (1 - at);
+      return `<circle cx="${x}" cy="${sag + 7}" r="6" fill="${tones[index % 4]}" stroke="${INK}" stroke-width="2"/>`;
+    }).join('')}`;
+}
+
+function curtain(): string {
+  return `<path d="M0 0h104c4 62-22 128-66 172 6 26 6 52 0 72H0z" fill="#a3213f" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M26 0c2 60-6 110-20 150M52 0c2 60-14 116-36 160M78 0c4 58-16 112-46 162M16 186v56M28 182v62" fill="none" stroke="#6e1230" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0 164c16 4 30 6 44 4l-4 14c-14 2-27 0-40-4z" fill="#ffd23a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+}
+
+/** Perfil: tu muñeco en el podio, con el telón abierto y el escudo de tu rango al frente. */
+export function profileSvg(avatar: string, crest: string): string {
+  const badge = crest.replace('<svg ', '<svg x="174" y="203" width="52" height="52" ');
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 264" aria-hidden="true">
+    ${DEFS}
+    <defs>
+      <linearGradient id="hm-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1bd" stop-opacity=".6"/><stop offset="1" stop-color="#fff1bd" stop-opacity=".06"/></linearGradient>
+      <linearGradient id="hm-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1248"/><stop offset="1" stop-color="#5a2f8c"/></linearGradient>
+      <clipPath id="hm-cut"><rect width="400" height="264" rx="22"/></clipPath>
+    </defs>
+    <g clip-path="url(#hm-cut)">
+      <rect width="400" height="264" fill="url(#hm-back)"/>
+      <path d="M0 218h400v46H0z" fill="#7a4526"/>
+      <path d="M0 218h400M0 238h400M70 218l-24 46M140 218l-12 46M260 218l12 46M330 218l24 46" stroke="#4d2814" stroke-width="3"/>
+      <path d="M168 0h64l74 208H94z" fill="url(#hm-beam)"/>
+      <g class="hm-spark" fill="#ffd23a">
+        <path d="M122 74l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>
+        <path d="M284 60l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ff7fae"/>
+        <path d="M268 128l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#7ecbff"/>
+        <path d="M136 138l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>
+      </g>
+      ${curtain()}
+      <g transform="translate(400 0) scale(-1 1)">${curtain()}</g>
+      <path d="M0 0h400v26q-25 22-50 0-25 22-50 0-25 22-50 0-25 22-50 0-25 22-50 0-25 22-50 0-25 22-50 0-25 22-50 0z" fill="#c22c4f" stroke="${INK}" stroke-width="4"/>
+      <path d="M0 5h400" stroke="#ffd23a" stroke-width="7"/>
+    </g>
+    <path d="M112 188v38c0 14 40 26 88 26s88-12 88-26v-38z" fill="url(#hm-wood)" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="200" cy="188" rx="88" ry="22" fill="url(#hm-felt)" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="200" cy="188" rx="78" ry="17" fill="none" stroke="#ffd23a" stroke-width="3"/>
+    <ellipse cx="200" cy="190" rx="38" ry="7" fill="#07301f" opacity=".6"/>
+    <g class="hm-you">${seat(dollSvg(avatar), 146, 57, 108)}</g>
+    ${badge}
+    ${die(72, 226, 40, -12, 5, 'gold')}
+  </svg>`;
+}
+
+/** Amigos: tú en el centro y hasta cuatro amigos sentados. Las sillas libres esperan con un +. */
+export function friendsSvg(avatar: string, friends: string[]): string {
+  const spots = [122, 278, 50, 350];
+  const seats = spots.map((x, index) => {
+    const friend = friends[index];
+    const low = index > 1 ? 14 : 0;
+    if (friend) return `<g class="${index % 2 ? 'hm-foe' : 'hm-you'}">${seat(dollSvg(friend), x - 36, 58 + low, 72)}</g>`;
+    return `<g transform="translate(${x} ${62 + low})">
+      <path d="M-13 14h26v24h-26zM-17 40h34v36h-34z" fill="#4a3163" stroke="#8a69ab" stroke-width="2.5" stroke-dasharray="5 4"/>
+      <path d="M-7 26H7M0 19v14" stroke="#ffd23a" stroke-width="4" stroke-linecap="round"/>
+    </g>`;
+  });
+  return `<svg class="hm-scene pg-scene" viewBox="0 0 400 244" aria-hidden="true">
+    ${DEFS}
+    ${bulbs()}
+    <ellipse cx="200" cy="112" rx="200" ry="96" fill="url(#hm-glow)"/>
+    ${seats[2]}${seats[3]}${seats[0]}${seats[1]}
+    <g class="hm-you">${seat(dollSvg(avatar), 154, 36, 92)}</g>
+    <g transform="translate(0 -54)">
+      ${TABLE}
+      ${chip(92, 238, '#7b5cff', 3)}${chip(308, 238, '#ff4d8d', 3)}${chip(278, 249, '#ffd23a', 2)}
+      ${die(172, 230, 34, -10, 6, 'gold')}${die(214, 236, 34, 9, 2, 'bone')}
+    </g>
+  </svg>`;
+}
+
 const ICONS = {
+  home: '<rect x="5" y="5" width="22" height="22" rx="6" fill="#ffd23a"/><g fill="#1a120e" stroke="none"><circle cx="11.5" cy="11.5" r="2.2"/><circle cx="20.5" cy="11.5" r="2.2"/><circle cx="16" cy="16" r="2.2"/><circle cx="11.5" cy="20.5" r="2.2"/><circle cx="20.5" cy="20.5" r="2.2"/></g>',
   cup: '<path fill="#ffd23a" d="M10 5h12v7a6 6 0 0 1-12 0z"/><path fill="none" d="M10 7H5c0 5 2 7 5.5 7M22 7h5c0 5-2 7-5.5 7"/><path fill="#ff9a3d" d="M14 18h4v4h-4zM9 22h14v5H9z"/>',
   star: '<rect x="5" y="5" width="22" height="22" rx="6" fill="#6fe08f"/><path fill="#fffdf8" d="M16 9l2.2 4.7 5.1.6-3.8 3.5 1 5.1L16 20.4l-4.5 2.5 1-5.1-3.8-3.5 5.1-.6z"/>',
   coins: '<path fill="#eda21a" d="M4 19v5c0 2 4 3.5 9 3.5s9-1.5 9-3.5v-5z"/><ellipse cx="13" cy="19" rx="9" ry="3.8" fill="#ffd23a"/><circle cx="21" cy="10" r="6.5" fill="#ffe27a"/><path fill="none" d="M21 7v6"/>',

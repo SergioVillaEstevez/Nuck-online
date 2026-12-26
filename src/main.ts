@@ -25,7 +25,7 @@ import {
 } from './game/player';
 import { RANKS, nextRank, rankFor } from './game/ranks';
 import { crestSvg, trophySvg } from './game/crests';
-import { homeIcon, robotSvg, sceneSvg } from './game/scene';
+import { friendsSvg, homeIcon, profileSvg, robotSvg, sceneSvg } from './game/scene';
 import { ensureBracket, markChamp, markFell, resetBracket, viewBracket, type MatchView } from './game/bracket';
 import {
   AD_COINS, AD_SECONDS, CLASSIC_ENTRY, RANDOM_ENTRY, RAISE,
@@ -170,7 +170,8 @@ mates.a = player.name;
 let shopTab: ShopTab = 'coins';
 let friendDraft = '';
 let friendOpen = '';
-let friendBack: 'pick' | 'profile' = 'profile';
+/** Destino de la barra que espera a que confirmes que dejas la sala o la cola. */
+let leaveTo = '';
 let noticesOpen = false;
 let metricsOpen = false;
 let meter: Gate | null = null;
@@ -1739,15 +1740,6 @@ function gate(tone: string, title: string, line: string): string {
   return `<header class="gate ${tone}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(line)}</p></header>`;
 }
 
-function cupHtml(): string {
-  return `
-    <div class="cup-hero" aria-hidden="true">
-      <span class="spill a">${dieHtml(6)}</span>
-      <span class="spill b">${dieHtml(3)}</span>
-      <span class="spill c">${dieHtml(5)}</span>
-      <div class="dice-cup"></div>
-    </div>`;
-}
 
 function shopButton(item: ShopItem, kind: 'board' | 'die', worn: boolean, owned: boolean): string {
   if (worn) return `<button type="button" class="worn" disabled>Puesto</button>`;
@@ -1974,61 +1966,55 @@ function renderFigures(): string {
   const pets = STARTER_PETS.map((pet) => dollPick(pet.id, pet.name, true)).join('');
   const earnedPets = PASS_PETS.map((pet) => dollPick(pet.id, pet.name, dollOwned(locker, pet.id), pet.level)).join('');
   return `
-    <section class="lobby shop retro-screen">
-      <div class="profile-bar">
-        <button type="button" class="back-party" data-act="profile">← Perfil</button>
-      </div>
-      <h2>Muñecos</h2>
+    <section class="lobby pg">
+      <h1 class="pg-title"><button type="button" class="pg-back" data-act="profile" aria-label="Volver a Perfil">←</button>Muñecos</h1>
+      <p class="tip pg-news" role="status">${escapeHtml(note)}</p>
+      <h2>De serie</h2>
       <div class="doll-grid">${dolls}</div>
-      <h2>Muñecos del pase</h2>
+      <h2>Del pase</h2>
       <div class="doll-grid">${earned}</div>
       <h2>Mascotas</h2>
       <div class="doll-grid">${pets}</div>
       <h2>Mascotas del pase</h2>
       <div class="doll-grid">${earnedPets}</div>
-      <p class="tip">Los de serie se eligen ya. Los del pase salen al subir de nivel.</p>
-      <p class="tip">${escapeHtml(note)}</p>
+      <p class="tip">Los del pase salen al subir de nivel.</p>
     </section>
   `;
 }
 
 function renderProfile(): string {
   const mine = dollById(player.avatar);
+  const title = (id: string, label: string) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}" aria-pressed="${player.title === id}">${escapeHtml(label)}</button>`;
   return `
-    <section class="lobby shop retro-screen profile-fit">
-      <div class="profile-bar">
-        <button type="button" class="back-party" data-act="back">← Inicio</button>
-        <button type="button" class="back-party friends-go" data-act="buddies">Amigos</button>
-      </div>
-      <div class="arcade">
-        <p class="retro-kicker">★ Player 1 ★</p>
-        <button type="button" class="arcade-frame" data-act="figures" aria-label="Cambiar muñeco o mascota">${dollSvg(mine.id)}${pencilHtml()}</button>
-        <p class="arcade-name">${escapeHtml(player.name.trim() || 'Jugador')}</p>
-        <p class="player-title">${player.title ? escapeHtml(titleName(player.title)) : 'Sin título'}</p>
-        ${rankBadge(player.trophies, player.name || 'Tú')}
-        <p class="profile-code">${escapeHtml(player.code)}</p>
-      </div>
-      <label class="profile-name">Nombre
-        <input id="profile-name" maxlength="24" value="${escapeAttr(player.name)}" autocomplete="nickname" />
-      </label>
-      <button type="button" class="gold" data-act="profile-save">Guardar nombre</button>
-      <button type="button" class="back-party wide" data-act="copy-player">Copiar código</button>
-      <ul class="stats">
-        <li><strong>${player.played}</strong><span>Partidas</span></li>
-        <li><strong>${player.won}</strong><span>Ganadas</span></li>
-        <li><strong>${player.lost}</strong><span>Derrotas</span></li>
-        <li><strong>${player.draws}</strong><span>Empates</span></li>
-      </ul>
-      <h2>Títulos</h2>
-      ${player.titles.length
-        ? `<div class="title-row">${player.titles.map((id) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}">${escapeHtml(titleName(id))}</button>`).join('')}<button type="button" class="${player.title ? '' : 'on'}" data-act="title" data-id="">Sin título</button></div>`
-        : '<p class="tip">Los títulos se ganan en el torneo y en el podio del mes.</p>'}
-      <button type="button" class="poke-row" data-act="emotes" aria-label="Elegir emojis para picar">
-        <span>Para picar</span>
-        <span class="poke-faces">${chosenPokes().map((id) => emoteById(id).svg).join('')}</span>
+    <section class="lobby pg">
+      <h1 class="pg-title">Perfil</h1>
+      <button type="button" class="pg-stage" data-act="figures" aria-label="Cambiar muñeco o mascota">
+        ${profileSvg(mine.id, crestSvg(rankFor(player.trophies).id))}
+        <span class="pg-change">${pencilHtml()}Cambiar</span>
       </button>
-      <p class="tip">Torneos ganados: ${player.cups}</p>
-      <p class="tip">${escapeHtml(note)}</p>
+      <header class="pg-name">
+        <h2>${escapeHtml(player.name.trim() || 'Jugador')}</h2>
+        <p>${player.title ? escapeHtml(titleName(player.title)) : 'Sin título'}</p>
+      </header>
+      <p class="tip pg-news" role="status">${escapeHtml(note)}</p>
+      ${rankStrip(player.trophies, player.name || 'Tú')}
+      ${recordHtml(player)}
+      ${codeHtml()}
+      <div class="pg-card pg-form">
+        <label for="profile-name">Tu nombre</label>
+        <input id="profile-name" maxlength="24" value="${escapeAttr(player.name)}" autocomplete="nickname" />
+        <button type="button" class="pg-gold" data-act="profile-save">Guardar</button>
+      </div>
+      <button type="button" class="pg-card pg-pokes" data-act="emotes">
+        <span><strong>Para picar</strong><small>Tus 4 emojis en la partida</small></span>
+        <span class="poke-faces" aria-hidden="true">${chosenPokes().map((id) => emoteById(id).svg).join('')}</span>
+      </button>
+      <div class="pg-card pg-titles">
+        <span class="pg-row"><strong>Títulos</strong><small>Torneos ganados: ${player.cups}</small></span>
+        ${player.titles.length
+          ? `<div class="pg-chips">${player.titles.map((id) => title(id, titleName(id))).join('')}${title('', 'Sin título')}</div>`
+          : '<small>Se ganan en el torneo y en el podio del mes.</small>'}
+      </div>
     </section>
   `;
 }
@@ -2046,11 +2032,8 @@ function renderEmotes(): string {
   const free = EMOTES.filter((emote) => !emote.shop).map((emote) => cell(emote.id)).join('');
   const bought = EMOTES.filter((emote) => emote.shop).map((emote) => cell(emote.id)).join('');
   return `
-    <section class="lobby shop retro-screen">
-      <div class="profile-bar">
-        <button type="button" class="back-party" data-act="profile">← Perfil</button>
-      </div>
-      <h2>Para picar</h2>
+    <section class="lobby pg">
+      <h1 class="pg-title"><button type="button" class="pg-back" data-act="profile" aria-label="Volver a Perfil">←</button>Para picar</h1>
       <p class="tip">Elige los 4. Al pulsar uno sale en grande y tu rival lo ve al momento.</p>
       <div class="poke-slots">
         ${chosen.map((id, index) => `<button type="button" class="${index === emoteSlot ? 'on' : ''}" data-act="emote-slot" data-slot="${index}" aria-label="Hueco ${index + 1}, ${emoteById(id).name}">${emoteById(id).svg}</button>`).join('')}
@@ -2068,48 +2051,46 @@ function renderBuddies(): string {
   const open = player.friends.find((card) => card.code === friendOpen);
   const sheet = open
     ? `<div class="teach" data-act="friend-close">
-        <div class="teach-card friend-sheet" data-act="friend-card" role="dialog" aria-label="${escapeAttr(open.name)}">
-          <div class="arcade-frame">${dollSvg(open.avatar)}</div>
+        <div class="teach-card friend-sheet" data-act="friend-card" role="dialog" aria-modal="true" aria-label="${escapeAttr(open.name)}">
+          <span class="pg-doll big">${dollSvg(open.avatar)}</span>
           <h2>${escapeHtml(open.name)}</h2>
-          ${open.title ? `<p class="player-title">${escapeHtml(titleName(open.title))}</p>` : ''}
-          ${rankBadge(open.trophies, open.name)}
-          <p class="profile-code">${escapeHtml(open.code)}</p>
-          <ul class="stats">
-            <li><strong>${open.played}</strong><span>Partidas</span></li>
-            <li><strong>${open.won}</strong><span>Ganadas</span></li>
-            <li><strong>${open.lost}</strong><span>Derrotas</span></li>
-            <li><strong>${open.draws}</strong><span>Empates</span></li>
-          </ul>
-          <button type="button" class="gold" data-act="invite" data-code="${escapeAttr(open.code)}">Invitar a jugar</button>
-          <button type="button" class="back-party wide" data-act="friend-close">Cerrar</button>
+          <p>${open.title ? `${escapeHtml(titleName(open.title))} · ` : ''}${escapeHtml(open.code)}</p>
+          ${rankStrip(open.trophies, open.name)}
+          ${recordHtml(open)}
+          <button type="button" class="pg-gold" data-act="invite" data-code="${escapeAttr(open.code)}">Invitar a jugar</button>
+          <div class="pg-pair">
+            <button type="button" class="pg-plain danger" data-act="friend-remove" data-code="${escapeAttr(open.code)}">Quitar amigo</button>
+            <button type="button" class="pg-plain" data-act="friend-close">Cerrar</button>
+          </div>
         </div>
       </div>`
     : '';
   const friends = player.friends.length
-    ? `<ul class="friends">${player.friends.map((card) => `
-        <li>
-          <button type="button" class="friend-open" data-act="friend-open" data-code="${escapeAttr(card.code)}">
-            <span class="friend-doll">${dollSvg(card.avatar)}</span>
-            <span>
+    ? `<ul class="pg-friends">${player.friends.map((card) => `
+        <li class="pg-card">
+          <button type="button" class="pg-friend" data-act="friend-open" data-code="${escapeAttr(card.code)}">
+            <span class="pg-doll">${dollSvg(card.avatar)}</span>
+            <span class="pg-friend-copy">
               <strong>${escapeHtml(card.name)}</strong>
-              <small>${card.title ? `${escapeHtml(titleName(card.title))} · ` : ''}${crestMini(card.trophies, card.name)} ${escapeHtml(rankFor(card.trophies).name)} · ${cupsHtml(card.trophies, false)}</small>
+              ${card.title ? `<em>${escapeHtml(titleName(card.title))}</em>` : ''}
+              <small>${crestSvg(rankFor(card.trophies).id)}${escapeHtml(rankFor(card.trophies).name)} ${cupsHtml(card.trophies, false)}</small>
             </span>
           </button>
-          <button type="button" data-act="friend-remove" data-code="${escapeAttr(card.code)}">Quitar</button>
+          <button type="button" class="pg-gold" data-act="invite" data-code="${escapeAttr(card.code)}" aria-label="Invitar a ${escapeAttr(card.name)}">Invitar</button>
         </li>`).join('')}</ul>`
-    : `<p class="tip">Todavía no tienes amigos. Pídeles su código de 6 letras.</p>`;
+    : `<p class="pg-empty"><strong>Tu mesa tiene sitio libre</strong>Pasa tu código a un amigo o escribe el suyo aquí arriba.</p>`;
   return `
-    <section class="lobby shop retro-screen">
-      <div class="profile-bar">
-        <button type="button" class="back-party" data-act="${friendBack === 'pick' ? 'back' : 'profile'}">← ${friendBack === 'pick' ? 'Inicio' : 'Perfil'}</button>
+    <section class="lobby pg">
+      <h1 class="pg-title">Amigos</h1>
+      <div class="pg-stage">${friendsSvg(player.avatar, player.friends.map((card) => card.avatar))}</div>
+      ${codeHtml()}
+      <div class="pg-card pg-form">
+        <label for="friend-code">Código de tu amigo</label>
+        <input id="friend-code" class="code-in" maxlength="6" placeholder="ABC123" value="${escapeAttr(friendDraft)}" autocomplete="off" />
+        <button type="button" class="pg-gold" data-act="friend-add">Agregar</button>
       </div>
-      <h2>Amigos</h2>
-      <div class="friend-add">
-        <input id="friend-code" maxlength="6" placeholder="CÓDIGO" value="${escapeAttr(friendDraft)}" autocomplete="off" />
-        <button type="button" class="gold" data-act="friend-add">Agregar</button>
-      </div>
+      <p class="tip pg-news" role="status">${escapeHtml(note)}</p>
       ${friends}
-      <p class="tip">${escapeHtml(note)}</p>
     </section>
     ${sheet}
   `;
@@ -2149,12 +2130,6 @@ function renderPick(): string {
         <button type="button" class="hm-tile fx" data-act="modes">${homeIcon('star')}<strong>Modos</strong><small>Dados especiales</small></button>
         <button type="button" class="hm-tile event" data-act="events">${homeIcon('coins')}<strong>Eventos</strong><small>Apuesta monedas</small></button>
       </div>
-      <nav class="hm-nav" aria-label="Menú">
-        <button type="button" data-act="shop" aria-label="Tienda, tienes ${locker.coins} monedas y ${locker.gems} gemas">${homeIcon('shop')}<span>Tienda</span><i class="hm-coins">${coinMark()}${locker.coins}</i></button>
-        <button type="button" data-act="buddies">${homeIcon('pals')}<span>Amigos</span></button>
-        <button type="button" data-act="ranks">${homeIcon('ranks')}<span>Ranking</span></button>
-        <button type="button" data-act="profile">${homeIcon('me')}<span>Perfil</span></button>
-      </nav>
     </section>
   `;
 }
@@ -2174,11 +2149,41 @@ function crestMini(trophies: number, who: string): string {
   return `<span class="crest-mini" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}" role="button" tabindex="0" aria-label="Mapa de rangos, ${escapeAttr(band.name)}">${crestSvg(band.id)}</span>`;
 }
 
-function rankBadge(trophies: number, who: string): string {
+/** Tu rango y cuánto falta para el siguiente. Al tocarlo se abre el mapa. */
+function rankStrip(trophies: number, who: string): string {
   const band = rankFor(trophies);
   const next = nextRank(trophies);
-  const gap = next ? `Faltan ${next.min - trophies} para ${next.name}.` : 'Rango máximo.';
-  return `<button type="button" class="rank-badge ${band.id}" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}">${crestSvg(band.id)}<span>${escapeHtml(band.name)} · ${cupsHtml(trophies)}</span></button><p class="tip">${escapeHtml(gap)}</p>`;
+  const share = next ? Math.round(((trophies - band.min) / (next.min - band.min)) * 100) : 100;
+  const gap = next ? `Faltan ${next.min - trophies} para ${next.name}` : 'Rango máximo';
+  return `<button type="button" class="pg-card pg-rank" data-act="rank-map" data-cups="${trophies}" data-who="${escapeAttr(who)}">
+      ${crestSvg(band.id)}
+      <span class="pg-rank-copy">
+        <span class="pg-rank-top"><strong>${escapeHtml(band.name)}</strong>${cupsHtml(trophies, false)}</span>
+        <span class="pg-meter" aria-hidden="true"><i style="width:${share}%"></i></span>
+        <small>${escapeHtml(gap)}</small>
+      </span>
+      ${next ? `<span class="pg-next">${crestSvg(next.id)}</span>` : ''}
+    </button>`;
+}
+
+function recordHtml(card: { played: number; won: number; lost: number; draws: number }): string {
+  const share = card.played ? Math.round((card.won / card.played) * 100) : 0;
+  return `<div class="pg-card pg-record">
+      <ul>
+        <li><strong>${card.played}</strong><span>Partidas</span></li>
+        <li class="won"><strong>${card.won}</strong><span>Ganadas</span></li>
+        <li class="lost"><strong>${card.lost}</strong><span>Derrotas</span></li>
+        <li><strong>${card.draws}</strong><span>Empates</span></li>
+      </ul>
+      ${card.played ? `<span class="pg-meter win" aria-hidden="true"><i style="width:${share}%"></i></span><small>${share} % de victorias</small>` : ''}
+    </div>`;
+}
+
+function codeHtml(): string {
+  return `<div class="pg-card pg-code">
+      <span><small>Tu código de amigo</small><strong>${escapeHtml(player.code)}</strong></span>
+      <button type="button" class="pg-gold" data-act="copy-player">Copiar</button>
+    </div>`;
 }
 
 function rankMapHtml(): string {
@@ -3040,40 +3045,42 @@ function escapeAttr(value: string): string {
   return escapeHtml(value);
 }
 
+const NAV = [
+  { act: 'back', to: 'pick', icon: 'home', label: 'Inicio' },
+  { act: 'shop', to: 'shop', icon: 'shop', label: 'Tienda' },
+  { act: 'buddies', to: 'buddies', icon: 'pals', label: 'Amigos' },
+  { act: 'ranks', to: 'ranks', icon: 'ranks', label: 'Ranking' },
+  { act: 'profile', to: 'profile', icon: 'me', label: 'Perfil' },
+] as const;
+
+/** Pantallas sueltas: se puede saltar de una a otra sin deshacer nada. */
+const CALM: Screen[] = ['pick', 'shop', 'buddies', 'ranks', 'profile', 'figures', 'emotes'];
+
+/** Barra fija de todos los menús. En la partida no sale, porque la mesa no pasa por shell(). */
+function navHtml(): string {
+  const here = screen === 'figures' || screen === 'emotes' ? 'profile' : CALM.includes(screen) ? screen : 'pick';
+  return `<nav class="hm-nav" aria-label="Menú">${NAV.map((item) => `
+    <button type="button" class="${item.to === here ? 'on' : ''}" data-act="${item.act}"${item.to === screen ? ' aria-current="page"' : ''}${item.act === 'shop' ? ` aria-label="Tienda, tienes ${locker.coins} monedas y ${locker.gems} gemas"` : ''}>${homeIcon(item.icon)}<span>${item.label}</span>${item.act === 'shop' ? `<i class="hm-coins">${coinMark()}${locker.coins}</i>` : ''}</button>`).join('')}
+  </nav>`;
+}
+
+function leaveHtml(): string {
+  if (!leaveTo) return '';
+  const queue = screen === 'queue';
+  return `
+    <div class="teach" data-act="leave-stay">
+      <div class="teach-card friend-sheet" data-act="teach-card" role="alertdialog" aria-modal="true" aria-labelledby="leave-title">
+        <h2 id="leave-title">${queue ? '¿Dejar de buscar?' : '¿Salir de la sala?'}</h2>
+        <p>${queue ? 'Pierdes tu sitio en la cola.' : 'Si te vas, dejas la sala y a quien esté dentro.'}</p>
+        <div class="pg-pair">
+          <button type="button" class="pg-plain danger" data-act="leave-go">Salir</button>
+          <button type="button" class="pg-gold" data-act="leave-stay">Quedarme</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 function shell(): string {
-  const menu = screen === 'pick' || screen === 'local' || screen === 'online' || screen === 'friend' || screen === 'queue' || screen === 'room' || screen === 'shop' || screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies' || screen === 'ranks' || screen === 'tournament' || screen === 'bracket' || screen === 'modes' || screen === 'duo-names' || screen === 'events';
-  const party = menu;
-  const retro = screen === 'profile' || screen === 'figures' || screen === 'emotes' || screen === 'buddies';
-  const showBrand = screen === 'buddies';
-  const lead = screen === 'room'
-    ? 'Manda el código y que entren a tu lobby.'
-    : screen === 'shop'
-      ? (shopTab === 'premium'
-        ? 'Las épocas de gala se pagan con gemas.'
-        : shopTab === 'pass'
-          ? 'El pase desbloquea la temporada Fiesta.'
-          : 'Tableros y dados de cada época.')
-      : screen === 'buddies'
-        ? 'Tus amigos, y a quién invitas.'
-      : screen === 'figures'
-        ? 'Elige un muñeco o una mascota.'
-      : screen === 'emotes'
-        ? 'Cuatro piques para la partida.'
-      : screen === 'profile'
-        ? 'Tu ficha.'
-      : screen === 'modes' || screen === 'duo-names'
-        ? '2 contra 2. Estrella o calavera.'
-        : screen === 'ranks'
-          ? 'Quién lleva más victorias.'
-        : screen === 'tournament'
-          ? 'De octavos a la final.'
-            : screen === 'events'
-              ? 'Entrada, bote y un cosmético si ganas.'
-            : screen === 'local'
-            ? 'Clásica, o con estrella y calavera.'
-            : screen === 'online' || screen === 'friend' || screen === 'queue'
-            ? 'Jugar con amigo o buscar partida.'
-            : '¡Tira, coloca y rómpeles la columna!';
   const body = screen === 'pick'
     ? renderPick()
     : screen === 'shop'
@@ -3110,26 +3117,15 @@ function shell(): string {
                     ? renderRoom()
                     : renderMatch() || renderPick();
   return `
-    <div class="shell${party ? ' party' : ''}${retro ? ' retro' : ''}${showBrand ? '' : ' bare'}">
+    <div class="shell party bare">
       <div class="corner">
         ${bellButton()}
         ${eyeButton()}
         <button type="button" class="ghost tiny sound${soundOn() ? '' : ' off'}" data-act="sound" aria-pressed="${soundOn() ? 'true' : 'false'}" aria-label="${soundOn() ? 'Silenciar música' : 'Activar música'}">♪</button>
       </div>
-      ${showBrand ? `<header class="brand">
-        ${retro
-          ? ''
-          : screen === 'shop'
-            ? `<div class="shop-hero">${dieHtml(5)}</div>`
-            : party
-              ? cupHtml()
-              : '<span class="mark" aria-hidden="true"></span>'}
-        <p>${retro ? 'Ficha retro' : party ? 'Party de dados' : 'Dados · online o NPC'}</p>
-        <h1>Nuck</h1>
-        <p class="lead">${lead}</p>
-        <p class="now-playing" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
-      </header>` : `<p class="now-playing sr" data-lobby-title>${escapeHtml(lobbyLabel())}</p>`}
+      <p class="now-playing sr" data-lobby-title>${escapeHtml(lobbyLabel())}</p>
       ${body}
+      ${navHtml()}
     </div>
   `;
 }
@@ -3197,12 +3193,12 @@ function armIntro(): void {
 }
 
 function render(): void {
+  if (screen !== 'room' && screen !== 'queue') leaveTo = '';
   const match = (screen === 'npc' || screen === 'play') ? renderMatch() : '';
   const liveMatch = match.length > 0;
-  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + adHtml() + introHtml();
+  app.innerHTML = (match || shell()) + noticesHtml() + metricsHtml() + tutorialHtml() + rankMapHtml() + emotePreviewHtml() + adHtml() + leaveHtml() + introHtml();
   homeSeen = screen === 'pick' && intro === 'off';
   if (adUntil) paintAd();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'profile' || screen === 'emotes' || screen === 'buddies' ? '#ff2d95' : '#1a1022');
   syncBeat(liveMatch && intro === 'off');
   syncLobby(!liveMatch && intro === 'off');
   if (intro === 'on') armIntro();
@@ -3295,6 +3291,32 @@ app.addEventListener('click', (event) => {
   if (!button) return;
   const act = button.getAttribute('data-act');
   const col = button.getAttribute('data-col');
+  if (button.closest('.hm-nav')) {
+    if (busy) return;
+    if (button.getAttribute('aria-current')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (screen === 'room' || screen === 'queue') {
+      leaveTo = act || '';
+      render();
+      return;
+    }
+    if (!CALM.includes(screen)) goPick();
+    window.scrollTo(0, 0);
+  }
+  if (act === 'leave-stay') {
+    leaveTo = '';
+    render();
+    return;
+  }
+  if (act === 'leave-go') {
+    const to = leaveTo;
+    goPick();
+    window.scrollTo(0, 0);
+    if (to !== 'back') app.querySelector<HTMLElement>(`.hm-nav [data-act="${to}"]`)?.click();
+    return;
+  }
   if (act === 'smash' && col !== null) {
     usePower({ kind: 'smash', col: Number(col) });
     return;
@@ -3478,11 +3500,10 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (act === 'buddies') {
-    friendBack = screen === 'profile' ? 'profile' : 'pick';
     screen = 'buddies';
     friendOpen = '';
     noticesOpen = false;
-    note = 'Agrega con el código de 6 letras, o abre a un amigo para invitarle.';
+    note = '';
     render();
     void helloPlayer(player).then((synced) => {
       player = greet(synced);
@@ -3581,7 +3602,7 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'profile') {
     screen = 'profile';
-    note = 'Comparte tu código para que te agreguen.';
+    note = '';
     render();
     const typed = player.name;
     void helloPlayer(player).then((synced) => {
@@ -3634,6 +3655,7 @@ app.addEventListener('click', (event) => {
   }
   if (act === 'friend-remove') {
     const code = button.getAttribute('data-code') || '';
+    friendOpen = '';
     note = 'Quitando…';
     render();
     void dropFriend(player, code).then((result) => {
@@ -3802,7 +3824,7 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (act === 'ranks') {
-    ranksBack = screen === 'pick' ? 'pick' : 'online';
+    ranksBack = screen === 'online' ? 'online' : 'pick';
     screen = 'ranks';
     note = '';
     render();
