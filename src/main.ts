@@ -39,7 +39,7 @@ import {
   type EventKind, type Stake,
 } from './game/events';
 
-type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'emotes' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'events' | 'npc' | 'play';
+type Screen = 'pick' | 'local' | 'online' | 'friend' | 'queue' | 'room' | 'shop' | 'profile' | 'figures' | 'emotes' | 'gear' | 'buddies' | 'ranks' | 'tournament' | 'bracket' | 'modes' | 'duo-names' | 'events' | 'npc' | 'play';
 type ShopTab = 'coins' | 'premium' | 'pass';
 type Mode = 'npc' | 'online' | null;
 type Intent = 'classic' | 'cup' | 'duo';
@@ -2582,6 +2582,37 @@ function renderFigures(): string {
   `;
 }
 
+const skins = (kind: 'board' | 'die'): ShopItem[] => (kind === 'board' ? ALL_BOARDS : ALL_DICE);
+const skinName = (kind: 'board' | 'die', id: string): string => skins(kind).find((item) => item.id === id)?.name ?? '';
+
+/** Solo lo que ya es tuyo: un toque y queda puesto. */
+function gearShelf(kind: 'board' | 'die', title: string): string {
+  const mine = skins(kind).filter((item) => itemState(kind, item.id).owned);
+  const cards = mine.map((item) => {
+    const { worn } = itemState(kind, item.id);
+    const art = kind === 'board' ? matHtml(item.id, locker.die) : `<span class="sh-spot" aria-hidden="true">${dieHtml(5, '', 0, item.id)}</span>`;
+    return `<button type="button" class="sh-card k-${kind}${worn ? ' on' : ''}" data-act="wear" data-kind="${kind}" data-id="${item.id}" aria-pressed="${worn}">
+      ${art}<strong>${item.name}</strong><span class="sh-tag ${worn ? 'worn' : 'mine'}">${worn ? 'Puesto' : 'Poner'}</span>
+    </button>`;
+  });
+  return `<section class="sh-shelf"><h2>${title} <small>Tienes ${mine.length}</small></h2><div class="sh-row ${kind === 'board' ? 'boards' : 'dice'}">${cards.join('')}</div></section>`;
+}
+
+function renderGear(): string {
+  return `
+    <section class="lobby pg gear">
+      <h1 class="pg-title"><button type="button" class="pg-back" data-act="profile" aria-label="Volver a Perfil">←</button>Tu mesa</h1>
+      <div class="gr-stage">
+        ${matHtml(locker.board, locker.die)}
+        <p role="status"><small>Tablero</small><strong>${skinName('board', locker.board)}</strong><small>Dado</small><strong>${skinName('die', locker.die)}</strong></p>
+      </div>
+      ${gearShelf('board', 'Tableros')}
+      ${gearShelf('die', 'Dados')}
+      <button type="button" class="pg-gold" data-act="shop">Conseguir más en la tienda</button>
+    </section>
+  `;
+}
+
 function renderProfile(): string {
   const mine = dollById(player.avatar);
   const title = (id: string, label: string) => `<button type="button" class="${player.title === id ? 'on' : ''}" data-act="title" data-id="${id}" aria-pressed="${player.title === id}">${escapeHtml(label)}</button>`;
@@ -2599,6 +2630,10 @@ function renderProfile(): string {
       <p class="tip pg-news" role="status">${escapeHtml(note)}</p>
       ${rankStrip(player.trophies, player.name || 'Tú')}
       ${recordHtml(player)}
+      <button type="button" class="pg-card pg-pokes pg-gear" data-act="gear">
+        <span><strong>Tu mesa</strong><small>${skinName('board', locker.board)} con dados ${skinName('die', locker.die)}</small><span class="pg-swap">${pencilHtml()}Cambiar</span></span>
+        ${matHtml(locker.board, locker.die)}
+      </button>
       ${codeHtml()}
       <div class="pg-card pg-form">
         <label for="profile-name">Tu nombre</label>
@@ -3706,11 +3741,11 @@ const NAV = [
 ] as const;
 
 /** Pantallas sueltas: se puede saltar de una a otra sin deshacer nada. */
-const CALM: Screen[] = ['pick', 'shop', 'buddies', 'ranks', 'profile', 'figures', 'emotes'];
+const CALM: Screen[] = ['pick', 'shop', 'buddies', 'ranks', 'profile', 'figures', 'emotes', 'gear'];
 
 /** Barra fija de todos los menús. En la partida no sale, porque la mesa no pasa por shell(). */
 function navHtml(): string {
-  const here = screen === 'figures' || screen === 'emotes' ? 'profile' : CALM.includes(screen) ? screen : 'pick';
+  const here = screen === 'figures' || screen === 'emotes' || screen === 'gear' ? 'profile' : CALM.includes(screen) ? screen : 'pick';
   return `<nav class="hm-nav" aria-label="Menú">${NAV.map((item) => `
     <button type="button" class="${item.to === here ? 'on' : ''}" data-act="${item.act}"${item.to === screen ? ' aria-current="page"' : ''}${item.act === 'shop' ? ` aria-label="Tienda, tienes ${locker.coins} monedas y ${locker.gems} gemas"` : ''}>${homeIcon(item.icon)}<span>${item.label}</span>${item.act === 'shop' ? `<i class="hm-coins">${coinMark()}${locker.coins}</i>` : ''}</button>`).join('')}
   </nav>`;
@@ -3741,6 +3776,8 @@ function shell(): string {
         ? renderProfile()
       : screen === 'figures'
         ? renderFigures()
+      : screen === 'gear'
+        ? renderGear()
       : screen === 'emotes'
         ? renderEmotes()
       : screen === 'buddies'
@@ -4078,6 +4115,21 @@ app.addEventListener('click', (event) => {
   if (act === 'figures') {
     screen = 'figures';
     note = 'Toca uno para ponerlo en tu ficha.';
+    render();
+    return;
+  }
+  if (act === 'gear') {
+    screen = 'gear';
+    note = '';
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (act === 'wear') {
+    const kind = button.getAttribute('data-kind');
+    const id = button.getAttribute('data-id') || '';
+    if ((kind !== 'board' && kind !== 'die') || !itemState(kind, id).owned) return;
+    locker = buy(locker, kind, id).locker;
     render();
     return;
   }

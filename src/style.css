@@ -5892,3 +5892,31 @@ button.pg-card:active { transform: translateY(2px); }
 }
 /* El resultado se guarda hasta el recuento. */
 .stage.secret .colscores { visibility: hidden; }
+
+/* Tu mesa: elegir tablero y dado entre los que ya tienes */
+.pg-gear .felt.sh-mat { flex: 0 0 132px; width: 132px; }
+.pg-swap { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: #ffd23a; font: 700 14px/1 "IBM Plex Sans", sans-serif; }
+.pg-swap .edit-pen { position: static; }
+.gr-stage {
+  position: sticky;
+  z-index: 5;
+  top: max(8px, env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border: 3px solid #ffd23a;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #4b2f78, #2a1844);
+  box-shadow: 0 5px 0 #160c1e, 0 12px 20px #0009;
+}
+.gr-stage .felt.sh-mat { width: 100%; }
+.gr-stage p { display: grid; gap: 4px; margin: 0; text-align: left; }
+.gr-stage small { color: #d9c8e8; font: 600 14px/1.2 "IBM Plex Sans", sans-serif; }
+.gr-stage strong { margin-bottom: 6px; color: #fff; font: 400 18px/1.1 Bungee, sans-serif; overflow-wrap: anywhere; }
+.gear .sh-shelf h2 small { color: #d9c8e8; font: 600 14px/1 "IBM Plex Sans", sans-serif; }
+.gear button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pg-swap .edit-pen path { fill: #ffd23a; }
+/* Sin caja de scroll propia, la vista previa puede quedarse fija arriba. */
+#app:has(.gear) { overflow: clip visible; }
